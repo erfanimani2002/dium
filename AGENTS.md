@@ -1,0 +1,389 @@
+# AGENTS.md — **dium manager** (دیوم منیجر)
+
+> **Read this file first, before writing or editing any code.**
+> It is the single source of truth for the brand, the design language, the product
+> decisions and the coding conventions of this repository.
+>
+> Design reference: `ref/brand-kit/` (authoritative).
+> Functional reference: `ref/delsana-managent/` (the app being rebuilt — features only,
+> **not** its visual identity).
+
+---
+
+## 0. What this application is
+
+A rebuild of *Delsana Management* as **dium manager / دیوم منیجر**: a Persian, RTL,
+mobile-first PWA for a single-owner retail business — inventory/warehouse, stock,
+purchase prices, profit, orders, cash-flow, and a Telegram bot + channel.
+
+Stack (unchanged from the original, deliberately):
+
+| Layer | Choice |
+|---|---|
+| Frontend | Vanilla HTML / CSS / classic JavaScript (**no** framework, **no** build step, **no** bundler, **no** npm runtime dependency) |
+| Backend | Supabase — Postgres + RLS + Realtime + Edge Functions (Deno) |
+| Offline | `sw.js` service worker, `manifest.json` PWA |
+| Tests | `tests.html` (browser), `tools/*.mjs` (Node), `deno test` (Edge Functions), `tests/*.sql` on PGlite |
+
+Scripts are loaded with `<script src="…">`, **never** `type="module"`, so pages also work
+when opened directly from `file://`.
+
+---
+
+## 1. HARD RULES
+
+1. **User-facing text is Persian**, `lang="fa" dir="rtl"`. Code, comments, README,
+   CHANGELOG, `AGENTS.md` and commit messages are **English**.
+2. Money is **integer toman**. The only non-integer input is the Snapp multiplier, and its
+   effect is computed with exact integer arithmetic (`Calc.snappRound`, BigInt) — never a
+   bare float multiply.
+3. **The server recomputes all money.** `calc.js` (browser) and `public.order_amounts`
+   (SQL) must produce identical integers. There is exactly **one** SQL implementation of
+   the order math and it is reused by `create_order` and by `admin_update_order`.
+4. **Never commit secrets.** Only the Supabase anon key and the VAPID *public* key may
+   appear in frontend code. Bot token, webhook secrets, VAPID private key and the service
+   role key live only in Supabase secrets / `app_private.config`.
+5. **Never claim a test passed unless it was actually executed.** Anything that could not
+   be executed is reported explicitly as **UNVERIFIED**.
+6. **Do not drop functionality.** Every feature of the original app that was not
+   explicitly removed by a decision in §3 stays, adapted to the new model.
+7. No new runtime dependencies without asking.
+
+---
+
+## 2. BRAND KIT — the design language
+
+Source of truth: `ref/brand-kit/`. The brand is **dium**, a soft skincare identity.
+Its design language is: **deep cocoa ground, cream paper, blush & pink accents, drawn
+organic blobs, serif/rounded display type, wide-tracked mono captions.**
+
+### 2.1 Colour palette
+
+Taken verbatim from `ref/brand-kit/palette/dium-palette.svg`.
+
+**Surfaces / ink (dark side)**
+
+| Token | Hex | Role in the kit |
+|---|---|---|
+| `--cocoa-deep` | `#33251B` | **Page background** (deep cocoa) |
+| `--bark` | `#4A3627` | Poster ground, darkest card surface, Cocoa gradient 0 %/100 % |
+| `--cocoa` | `#604734` | **Logo colour, primary ink, dark surfaces**, Cocoa gradient 28 %/74 % |
+| `--cocoa-mid` | `#8C6F5C` | Cocoa gradient 50 % — mid tone, hairlines, disabled |
+| `--rosewood` | `#7B5A49` | Poster sky |
+| `--dusty-rose` | `#D9A9B8` | Poster horizon |
+
+**Paper / text (light side)**
+
+| Token | Hex | Role in the kit |
+|---|---|---|
+| `--cream` | `#FCF7D9` | **Text on dark, paper, glowing dots**, Cream gradient 28 %/74 % |
+| `--cream-hi` | `#FFFDF0` | Cream gradient 50 % — highest highlight |
+| `--cream-lo` | `#EFE6BD` | Cream gradient 0 % |
+| `--cream-deep` | `#EADFB4` | Cream gradient 100 % |
+
+**Card / packaging (blush)**
+
+| Token | Hex | Kit role |
+|---|---|---|
+| `--blush` | `#F6D8D6` | **Cards and packaging**, Blush gradient 28 %/74 % |
+| `--blush-hi` | `#FCECEA` | Blush gradient 50 % |
+| `--blush-deep` | `#E9BFBC` | Blush gradient 0 % |
+| `--blush-lo` | `#E6B8B5` | Blush gradient 100 % |
+
+**Accent (pink)**
+
+| Token | Hex | Kit role |
+|---|---|---|
+| `--pink` | `#F0C5D4` | **Profile photo and accents**, Pink gradient 28 %/74 % |
+| `--pink-hi` | `#F9E0E8` | Pink gradient 50 % |
+| `--pink-mid` | `#E0A5BB` | Pink gradient 0 % |
+| `--pink-deep` | `#DC9DB5` | Pink gradient 100 % |
+
+**Gradients** — the kit uses a 5-stop horizontal sheet at 0 % / 28 % / 50 % / 74 % / 100 %
+for each family. Use the same stops for hero surfaces, logo plates and buttons:
+
+```css
+--grad-cocoa: linear-gradient(90deg,#4A3627 0%,#604734 28%,#8C6F5C 50%,#604734 74%,#4A3627 100%);
+--grad-cream: linear-gradient(90deg,#EFE6BD 0%,#FCF7D9 28%,#FFFDF0 50%,#FCF7D9 74%,#EADFB4 100%);
+--grad-blush: linear-gradient(90deg,#E9BFBC 0%,#F6D8D6 28%,#FCECEA 50%,#F6D8D6 74%,#E6B8B5 100%);
+--grad-pink:  linear-gradient(90deg,#E0A5BB 0%,#F0C5D4 28%,#F9E0E8 50%,#F0C5D4 74%,#DC9DB5 100%);
+```
+
+The pattern (`ref/brand-kit/pattern/dium-pattern.svg`) uses four diagonal gradients of the
+same families on a `#FCF7D9` ground — use it as a decorative texture, never behind body copy.
+
+**Hairlines:** `1px solid rgba(252,247,217,.14)` on dark, `rgba(96,71,52,.14)` on light.
+This `.14` opacity is used for every divider in the kit.
+
+### 2.2 Functional colour extension (the ONE documented exception)
+
+The brand kit contains **no semantic status colours** (no green/red/blue). Rather than
+import an off-brand palette, two colours are *derived* so they sit inside the cocoa world.
+This is deliberate and is the only colour not present in the kit:
+
+| Token | Value | Use |
+|---|---|---|
+| `--ok` | `#8FA98A` | success / in-stock / delivered — muted sage next to cocoa |
+| `--danger` | `#C4705F` | errors, destruction, out-of-stock — terracotta |
+| `--warn` | `#D9A9B8` | warnings — **this one is from the kit** (dusty rose) |
+| `--info` | `#8C6F5C` | neutral notices — **from the kit** (cocoa-mid) |
+
+Never use pure `#000`, `#fff`, `#f00` or any default browser blue.
+
+### 2.3 Typography
+
+Source: `ref/brand-kit/typography/dium-typography.svg` (Latin) and
+`dium-typography-persian.svg` (Persian).
+
+| Role | Persian | Latin | Notes |
+|---|---|---|---|
+| **Display / headlines** | `Lalezar` | `Instrument Serif` | kit samples: 66 px & 48 px Persian; 64 px Latin, 48 px italic accent |
+| **Body & captions** | `Kufam` 400/500/600 | `DM Mono` 300/400/500 | kit samples: 26 px display body, 17 px body; 30 px / 16 px / 14 px Latin |
+| **Captions, labels, numbers** | `Kufam` | `DM Mono` | see the caption rule below |
+
+```css
+--font-display: 'Lalezar', 'Instrument Serif', serif;         /* Persian headlines */
+--font-display-latin: 'Instrument Serif', 'Times New Roman', serif;
+--font-body: 'Kufam', 'DM Mono', ui-sans-serif, system-ui, sans-serif;
+--font-mono: 'DM Mono', ui-monospace, monospace;              /* numerals, captions */
+```
+
+**The caption rule** (appears on every section eyebrow in the kit): DM Mono, `11px`,
+`letter-spacing: 2.4px`, `text-transform: uppercase`, opacity `.62`.
+For Persian captions use Kufam at `11–12px` with `letter-spacing: 0` (Latin spacing
+destroys Persian letter joining) and the same `.62` opacity.
+
+**Type scale** (mobile-first; the app is used on a phone):
+
+| Token | Size | Use |
+|---|---|---|
+| `--fs-display` | 34 / 44 px | login + empty-state heroes |
+| `--fs-h1` | 26 px | screen titles (Lalezar) |
+| `--fs-h2` | 20 px | card titles (Lalezar) |
+| `--fs-h3` | 17 px | sub-card titles (Kufam 600) |
+| `--fs-body` | 15 px | default |
+| `--fs-sm` | 13 px | secondary rows, hints |
+| `--fs-caption` | 11 px | uppercase mono captions |
+| `--fs-num` | 15–19 px | money (`DM Mono` / `font-variant-numeric: tabular-nums`) |
+
+**Numbers:** Persian digits (`fa-IR`) for prose and money in the UI, via
+`Intl.NumberFormat('fa-IR')`. `DM Mono` for Latin digits in captions, SKUs and codes.
+Money always uses `font-variant-numeric: tabular-nums`.
+
+### 2.4 Assets
+
+All assets are **local** — never a CDN, never a Google Fonts request.
+
+| Path | Contents |
+|---|---|
+| `ref/brand-kit/fonts/` | `Lalezar-Regular`, `Kufam-Variable`, `InstrumentSerif-Regular`, `InstrumentSerif-Italic`, `DMMono-Light/Regular/Medium` (+ OFL licences) |
+| `ref/brand-kit/logos/` | `dium-tache-horizontal`, `-stacked`, `-flat`, `-dark`, `-icon`, `-avatar` (SVG) + `dium-tache-avatar.png` |
+| `ref/brand-kit/pattern/` | `dium-pattern.svg` — seamless 400×400 spot blob |
+| `ref/brand-kit/posters/` | portrait / square / story |
+| `ref/brand-kit/mockups/` | card, box, bottle, bag |
+
+Copied into the app at `assets/fonts/`, `assets/logos/`, `assets/pattern/`.
+
+**Logo rules**
+- The wordmark is **drawn paths, not a font** — the kit says so explicitly. Never
+  substitute a font for it, never retype it as text.
+- `-dark.svg` is for the dark cocoa ground, the plain (`-flat`, `-horizontal`, `-stacked`)
+  marks are cocoa `#604734` and belong on cream/blush grounds. `-icon`/`-avatar` are the
+  app icon sources.
+- Keep clear space ≥ the cap height of the mark on all sides; never stretch, recolour
+  outside the palette, add strokes to, or rotate the logo.
+
+**Imagery**: organic hand-drawn blobs with soft two-tone gradients, generous negative
+space, no hard rectangles, no drop shadows heavier than `0 1px 2px rgba(51,37,27,.12)`.
+
+### 2.5 Theme: dark cocoa (default) + light cream
+
+Both themes use the *same* kit colours, swapped by role.
+
+| Role | Dark (default) | Light |
+|---|---|---|
+| `--bg` | `#33251B` deep cocoa | `#FCF7D9` cream paper |
+| `--surface` | `#4A3627` bark card | `#FFFDF0` cream-hi card |
+| `--surface-2` | `#604734` cocoa inset | `#F6D8D6` blush inset |
+| `--ink` | `#FCF7D9` cream text | `#604734` cocoa text |
+| `--ink-2` | `rgba(252,247,217,.72)` | `rgba(96,71,52,.72)` |
+| `--ink-3` | `rgba(252,247,217,.52)` | `rgba(96,71,52,.55)` |
+| `--accent` | `#F0C5D4` pink | `#DC9DB5` pink-deep |
+| `--accent-ink` | `#33251B` | `#FFFDF0` |
+| `--line` | `rgba(252,247,217,.14)` | `rgba(96,71,52,.14)` |
+| `--btn-primary` | `--grad-cream` bg, cocoa ink | `--grad-cocoa` bg, cream ink |
+
+Dark is the default (`data-theme="dark"`); the user may switch to light in
+Settings → ظاهر. `theme-color` meta must match: `#33251B` dark / `#FCF7D9` light.
+
+### 2.6 Shape, spacing, motion
+
+- **Radii:** `--r-sm 10px` (inputs, pills), `--r-md 16px` (buttons, list rows),
+  `--r-lg 22px` (cards), `--r-full 999px` (chips, badges). No sharp corners anywhere.
+- **Spacing scale:** `4 8 12 16 20 24 32 40 56`. Card padding `16–20px`; screen gutter `16px`
+  (mobile) / `24px` (≥ 720px).
+- **Elevation:** at most a 1-level soft shadow `0 6px 18px rgba(51,37,27,.18)` on modals;
+  cards are separated by the `.14` hairline or a tint change, not by shadow.
+- **Motion:** `--ease: cubic-bezier(.22,.61,.36,1)`, durations `140ms` (press),
+  `220ms` (state), `300ms` (sheet). Honour `prefers-reduced-motion`.
+- **Focus ring:** `2px solid var(--accent)` + `2px` offset, always visible for keyboard nav.
+
+### 2.7 Components (the vocabulary to build once and reuse)
+
+Buttons (`primary`, `ghost`, `quiet`, `danger`), chips / filter pills (`.chip-filter`),
+status pills (`.pill` + tone), cards (`.card`), list rows, segmented controls, form fields
+(label above, helper below, error in `--danger`), toasts (bottom, `aria-live="polite"`),
+modals (sheet on mobile), KPI tiles, money grids, progress bars, empty states (blob
+illustration + Lalezar title), skeletons, avatar circle, badges.
+
+**Accessibility (non-negotiable):** every icon-only button has `aria-label`; focus returns
+to the trigger when a modal closes; all interactive targets ≥ 44×44 px; contrast ≥ 4.5:1
+for body text; `aria-live` on toasts and async results.
+
+---
+
+## 3. PRODUCT DECISIONS (locked with the owner)
+
+These override the original Delsana spec wherever they conflict.
+
+1. **Single owner, single role.** `profiles.role` has one value (`'admin'`); any number of
+   logins. The Helia/Mehdi two-party model is **removed**: no `hp`, no `base_price`,
+   no `owe`/`h_share`, no discount bearer, no «طلب پیج از مغازه» ledger, no
+   `page_claim_*` tables, no «بدهی پیج به مغازه».
+2. **Discount** is a flat amount that reduces revenue and profit.
+3. **Prices:** each product has `sale_price` (قیمت فروش) and `purchase_price`
+   (قیمت خرید). A variation may override either; a blank value **inherits** the product's.
+4. **Profit** = `sale − purchase_price`, snapshotted per order line:
+   `cost_total = Σ qty·purchase_price`, `profit = net − cost_total`.
+5. **Variations:** named **axes** («رنگ», «سایز»…) each with **values**; a variation is a
+   combination of one value per axis and carries its own `sku`, price overrides, `stock`
+   and `available`. Variations are selectable per order line.
+6. **Stock:** `products.stock` for simple products, `product_variations.stock` for
+   variation products (product stock = Σ of its variations, maintained by trigger).
+   Orders **auto-decrement** and cancelling **restores**; plus manual
+   `in / out / adjust` movements recorded in `stock_movements` with before→after.
+   Insufficient stock blocks the order unless the `allow_negative_stock` setting is on.
+7. **Navigation — 8 tabs:**
+   `انبار` · `سفارش جدید` · `سفارش‌ها` · `حساب‌ها` · `مدیریت موجودی` · `قیمت خرید` · `سود` · `تنظیمات`
+   - `انبار` replaces the old `محصولات`.
+   - `سود` replaces the old `گزارش‌ها` and **keeps every original report card**, adding
+     profit KPIs (سود ناخالص، سود خالص، بهای تمام‌شده فروش، حاشیه سود، سود به تفکیک
+     محصول/سفارش/بازه).
+   - `حساب‌ها` keeps only cash-flow buckets: پول هنوز نرسیده · در انتظار تسویه اسنپ‌پی ·
+     آماده ارسال · منتظر کد رهگیری.
+8. **Preserved from the original:** public tracking page (`track.html`), post-office PDF
+   barcode import, customer-text paste parser, pinning, status state machine, tracking
+   with later-arriving codes, CSV exports, order edit/delete/restore + audit log (now
+   available to every login), realtime + polling, offline shell, Web Push, Telegram
+   DM/channel/webhook, mixed payment (cash + Snapp with split shipping payment),
+   rounding-exact Snapp math, admin order editor.
+9. **Backend is greenfield**: a fresh Supabase project, one `setup.sql`, no legacy
+   migrations ported. Secrets are pasted in later by the owner.
+10. **App name:** `dium manager` / «دیوم منیجر» in the manifest, login, invoices and
+    Telegram texts (replacing «مدیریت دلسانا» / «دلسانا»).
+
+---
+
+## 4. Money contract (must match `calc.js` and `order_amounts` byte for byte)
+
+Per line: `sale` = resolved sale price, `cost` = resolved purchase price, `qty`.
+`sub = Σ qty·sale` · `cogs = Σ qty·cost` · `net = sub − discount` (reject `discount > sub`).
+
+Shipping: `shipping_fee = (shipping_method === 'post') ? post_fee : 0`, never multiplied,
+paid on the cash or Snapp channel chosen by `shipping_payment_method`.
+
+| method | `total` (customer) | `payout` (what the business keeps) |
+|---|---|---|
+| `cash` | `net + shipping_fee` | `net + shipping_fee` |
+| `snapp` | `roundToStep(net·mult, step) + shipping_fee` | `net + shipping_fee` |
+| `mixed` | `snapp_charge + cash_charge` | `net + shipping_fee` |
+
+`mixed`: the seller enters the **cash part** `C` (goods only); the Snapp part is
+`P = round1000((net − C)·mult)` with tolerance ±5000, the fee lives inside `P`
+(`fee_in_snapp`), `fee = C + P − net ≥ 0`.
+
+**Invariants** (asserted in `calc.js`, in SQL, in tests — for every order):
+1. `snapp_charge + cash_charge === total`
+2. `snapp_deposit + cash_charge === payout`
+3. `goods_charge + shipping_charge === total`
+4. `profit + cost_total === net`
+
+`roundToStep(x, step)`: `Math.round(x / s + 1e-9) * s` with `s = max(1, floor(abs(step)))`
+— the float-safe form. `snappRound` uses exact rational BigInt arithmetic and must equal
+the SQL `round(x / step) * step`.
+
+---
+
+## 5. Repository conventions
+
+```
+AGENTS.md            this file — read first
+README.md            setup, upgrade, testing (English)
+CHANGELOG.md         released + unreleased entries (English)
+index.html           app shell
+style.css            design system built from the tokens in §2
+calc.js              pure money + profit maths (single source of truth, browser)
+ui.js                DOM, formatting, toasts, dialogs, dictionaries, CSV, theme
+db.js                Supabase data layer (queries, RPCs, realtime, push)
+parse-customer.js    pure pasted-text → customer fields
+postimport.js        pure post-PDF barcode parsing + matching
+screens.js           the 8 screens
+app.js               CONFIG, auth, navigation, realtime, deep links, SW, boot
+track.html/.css/.js  public customer tracking page (no admin code, no login)
+sw.js, manifest.json PWA
+assets/              fonts, logos, pattern, icons (copied from ref/brand-kit)
+lib/pdfjs/           vendored pdf.js
+setup.sql            full schema for a fresh database
+tests/*.sql          SQL suites (run on PGlite, transactional + rollback)
+tests.html           browser test page
+tools/               Node runners, Telegram mock harness, icon generator
+supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, _shared
+```
+
+- Indentation: **2 spaces**. No semicolon-free style — use semicolons, `var`/`function`
+  is acceptable in legacy files; new code may use `const`/`let` but stay consistent inside
+  a file.
+- **Element ids and CSS class names are API** — never rename an existing one casually;
+  new ids are prefixed by screen (`prod-`, `stock-`, `price-`, `no-`, `ord-`, `acc-`,
+  `rep-`, `set-`).
+- Every screen module exposes `{ render(), refresh() }` and lives under `window.Screens`.
+- Persian strings live in `ui.js` dictionaries (`STATUS_LABEL`, `STOCK_KIND_LABEL`, …),
+  not scattered through markup where avoidable.
+- New behaviour gets a test: `calc.js`/pure helpers → `tests.html` + `tools/`, SQL →
+  `tests/*.sql`, Edge Functions → `deno test`.
+
+---
+
+## 6. Verification (what "done" means)
+
+Run, in order, and paste the real output — never a claim:
+
+1. `node tools/run-tests.mjs` — money, profit, rounding, parsing, post-import.
+2. `deno test supabase/functions/_shared/` — invoice/channel/push/recipient builders.
+3. `node tools/run-sql-tests.mjs` — `setup.sql` + every `tests/*.sql` on **PGlite**.
+4. Open `tests.html` in a browser — all rows `PASS`.
+5. `node tools/telegram-smoke.mjs --mock` — bot send/edit/delete/webhook flow against the
+   local mock API (no real credentials needed).
+6. Manual pass on a phone-width viewport: both themes, all 8 tabs, create an order with a
+   variation, watch the stock move, see the profit, receive the Telegram mock message.
+
+Anything that cannot be executed is listed under **UNVERIFIED** in the final report.
+
+---
+
+## 7. Setup checklist (owner, one time)
+
+Documented in full in `README.md`: create the Supabase project → run `setup.sql` →
+create users + `profiles` rows → turn **off** public sign-up → fill `app.js` `CONFIG` →
+paste secrets (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_CHANNEL_ID`,
+`TELEGRAM_WEBHOOK_SECRET`, `WEBHOOK_SECRET`, `APP_URL`, `VAPID_*`) → deploy the four
+Edge Functions → register the Telegram webhook → insert `app_private.config` rows →
+generate VAPID keys → deploy the frontend.
+
+---
+
+## 8. Change log of this document
+
+| Date | Change |
+|---|---|
+| 2026-11-27 | Initial: brand kit documented, product decisions locked, conventions set. |
