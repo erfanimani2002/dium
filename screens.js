@@ -309,7 +309,7 @@ var Screens = (function () {
             ? el('span', { class: 'pill muted archived-tag', text: 'بایگانی‌شده' })
             : (unavailable
                 ? el('span', { class: 'pill danger', text: 'ناموجود' })
-                : el('span', { class: 'pill brand', text: 'موجود' })))
+                : el('span', { class: 'pill brand', text: 'موجود' }))
         /* single-role model: bulk select always available */
         el('input', {
           type: 'checkbox',
