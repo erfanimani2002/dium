@@ -142,19 +142,19 @@
     App.initialized = true;
 
     // init Supabase client (anon key only — no service role here)
-    var supa = await root.DB.init({
+    var supa = await window.DB.init({
       url: CONFIG.supabaseUrl,
       anonKey: CONFIG.supabaseAnonKey
     });
 
     // load the signed-in user's profile (role = 'admin')
-    await root.DB.loadProfile();
+    await window.DB.loadProfile();
 
     // load settings (post_fee, snapp_multiplier, rounding_step, etc.)
-    await root.DB.loadSettings();
+    await window.DB.loadSettings();
 
     // subscribe to realtime changes (orders + products + settings)
-    root.DB.subscribe(function (table, payload) {
+    window.DB.subscribe(function (table, payload) {
       // the screen modules decide what to refresh; here we just ensure the
       // view is consistent — e.g. re‑load the current view's data.
       if (App.view === 'products' || App.view === 'stock') {
@@ -175,7 +175,7 @@
     navigate(App.view || 'products');
 
     // update online status
-    root.DB.watchNetwork();
+    window.DB.watchNetwork();
   }
 
   /* ── Telegram setup ────────────────────────────────────────────────────
@@ -192,11 +192,11 @@
     // Register the Telegram webhook with Supabase. The webhook URL will be
     // https://<your-domain>/functions/telegram-webhook?secret=<shared>
     // The actual route is handled by the Edge Function; we just trigger it.
-    root.DB.sendInvoice = function (orderId) {
-      return root.DB.fn('send-invoice', { order_id: orderId });
+    window.DB.sendInvoice = function (orderId) {
+      return window.DB.fn('send-invoice', { order_id: orderId });
     };
-    root.DB.testNotify = function () {
-      return root.fn('test-notify');
+    window.DB.testNotify = function () {
+      return window.fn('test-notify');
     };
   }
 
@@ -242,10 +242,10 @@
       e.preventDefault();
       var email = document.getElementById('login-email').value.trim();
       var password = document.getElementById('login-password').value;
-      root.DB.signIn(email, password).then(function (session) {
+      window.DB.signIn(email, password).then(function (session) {
         if (session) {
-          root.App.user = session.user;
-          root.DB.loadProfile().then(function () {
+          window.App.user = session.user;
+          window.DB.loadProfile().then(function () {
             // after profile load, init the app
             initApp();
           });
