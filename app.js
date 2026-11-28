@@ -7,12 +7,12 @@
 /* -------------------------------------------------------------- CONFIG --- */
 const CONFIG = {
   /* Supabase Dashboard -> Project Settings -> API */
-  supabaseUrl: 'https://jmeloxuzdhabbszkthgt.supabase.co',        /* e.g. https://abcdefgh.supabase.co */
-  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImptZWxveHV6ZGhhYmJzemt0aGd0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyOTIwNDYsImV4cCI6MjEwNjg2ODA0Nn0.0y6-W_ACDcGw4DHwtle7u6oO4zDnw5hRpZODvo4xkO0', /* the "anon public" key only        */
+  supabaseUrl: 'https://vrcgudrfndkikcczuwec.supabase.co',        /* e.g. https://abcdefgh.supabase.co */
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyY2d1ZHJmbmRraWtjY3p1d2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MTMxNTksImV4cCI6MjExMTM4OTE1OX0.YT2D3FTmAn5lx2r4-4bCVWz1g90jpJnLkBb-HNLiyM8', /* the "anon public" key only        */
   /* Telegram bot of the app (no @), Dashboard -> Edge Functions -> Secrets */
-  telegramBotUsername: 'Delsanamanager_Bot',                       /* e.g. DelsanaBot                   */
+  telegramBotUsername: 'diummanager_bot',                          /* e.g. DelsanaBot                   */
   /* Web Push: npx web-push generate-vapid-keys -> the PUBLIC key */
-  vapidPublicKey: 'BBmKYSGKA7gORXVIstbVIcp-gvSqfjBrY-H6FBEL3laxU87mXPQM3uLv1BlM-xJ_GrQ0CNE7iECtl4SxdYkxsLQ'
+  vapidPublicKey: 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0'
 };
 /* ------------------------------------------------------------------------ */
 

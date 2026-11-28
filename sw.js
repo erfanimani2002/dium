@@ -4,7 +4,7 @@
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'delsana-v20';
+var CACHE = 'delsana-v21';
 var SHELL = [
   './index.html',
   './track.html',
