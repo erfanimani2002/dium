@@ -10,14 +10,15 @@
   /* ── CONFIG — fill these after Supabase project setup ────────────────── */
   // See AGENTS.md §7 checklist: paste these secrets into the <script> block
   // or into the Supabase dashboard → Settings → Secrets before deploying.
+//* AGENTS.md §7: Secrets - never commit secrets to code. Only anon key and VAPID public key in frontend. All other secrets (bot token, webhook secret, vapid private key) must be in Supabase Dashboard → Secrets. Owner should set these before deploying. */
   window.CONFIG = {
     /* Base URL of the deployed app (scheme + host), e.g. https://dium.pw or
        http://localhost:8080. Used for webhook callbacks and VAPID registration. */
     appUrl: '',
 
     /* Supabase */
-    supabaseAnonKey: '',   // the anon key from Supabase project Settings → API
-    supabaseUrl: '',       // your project ref: https://<ref>.supabase.co
+    supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyY2d1ZHJmbmRraWtjY3p1d2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MTMxNTksImV4cCI6MjExMTM4OTE1OX0.YT2D3FTmAn5lx2r4-4bCVWz1g90jpJnLkBb-HNLiyM8',   // the anon key from Supabase project Settings → API
+    supabaseUrl: 'https://vrcgudrfndkikcczuwec.supabase.co',       // your project ref: https://<ref>.supabase.co
 
     /* Telegram (reviewed & configured from scratch, AGENTS.md §8) */
     telegramBotToken: '',        // BotFather token
