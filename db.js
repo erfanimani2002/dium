@@ -71,7 +71,7 @@
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
-        storageKey: 'delsana-auth'
+        storageKey: 'dium-auth'
       }
     });
     return App.supabase;
@@ -170,15 +170,14 @@
   /* -------------------------------------------------------------- products */
   DB.loadProducts = async function () {
     App.products = await fetchAll(
-      'products', 'id, name, sale_price, purchase_price, has_variations, available, archived, created_at', 'name', true
+      'products', 'id, name, base_price, hp, available, archived, created_at', 'name', true
     );
     return App.products;
   };
 
   DB.addProduct = async function (p) {
     await DB.rpc('add_product', {
-      p_name: p.name, p_sale_price: p.sale_price, p_purchase_price: p.purchase_price,
-      p_has_variations: p.has_variations,
+      p_name: p.name, p_base_price: p.base_price, p_hp: p.hp,
       p_available: p.available === undefined ? true : !!p.available
     });
     await DB.loadProducts();
@@ -189,17 +188,13 @@
     await DB.loadProducts();
   };
 
-  /* The dium manager model has no separate `base_price` / `hp` fields —
-     product prices are `sale_price` and `purchase_price`.  The following
-     functions remain for backward‑compatibility with any call sites that
-     still use the old names; they delegate to the single‑price RPCs. */
-DB.setSalePrice = async function (id, price) {
-    await DB.rpc('update_product', { p_id: id, p_data: JSON.stringify({ sale_price: price }) });
+  DB.setHp = async function (id, hp) {
+    await DB.rpc('set_hp', { p_id: id, p_hp: hp });
     await DB.loadProducts();
   };
 
-  DB.setPurchasePrice = async function (id, price) {
-    await DB.rpc('update_product', { p_id: id, p_data: JSON.stringify({ purchase_price: price }) });
+  DB.setBasePrice = async function (id, price) {
+    await DB.rpc('set_base_price', { p_id: id, p_price: price });
     await DB.loadProducts();
   };
 
@@ -485,7 +480,7 @@ DB.setSalePrice = async function (id, price) {
   /* -------------------------------------------------------------- realtime */
   DB.subscribe = function (onChange) {
     if (App.channel) return App.channel;
-    var ch = App.supabase.channel('delsana-realtime');
+    var ch = App.supabase.channel('dium-realtime');
     ['orders', 'products', 'settings', 'page_claim_receipts', 'page_claim_allocations']
       .forEach(function (table) {
       ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: table },

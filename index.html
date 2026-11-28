@@ -1,177 +1,153 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#33251B">
-  <meta name="description" content="دیوم منیجر — مدیریت انبار، موجودی، سفارش‌ها و سود">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="دیوم منیجر">
-  <title>دیوم منیجر</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-  <link rel="stylesheet" href="style.css">
-  <script>
-    /* anti-FOUC theme (AGENTS.md §2.5): dark cocoa is the default */
-    (function () {
-      try {
-        var t = localStorage.getItem('dium-theme');
-        if (t !== 'light' && t !== 'dark') {
-          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>مدیریت دلسانا</title>
+<meta name="description" content="مدیریت فروش، سفارش‌ها و حساب‌های دلسانا">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F2F1E8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="دلسانا">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>
+  /* Apply a stored light/dark choice before first paint (anti-FOUC).
+     No stored pref → no data-theme → CSS follows the system. */
+  (function () {
+    try {
+      var t = localStorage.getItem('dium-theme');
+      if (t === 'light' || t === 'dark') {
         document.documentElement.setAttribute('data-theme', t);
         var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.setAttribute('content', t === 'light' ? '#FCF7D9' : '#33251B');
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
+        if (m) m.content = t === 'dark' ? '#13150F' : '#F2F1E8';
       }
-    })();
-  </script>
+    } catch (e) { /* private mode */ }
+  })();
+</script>
 </head>
 <body>
 
-  <!-- ── boot ─────────────────────────────────────────────────────── -->
-  <div id="boot" class="boot" aria-live="polite">
-    <div class="spinner" role="status" aria-label="در حال بارگذاری"></div>
-  </div>
+<!-- ================= boot / loading ================= -->
+<div id="boot" class="boot" role="status" aria-live="polite">
+  <div class="spinner" aria-hidden="true"></div>
+  <p>در حال بارگذاری…</p>
+</div>
 
-  <!-- ── login ───────────────────────────────────────────────────── -->
-  <div id="screen-login" class="login" hidden>
-    <div class="login-card">
-      <div class="brand">
-        <img class="brand-mark" src="assets/logos/dium-tache-icon.svg" alt="" width="84" height="84">
-        <h1>دیوم منیجر</h1>
-        <span class="brand-latin">dium manager</span>
-        <p>انبار، موجودی، فروش و سود — در یک جا</p>
-      </div>
-
-      <form id="login-form" novalidate>
-        <div class="field">
-          <label for="login-email">ایمیل</label>
-          <input class="input" type="email" id="login-email" name="email" autocomplete="username"
-                 inputmode="email" placeholder="you@example.com" dir="ltr">
-        </div>
-        <div class="field">
-          <label for="login-password">رمز عبور</label>
-          <input class="input" type="password" id="login-password" name="password"
-                 autocomplete="current-password" placeholder="••••••••" dir="ltr">
-        </div>
-        <p id="login-error" class="hint hint-err" role="alert" hidden></p>
-        <button class="btn btn-primary btn-block btn-lg" type="submit" id="login-btn">ورود</button>
-      </form>
-
-      <p class="hint" style="margin-top:16px">
-        حساب‌ها فقط توسط مدیر ساخته می‌شوند؛ ثبت‌نام عمومی وجود ندارد.
-      </p>
+<!-- ================= login ================= -->
+<section id="screen-login" class="login" hidden>
+  <div class="login-card">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="72" height="72">
+      <h1>مدیریت دلسانا</h1>
+      <p>مغازه و پیج اینستاگرام</p>
     </div>
+    <form id="login-form" novalidate autocomplete="on">
+      <div class="field">
+        <label for="login-email">ایمیل</label>
+        <input id="login-email" name="email" type="email" inputmode="email" autocomplete="username"
+               dir="ltr" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="login-password">رمز عبور</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password"
+               placeholder="••••••••" required>
+      </div>
+      <p id="login-error" class="form-error" role="alert" hidden></p>
+      <button type="submit" class="btn primary block" id="login-btn">ورود</button>
+    </form>
   </div>
+</section>
 
-  <!-- ── app shell ────────────────────────────────────────────────── -->
-  <div id="main" class="main">
-    <header class="topbar">
-      <h1 id="view-title" class="view-title">انبار</h1>
-      <span id="user-chip" class="user-chip" hidden></span>
-      <button id="btn-refresh" class="btn btn-icon" type="button" aria-label="به‌روزرسانی" title="به‌روزرسانی">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"
+<!-- ================= app shell ================= -->
+<div id="main" class="main" hidden>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="icon.svg" alt="" width="28" height="28">
+      <strong id="view-title">محصولات</strong>
+      <span id="user-chip" class="chip" hidden></span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-refresh" class="icon-btn" type="button" title="به‌روزرسانی" aria-label="به‌روزرسانی">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 4v7h-7"></path>
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path>
         </svg>
       </button>
-      <button id="btn-logout" class="btn btn-quiet" type="button">خروج</button>
-    </header>
+      <button id="btn-logout" class="btn ghost small" type="button">خروج</button>
+    </div>
+  </header>
 
-    <nav id="tabbar" class="tabbar" aria-label="ناوبری اصلی">
-      <button class="tab" type="button" data-view="products">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 8.5v7a2 2 0 0 1-1 1.73l-7 4a2 2 0 0 1-2 0l-7-4A2 2 0 0 1 3 15.5v-7a2 2 0 0 1 1-1.73l7-4a2 2 0 0 1 2 0l7 4A2 2 0 0 1 21 8.5Z"></path>
-          <path d="m3.3 7.5 8.7 5 8.7-5M12 22v-9.5"></path>
-        </svg>
-        <span class="tab-label">انبار</span>
-      </button>
+  <nav class="tabbar" id="tabbar" aria-label="ناوبری اصلی">
+    <button class="tab" type="button" data-view="products" aria-label="محصولات">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5v-7Z"></path><path d="M3 8.5 12 14l9-5.5"></path><path d="M12 14v7"></path>
+      </svg><span>محصولات</span>
+    </button>
+    <button class="tab" type="button" data-view="neworder" aria-label="سفارش جدید">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path>
+      </svg><span>جدید</span>
+    </button>
+    <button class="tab" type="button" data-view="orders" aria-label="سفارش‌ها">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"></path><path d="M8 6H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"></path>
+        <path d="M9 12h6M9 16h4"></path>
+      </svg><span>سفارش‌ها</span><b id="badge-pinned" class="badge" hidden>0</b>
+    </button>
+    <button class="tab" type="button" data-view="accounts" aria-label="حساب‌ها">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path>
+        <circle cx="17" cy="14.5" r="1.2"></circle>
+      </svg><span>حساب‌ها</span>
+    </button>
+    <button class="tab" type="button" data-view="reports" aria-label="گزارش‌ها">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+      </svg><span>گزارش‌ها</span>
+    </button>
+    <button class="tab" type="button" data-view="settings" aria-label="تنظیمات">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"></path>
+      </svg><span>تنظیمات</span>
+    </button>
+  </nav>
 
-      <button class="tab" type="button" data-view="neworder">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path>
-        </svg>
-        <span class="tab-label">جدید</span>
-      </button>
+  <main id="content" class="content">
+    <section id="view-products" class="view" hidden></section>
+    <section id="view-neworder" class="view" hidden></section>
+    <section id="view-orders" class="view" hidden></section>
+    <section id="view-accounts" class="view" hidden></section>
+    <section id="view-reports" class="view" hidden></section>
+    <section id="view-settings" class="view" hidden></section>
+  </main>
+</div>
 
-      <button class="tab" type="button" data-view="orders">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 3h12a1 1 0 0 1 1 1v17l-3-2-2 2-2-2-2 2-2-2-3 2V4a1 1 0 0 1 1-1Z"></path>
-          <path d="M9 8h6M9 12h6"></path>
-        </svg>
-        <span class="tab-label">سفارش‌ها</span>
-        <b id="badge-pinned" class="badge" hidden>0</b>
-      </button>
+<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="modal-root"></div>
 
-      <button class="tab" type="button" data-view="accounts">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
-          <path d="M2.5 10h19M6 14.5h4"></path>
-        </svg>
-        <span class="tab-label">حساب‌ها</span>
-      </button>
-
-      <button class="tab" type="button" data-view="stock">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"></path>
-          <path d="m3 12 9 4.5L21 12M3 16.5 12 21l9-4.5"></path>
-        </svg>
-        <span class="tab-label">موجودی</span>
-      </button>
-
-      <button class="tab" type="button" data-view="prices">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0l-7.2-7.2A2 2 0 0 1 2.8 12V4.8A2 2 0 0 1 4.8 2.8H12a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8Z"></path>
-          <circle cx="7.5" cy="7.5" r="1.4"></circle>
-        </svg>
-        <span class="tab-label">قیمت خرید</span>
-      </button>
-
-      <button class="tab" type="button" data-view="profit">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 20h18"></path>
-          <path d="M6 20V11M11 20V5M16 20v-6M21 20v-9"></path>
-        </svg>
-        <span class="tab-label">سود</span>
-      </button>
-
-      <button class="tab" type="button" data-view="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3.2"></circle>
-          <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"></path>
-        </svg>
-        <span class="tab-label">تنظیمات</span>
-      </button>
-    </nav>
-
-    <main id="content">
-      <section id="view-products"  class="view" aria-labelledby="view-title"></section>
-      <section id="view-neworder"  class="view" aria-labelledby="view-title"></section>
-      <section id="view-orders"    class="view" aria-labelledby="view-title"></section>
-      <section id="view-accounts"  class="view" aria-labelledby="view-title"></section>
-      <section id="view-stock"     class="view" aria-labelledby="view-title"></section>
-      <section id="view-prices"    class="view" aria-labelledby="view-title"></section>
-      <section id="view-profit"    class="view" aria-labelledby="view-title"></section>
-      <section id="view-settings"  class="view" aria-labelledby="view-title"></section>
-    </main>
-  </div>
-
-  <div id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
-  <div id="modal-root"></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="calc.js"></script>
-  <script src="ui.js"></script>
-  <script src="parse-customer.js"></script>
-  <script src="db.js"></script>
-  <script src="postimport.js"></script>
-  <script src="screens.js"></script>
-  <script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="calc.js"></script>
+<script src="ui.js"></script>
+<script src="parse-customer.js"></script>
+<script src="db.js"></script>
+<script src="postimport.js"></script>
+<script src="screens.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

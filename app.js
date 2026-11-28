@@ -1,335 +1,480 @@
-/* app.js — CONFIG, auth, navigation, realtime, deep links, SW, boot.
-   dium manager — Persian RTL, single-owner, greenfield Supabase backend.
-   The app loads with classic `<script src="…">` (no `type="module"`).
-   This file is the single bootstrapping module; everything else lives in
-   screens.js / ui.js / db.js / calc.js. */
+/* ==========================================================================
+   Dium Management — app.js
+   1) CONFIG (fill these two values before deploying)
+   2) authentication, navigation, realtime sync, service worker
+   ========================================================================== */
+
+/* -------------------------------------------------------------- CONFIG --- */
+const CONFIG = {
+  /* Supabase Dashboard -> Project Settings -> API */
+  supabaseUrl: 'https://jmeloxuzdhabbszkthgt.supabase.co',        /* e.g. https://abcdefgh.supabase.co */
+  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImptZWxveHV6ZGhhYmJzemt0aGd0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyOTIwNDYsImV4cCI6MjEwNjg2ODA0Nn0.0y6-W_ACDcGw4DHwtle7u6oO4zDnw5hRpZODvo4xkO0', /* the "anon public" key only        */
+  /* Telegram bot of the app (no @), Dashboard -> Edge Functions -> Secrets */
+  telegramBotUsername: 'diummanager_bot',                         /* e.g. DiumBot                     */
+  /* Web Push: npx web-push generate-vapid-keys -> the PUBLIC key */
+  vapidPublicKey: 'BBmKYSGKA7gORXVIstbVIcp-gvSqfjBrY-H6FBEL3laxU87mXPQM3uLv1BlM-xJ_GrQ0CNE7iECtl4SxdYkxsLQ'
+};
+/* ------------------------------------------------------------------------ */
 
 (function () {
   'use strict';
 
-  /* ── CONFIG — fill these after Supabase project setup ────────────────── */
-  // See AGENTS.md §7 checklist: paste these secrets into the <script> block
-  // or into the Supabase dashboard → Settings → Secrets before deploying.
-//* AGENTS.md §7: Secrets - never commit secrets to code. Only anon key and VAPID public key in frontend. All other secrets (bot token, webhook secret, vapid private key) must be in Supabase Dashboard → Secrets. Owner should set these before deploying. */
-  window.CONFIG = {
-    /* Base URL of the deployed app (scheme + host), e.g. https://dium.pw or
-       http://localhost:8080. Used for webhook callbacks and VAPID registration. */
-    appUrl: '',
+  var $ = UI.qs;
+  var VIEWS = ['products', 'neworder', 'orders', 'accounts', 'reports', 'settings'];
+  var TITLES = {
+    products: 'محصولات',
+    neworder: 'سفارش جدید',
+    orders: 'سفارش‌ها',
+    accounts: 'حساب‌ها',
+    reports: 'گزارش‌ها',
+    settings: 'تنظیمات'
+  };
+  /* display names only (section 4); the roles stay `mahdi` / `helia` */
+  var ROLE_LABEL = UI.PARTY_LABEL;
 
-    /* Supabase */
-    supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyY2d1ZHJmbmRraWtjY3p1d2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MTMxNTksImV4cCI6MjExMTM4OTE1OX0.YT2D3FTmAn5lx2r4-4bCVWz1g90jpJnLkBb-HNLiyM8',   // the anon key from Supabase project Settings → API
-    supabaseUrl: 'https://vrcgudrfndkikcczuwec.supabase.co',       // your project ref: https://<ref>.supabase.co
-
-    /* Telegram (reviewed & configured from scratch, AGENTS.md §8) */
-    telegramBotToken: '',        // BotFather token
-    telegramBotUsername: '',     // @username without @
-    telegramChannelId: '',       // numeric channel ID or -100... for broadcast
-    telegramWebhookSecret: '',   // shared secret for webhook verification
-
-    /* VAPID push (web push notifications) — public key only lives here */
-    vapidPublicKey: '',          // base64url-encoded, no padding
-    vapidPrivateKey: '',         // stored ONLY in Supabase secrets / app_private.config
-
-    /* Misc */
-    lowStockThreshold: 5,      // default from AGENTS.md settings table
-    allowNegativeStock: false  // default off
+  var state = {
+    ready: false,
+    entering: false,
+    userId: null,
+    view: 'products',
+    refreshTimer: null
   };
 
-  /* ── DOM roots ───────────────────────────────────────────────────────── */
-  var root = document.body;
-  var topbar = document.querySelector('.topbar');
-  var content = document.getElementById('content');
-  var tabbar = document.getElementById('tabbar');
-  var boot = document.getElementById('boot');
-  var login = document.getElementById('screen-login');
-  var main = document.getElementById('main');
-  var toasts = document.getElementById('toasts');
-  var modalRoot = document.getElementById('modal-root');
-
-  /* ── state (kept small; the real data lives in App via db.js) ─────────── */
-  var App = window.App = {
-    user: null,       // { id, email }
-    profile: null,    // { role }
-    role: 'admin',    // always 'admin' in this model (AGENTS.md §3.1)
-    view: 'products', // current top-level tab
-    online: navigator.onLine !== false,
-    initialized: false
-  };
-
-  /* ── UI helpers ──────────────────────────────────────────────────────── */
-  function show(view) {
-    // hide all views
-    var views = document.querySelectorAll('.view');
-    for (var i = 0; i < views.length; i++) views[i].classList.remove('active');
-    // show the selected one
-    var selected = document.getElementById('view-' + view);
-    if (selected) selected.classList.add('active');
-    // update breadcrumb / title
-    var titles = {
-      'products': 'انبار',
-      'neworder': 'سفارش جدید',
-      'orders': 'سفارش‌ها',
-      'accounts': 'حساب‌ها',
-      'stock': 'مدیریت موجودی',
-      'prices': 'قیمت خرید',
-      'profit': 'سود',
-      'settings': 'تنظیمات'
-    };
-    if (topbar) {
-      topbar.querySelector('.view-title').textContent = titles[view] || view;
-    }
-    // update active tab
-    var tabs = document.querySelectorAll('.tab');
-    for (var i = 0; i < tabs.length; i++) {
-      tabs[i].classList.toggle('active', tabs[i].dataset.view === view);
-    }
-    App.view = view;
-    // focus management: return to the trigger when a modal closes (handled
-    // in screen modules via UI.modal, but ensure the main tab is focusable)
-    if (selected && selected.focus) selected.focus();
+  /* ---------------------------------------------------------------- boot */
+  function showBoot() {
+    var b = $('#boot');
+    if (b) { b.hidden = false; b.classList.remove('done'); }
+  }
+  function hideBoot() {
+    var b = $('#boot');
+    if (!b) return;
+    b.classList.add('done');
+    setTimeout(function () { b.hidden = true; }, 320);
   }
 
-  function navigate(view) {
-    // update URL hash for deep linking (without breaking anything)
-    // example: ?view=neworder
-    var h = view;
-    if (window.location.hash) {
-      h = window.location.hash.slice(1);
-    }
-    window.location.hash = h;
-    show(view);
+  function showLogin(message) {
+    $('#main').hidden = true;
+    $('#screen-login').hidden = false;
+    var err = $('#login-error');
+    if (message) { err.textContent = message; err.hidden = false; }
+    else { err.hidden = true; err.textContent = ''; }
   }
 
-  function toast(msg, type) {
-    if (!toasts) return;
-    var t = UI ? UI.el('div', { class: 'toast ' + (type || ''), text: msg }) :
-      document.createElement('div');
-    t.className = 'toast ' + (type || '');
-    t.textContent = msg;
-    toasts.appendChild(t);
-    // auto-remove after 5s
-    setTimeout(function () {
-      try { t.parentNode.removeChild(t); } catch (e) { /* detached */ }
-    }, 5200);
+  function showMain() {
+    $('#screen-login').hidden = true;
+    $('#main').hidden = false;
   }
 
-  /* ── deep-link on hashchange ─────────────────────────────────────────── */
-  window.addEventListener('hashchange', function () {
-    var h = window.location.hash.slice(1) || 'products';
-    navigate(h);
-  });
-
-  /* ── login ───────────────────────────────────────────────────────────── */
-  function tryLogin() {
-    // If no credentials yet, show the login screen; otherwise attempt to
-    // init Supabase and check the profile. The actual sign-in flow is in
-    // db.js.signIn; here we just decide whether to show login or the app.
-    if (!CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey) {
-      // secrets missing — show login, hide app
-      if (login) login.hidden = false;
-      if (main) main.hidden = true;
-      return;
-    }
-    // secrets present — attempt to init Supabase and load profile
-    // (the actual sign-in will happen when the user taps “ورود” in the form)
-    if (login) login.hidden = true;
-    if (main) main.hidden = false;
-    initApp();
+  function updateUserChip() {
+    var chip = $('#user-chip');
+    if (!App.role) { chip.hidden = true; return; }
+    chip.hidden = false;
+    chip.textContent = ROLE_LABEL[App.role] || App.role;
   }
 
-  async function initApp() {
-    if (App.initialized) return;
-    App.initialized = true;
+  function configError() {
+    return CONFIG.supabaseUrl.indexOf('YOUR_') === 0 || CONFIG.supabaseAnonKey.indexOf('YOUR_') === 0 ||
+           !CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey;
+  }
 
-    // init Supabase client (anon key only — no service role here)
-    var supa = await window.DB.init({
-      url: CONFIG.supabaseUrl,
-      anonKey: CONFIG.supabaseAnonKey
-    });
+  /* -------------------------------------------------------------- session */
+  async function enterApp(session) {
+    if (state.entering) return;
+    if (session && state.userId === session.user.id && App.profile) return;
+    state.entering = true;
+    try {
+      App.user = session.user;
+      state.userId = session.user.id;
+      await DB.loadProfile();
 
-    // load the signed-in user's profile (role = 'admin')
-    await window.DB.loadProfile();
-
-    // load settings (post_fee, snapp_multiplier, rounding_step, etc.)
-    await window.DB.loadSettings();
-
-    // subscribe to realtime changes (orders + products + settings)
-    window.DB.subscribe(function (table, payload) {
-      // the screen modules decide what to refresh; here we just ensure the
-      // view is consistent — e.g. re‑load the current view's data.
-      if (App.view === 'products' || App.view === 'stock') {
-        // refresh inventory
-        if (window.Screens && window.Screens[App.view] && typeof window.Screens[App.view].refresh === 'function') {
-          window.Screens[App.view].refresh();
-        }
+      if (!App.profile) {
+        await DB.signOut();
+        state.userId = null;
+        App.user = null;
+        showLogin('پروفایل شما در سیستم ثبت نشده است. از مدیر بخواهید نقش شما را تعریف کند.');
+        return;
       }
-      if (table === 'orders') {
-        // a new/changed order may affect profit / stock / accounts
-        if (window.Screens && window.Screens[App.view] && typeof window.Screens[App.view].refresh === 'function') {
-          window.Screens[App.view].refresh();
-        }
-      }
+
+      updateUserChip();
+      await DB.loadSettings();
+      showMain();
+      /* loading state: skeleton rows until the first data round-trip ends */
+      var firstView = localStorage.getItem('dium-view') || 'products';
+      var host = document.getElementById('view-' + firstView);
+      if (host) { host.dataset.shell = ''; UI.skeletons(host, 4); }
+      await refreshData(true);
+      switchView(localStorage.getItem('delsana-view') || 'products', true);
+      startRealtime();
+      startPolling();
+      applyDeepLink();
+      startPushSync();
+      state.ready = true;
+    } catch (e) {
+      UI.toast(UI.errMessage(e), 'err');
+      showLogin(UI.errMessage(e));
+    } finally {
+      state.entering = false;
+    }
+  }
+
+  async function leaveApp() {
+    state.ready = false;
+    state.userId = null;
+    stopRealtime();
+    stopPolling();
+    await DB.signOut();
+    showLogin();
+  }
+
+  /* ----------------------------------------------------------- navigation */
+  function switchView(name, force) {
+    if (VIEWS.indexOf(name) === -1) name = 'products';
+    if (!force && state.view === name && !$('#view-' + name).hidden) return;
+    state.view = name;
+    App.view = name;
+    try { localStorage.setItem('dium-view', name); } catch (e) { /* private mode */ }
+
+    VIEWS.forEach(function (v) {
+      var sec = $('#view-' + v);
+      if (sec) sec.hidden = v !== name;
     });
+    UI.qsa('#tabbar .tab').forEach(function (t) {
+      var active = t.dataset.view === name;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+    $('#view-title').textContent = TITLES[name] || '';
 
-    // render the initial view
-    navigate(App.view || 'products');
-
-    // update online status
-    window.DB.watchNetwork();
-  }
-
-  /* ── Telegram setup ────────────────────────────────────────────────────
-     Per AGENTS.md §8: full pipeline (channel posts, DMs, webhook, daily
-     reminder, test mode, Web Push). The implementation details live in the
-     Edge Functions; this file only wires the RPC calls and the webhook
-     listener (runs on the deployed URL, not on `file://`). */
-
-  function setupTelegram() {
-    if (!CONFIG.telegramBotToken || !CONFIG.telegramBotUsername) {
-      toast('اطلاعات ربات تلگرام کامل نیستند؛ بخش notifications غیرفعال است', 'warn');
-      return;
+    var screen = Screens[name];
+    if (screen && screen.render) {
+      Promise.resolve()
+        .then(function () { return screen.render(); })
+        .catch(function (e) { UI.toast(UI.errMessage(e), 'err'); });
     }
-    // Register the Telegram webhook with Supabase. The webhook URL will be
-    // https://<your-domain>/functions/telegram-webhook?secret=<shared>
-    // The actual route is handled by the Edge Function; we just trigger it.
-    window.DB.sendInvoice = function (orderId) {
-      return window.DB.fn('send-invoice', { order_id: orderId });
-    };
-    window.DB.testNotify = function () {
-      return window.fn('test-notify');
-    };
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  /* ── push (Web) ──────────────────────────────────────────────────────── */
-  function setupPush() {
-    if (!CONFIG.vapidPublicKey) {
-      toast('تنظیمات.push فعال نیست؛ کلید VAPID کامل نیست', 'warn');
-      return;
+  /* --------------------------------------------------------------- data */
+  async function refreshData(showSpinner) {
+    var btn = $('#btn-refresh');
+    if (showSpinner && btn) btn.classList.add('busy');
+    try {
+      await Promise.all([DB.loadProducts(), DB.loadOrders(), DB.loadClaims(), DB.loadSettings()]);
+      updatePinnedBadge();
+      var screen = Screens[state.view];
+      if (screen && screen.refresh) await screen.refresh();
+    } finally {
+      if (showSpinner && btn) btn.classList.remove('busy');
     }
-    // The app will request permission on user gesture (via UI.modal.prompt or
-    // a Settings button). The actual subscription & server save happens via
-    // DB.enablePush() → DB.syncPushSubscription() → Edge Function.
   }
 
-  /* ── render the login form ───────────────────────────────────────────── */
-  function renderLogin() {
-    if (!login) return;
-    login.innerHTML = [
-      '<div class="login-card">',
-      '<div class="brand">',
-      '  <img class="brand-mark" src="assets/logos/dium-tache-icon.svg" alt="" width="84" height="84">',
-      '  <h1>دیوم منیجر</h1>',
-      '  <span class="brand-latin">dium manager</span>',
-      '  <p>انبار، موجودی، فروش و سود — در یک جا</p>',
-      '</div>',
-      '<form id="login-form" novalidate>',
-      '  <div class="field">',
-      '    <label for="login-email">ایمیل</label>',
-      '    <input class="input" type="email" id="login-email" name="email" autocomplete="username" inputmode="email" placeholder="you@example.com" dir="ltr">',
-      '  </div>',
-      '  <div class="field">',
-      '    <label for="login-password">رمز عبور</label>',
-      '    <input class="input" type="password" id="login-password" name="password" autocomplete="current-password" placeholder="••••••••" dir="ltr">',
-      '  </div>',
-      '  <p id="login-error" class="hint hint-err" role="alert" hidden></p>',
-      '  <button class="btn btn-primary btn-block btn-lg" type="submit" id="login-btn">ورود</button>',
-      '</form>',
-      '<p class="hint" style="margin-top:16px">حساب‌ها فقط توسط مدیر ساخته می‌شوند؛ ثبت‌نام pública وجود ندارد.</p>',
-      '</div>'
-    ].join('');
+  function updatePinnedBadge() {
+    var n = App.orders.filter(function (o) { return o.pinned && o.status !== 'cancelled'; }).length;
+    var badge = $('#badge-pinned');
+    if (!badge) return;
+    badge.hidden = n === 0;
+    badge.textContent = UI.toFaDigits(String(n));
+    badge.setAttribute('aria-label', UI.toFaDigits(String(n)) + ' سفارش سنجاق‌شده');
+    /* section 9.5: optional home-screen badge */
+    try {
+      if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n);
+      else if (n === 0 && navigator.clearAppBadge) navigator.clearAppBadge();
+    } catch (e) { /* not supported */ }
+  }
 
-    document.getElementById('login-form').addEventListener('submit', function (e) {
+  /* ----------------------------------------------------------- deep links */
+  /* 9.5: ?view=<view>&order=<id> on start and on notification click */
+  function readDeepLink() {
+    try {
+      var q = new URLSearchParams(location.search);
+      return { view: q.get('view'), order: q.get('order') };
+    } catch (e) { return { view: null, order: null }; }
+  }
+
+  function clearDeepLink() {
+    try {
+      if (!location.search) return;
+      history.replaceState(null, '', location.pathname + location.hash);
+    } catch (e) { /* private mode */ }
+  }
+
+  function applyDeepLink() {
+    var link = readDeepLink();
+    if (!link.view && !link.order) return;
+    var view = link.view || 'orders';
+    if (VIEWS.indexOf(view) === -1) view = link.order ? 'orders' : 'products';
+    switchView(view, true);
+    clearDeepLink();
+    if (link.order) highlightOrder(link.order);
+  }
+
+  function highlightOrder(id) {
+    var attempt = 0;
+    var cleared = false;
+    (function tick() {
+      var card = document.querySelector('.order-card[data-order-id="' + id + '"]');
+      if (card) {
+        try { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* noop */ }
+        card.classList.add('flash');
+        setTimeout(function () { card.classList.remove('flash'); }, 3000);
+        return;
+      }
+      /* the order may be hidden behind a filter: clear it once, then keep
+         retrying until the data has arrived */
+      var known = App.orders.some(function (o) { return o.id === id; });
+      if (known && !cleared && Screens.orders && Screens.orders.clearFilters) {
+        cleared = true;
+        Screens.orders.clearFilters();
+        Screens.orders.refresh();
+      }
+      if (++attempt > 40) return;   /* ~10 s: the data never arrived */
+      setTimeout(tick, 250);
+    })();
+  }
+
+  /* ------------------------------------------------------------ realtime */
+  function startRealtime() {
+    stopRealtime();
+    if (!App.supabase) return;
+    var handler = UI.debounce(function () {
+      if (!state.ready) return;
+      refreshData(false).catch(function () { /* handled by toast */ });
+    }, 600);
+    DB.subscribe(function () { handler(); });
+  }
+  function stopRealtime() { DB.unsubscribe(); }
+
+  function startPolling() {
+    stopPolling();
+    state.refreshTimer = setInterval(function () {
+      if (!state.ready) return;
+      if (document.visibilityState !== 'visible') return;
+      if (!App.online) return;
+      refreshData(false).catch(function () { /* ignore */ });
+    }, 45000);
+  }
+  function stopPolling() {
+    if (state.refreshTimer) clearInterval(state.refreshTimer);
+    state.refreshTimer = null;
+  }
+
+  /* --------------------------------------------------------------- login */
+  function bindLogin() {
+    $('#login-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      var email = document.getElementById('login-email').value.trim();
-      var password = document.getElementById('login-password').value;
-      window.DB.signIn(email, password).then(function (session) {
-        if (session) {
-          window.App.user = session.user;
-          window.DB.loadProfile().then(function () {
-            // after profile load, init the app
-            initApp();
-          });
-        } else {
-          showLoginError('ایمیل یا رمز عبور اشتباه است');
+      var email = $('#login-email').value.trim();
+      var pass = $('#login-password').value;
+      var errBox = $('#login-error');
+
+      if (!email || !pass) {
+        errBox.textContent = 'ایمیل و رمز عبور را وارد کنید';
+        errBox.hidden = false;
+        return;
+      }
+      if (configError()) {
+        errBox.textContent = 'مقادیر Supabase در ابتدای فایل app.js هنوز تنظیم نشده‌اند.';
+        errBox.hidden = false;
+        return;
+      }
+
+      errBox.hidden = true;
+      UI.withBusy($('#login-btn'), async function () {
+        try {
+          var session = await DB.signIn(email, pass);
+          if (session) await enterApp(session);
+        } catch (e) {
+          errBox.textContent = UI.errMessage(e);
+          errBox.hidden = false;
+          throw e;
         }
-      }).catch(function (e) {
-        showLoginError(e.message || 'خطای ناشناخته');
-      });
+      }).catch(function () { /* message already shown */ });
     });
   }
 
-  function showLoginError(msg) {
-    var el = document.getElementById('login-error');
-    if (el) {
-      el.textContent = msg;
-      el.hidden = false;
-    } else {
-      toast(msg, 'err');
-    }
+  /* ------------------------------------------------------------ bindings */
+  function bindShell() {
+    UI.qsa('#tabbar .tab').forEach(function (tab) {
+      tab.addEventListener('click', function () { switchView(tab.dataset.view); });
+    });
+
+    $('#btn-refresh').addEventListener('click', function () {
+      var btn = this;
+      if (!state.ready) return;
+      btn.classList.add('busy');
+      refreshData(true)
+        .then(function () { UI.toast('به‌روزرسانی شد', 'ok', 1500); })
+        .catch(function (e) { UI.toast(UI.errMessage(e), 'err'); })
+        .finally(function () { btn.classList.remove('busy'); });
+    });
+
+    $('#btn-logout').addEventListener('click', function () {
+      UI.confirm('از حساب خارج می‌شوید؟', { okLabel: 'خروج', danger: true, title: 'خروج از حساب' })
+        .then(function (yes) { if (yes) leaveApp(); });
+    });
   }
 
-  /* ── public tracking page (track.html) ─────────────────────────────────
-     Minimal: just the form + results. No admin code, no login required. */
+  /* ------------------------------------------------------------------ sw */
+  /* Update flow (no reinstall ever): the worker is cache-first for static
+     files, so every launch asks the server for a new sw.js; when an update
+     takes control a banner offers a one-tap reload. Never reload silently —
+     the user may be mid-form. iOS standalone note: tapping the button is
+     enough, the app must NOT be deleted. */
+  var updateBannerShown = false;
+  var hadControllerAtBoot = false;
+  try { hadControllerAtBoot = !!(navigator.serviceWorker && navigator.serviceWorker.controller); }
+  catch (e) { /* not supported */ }
 
-  function renderTrackPage() {
-    // track.html is served as a separate page; its JS is inline below.
-    // The public can paste an order ID or tracking code to see status.
-    var html = [
-      '<!DOCTYPE html>',
-      '<html lang="fa" dir="rtl">',
-      '<head>',
-      '  <meta charset="utf-8">',
-      '  <meta name="viewport" content="width=device-width, initial-scale=1">',
-      '  <title>حالت سفارش — دیوم منیجر</title>',
-      '  <link rel="stylesheet" href="track.css">',
-      '  <script src="track.js"></script>',
-      '</head>',
-      '<body>',
-      '  <div class="topbar" style="position:fixed;top:0;left:0;right:0;z-index:50;background:var(--bg);padding:8px 16px;">',
-      '    <h1 style="margin:0;font-size:18px;">حالت سفارش</h1>',
-      '    <button onclick="window.history.back()" style="margin-left:auto;">بازگشت</button>',
-      '  </div>',
-      '  <main style="padding:64px 16px;">',
-      '    <div class="field" style="max-width:400px;margin:0 auto;">',
-      '      <label style="display:block;margin-bottom:8px;">کد رهگیری یا ID سفارش</label>',
-      '      <input class="input" type="text" id="track-input" style="width:100%;padding:12px;font-size:16px;" placeholder="...">',
-      '    </div>',
-      '    <div style="text-align:center;margin-top:24px;">',
-      '      <button class="btn btn-primary" onclick="loadTrack()" style="min-width:200px;">بجای بگیر</button>',
-      '    </div>',
-      '    <div id="track-result" style="margin-top:32px;display:none;"></div>',
-      '  </main>',
-      '</body>',
-      '</html>'
-    ].join('\n');
-    document.open();
-    document.write(html);
-    document.close();
-    // ensure track.js runs after the DOM is ready
-    if (window.loadTrack) window.loadTrack();
+  function showUpdateBanner() {
+    if (updateBannerShown) return;
+    updateBannerShown = true;
+    var bar = document.createElement('div');
+    bar.className = 'update-banner';
+    bar.setAttribute('role', 'status');
+    var label = document.createElement('span');
+    label.textContent = 'نسخه جدید آماده است';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'اعمال به‌روزرسانی';
+    btn.addEventListener('click', function () { window.location.reload(); });
+    bar.appendChild(label);
+    bar.appendChild(btn);
+    document.body.insertBefore(bar, document.body.firstChild);
   }
 
-  /* ── bootstrap ───────────────────────────────────────────────────────── */
-  function bootstrap() {
-    // 1. render login if no secrets, otherwise attempt init
-    renderLogin();
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' &&
+        location.hostname !== '127.0.0.1') return;
+    try {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        /* first install also fires this (null -> worker): that is not an update */
+        if (!hadControllerAtBoot) { hadControllerAtBoot = true; return; }
+        showUpdateBanner();
+      });
+    } catch (e) { /* not supported */ }
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      /* iOS does not always check alone: force it on every launch */
+      try { if (reg && reg.update) reg.update().catch(function () { /* offline */ }); }
+      catch (e) { /* noop */ }
+      try {
+        if (reg && reg.waiting && navigator.serviceWorker.controller) showUpdateBanner();
+        if (reg) reg.addEventListener('updatefound', function () {
+          var w = reg.installing;
+          if (!w) return;
+          w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner();
+          });
+        });
+      } catch (e) { /* noop */ }
+    }).catch(function () { /* not fatal */ });
+  }
 
-    // 2. if we're on track.html, render the tracking page
-    if (window.location.pathname.endsWith('track.html') || window.location.pathname === '/track.html') {
-      renderTrackPage();
+  /* ------------------------------------------------------------ theme/zoom */
+  /* theme: stored pref wins; with none, keep following the OS live */
+  function startTheme() {
+    UI.theme.apply(UI.theme.current());
+    try {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onScheme = function () {
+        if (!UI.theme.stored()) UI.theme.apply(UI.theme.system());
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onScheme);
+      else if (mq.addListener) mq.addListener(onScheme);
+    } catch (e) { /* not supported */ }
+  }
+
+  /* iOS Safari ignores user-scalable=no: block pinch gestures directly
+     (double-tap zoom is already covered by touch-action in the CSS) */
+  function blockPinchZoom() {
+    ['gesturestart', 'gesturechange'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) { e.preventDefault(); },
+        { passive: false });
+    });
+  }
+
+  /* ------------------------------------------------------------ errors */
+  function bindErrors() {
+    window.addEventListener('unhandledrejection', function (e) {
+      if (!e.reason) return;
+      e.preventDefault();
+      UI.toast(UI.errMessage(e.reason), 'err');
+    });
+    window.addEventListener('error', function () { /* keep the app alive */ });
+  }
+
+  /* ---------------------------------------------------------------- push */
+  /* 9.5: on every start with permission granted, silently re-check the
+     subscription and make sure the server knows about it */
+  function startPushSync() {
+    try {
+      cacheVapidKey();
+      if (DB.pushSupported() && DB.pushPermission() === 'granted') {
+        DB.syncPushSubscription().catch(function () { /* next start */ });
+      }
+    } catch (e) { /* never block the app */ }
+  }
+
+  /* the service worker needs the public key for pushsubscriptionchange */
+  function cacheVapidKey() {
+    var key = CONFIG.vapidPublicKey || '';
+    if (!key || key.indexOf('YOUR_') === 0 || !window.caches) return;
+    caches.keys().then(function (keys) {
+      var mine = keys.filter(function (k) { return k.indexOf('delsana-') === 0; });
+      return Promise.all(mine.map(function (k) {
+        return caches.open(k).then(function (c) {
+          return c.put(new Request('./vapid.key'), new Response(key, {
+            headers: { 'content-type': 'text/plain; charset=utf-8' }
+          }));
+        });
+      }));
+    }).catch(function () { /* best effort */ });
+  }
+
+  /* ---------------------------------------------------------------- main */
+  async function boot() {
+    showBoot();
+    bindLogin();
+    bindShell();
+    bindErrors();
+    startTheme();
+    blockPinchZoom();
+    DB.watchNetwork();
+    registerSW();
+
+    try {
+      DB.init({ url: CONFIG.supabaseUrl, anonKey: CONFIG.supabaseAnonKey });
+    } catch (e) {
+      hideBoot();
+      showLogin(configError()
+        ? 'ابتدا مقادیر Supabase را در ابتدای فایل app.js تنظیم کنید.'
+        : UI.errMessage(e));
       return;
     }
 
-    // 3. secrets present → try to init the app
-    tryLogin();
+    DB.onAuth(function (event, session) {
+      if (event === 'SIGNED_OUT' || !session) {
+        if (state.userId) leaveApp();
+        return;
+      }
+      enterApp(session);
+    });
 
-    // 4. Telegram & Push setup (only after config is potentially present)
-    setupTelegram();
-    setupPush();
+    try {
+      var session = await DB.getSession();
+      if (session) await enterApp(session);
+      else showLogin();
+    } catch (e) {
+      showLogin(UI.errMessage(e));
+    } finally {
+      hideBoot();
+    }
+
+    window.App$ = { switchView: switchView, refresh: refreshData, boot: boot };
   }
 
-  // start as soon as the DOM is ready (the script is loaded at the end of body,
-  // but just in case)
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootstrap);
-  else bootstrap();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
 })();

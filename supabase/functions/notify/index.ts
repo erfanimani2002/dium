@@ -148,7 +148,7 @@ async function loadProfiles(admin: Admin): Promise<Profile[]> {
  * always skipped).
  */
 
-function actorRole(m: F.Merged, profiles: Profile[]): 'mahdi' | 'helia' | 'admin' | null {
+function actorRole(m: F.Merged, profiles: Profile[]): 'owner' | null {
   const actor = m.actors[0];
   if (!actor) return null;
   return profiles.find((p) => p.user_id === actor)?.role ?? null;
@@ -298,7 +298,7 @@ async function deliverPush(
   order: OrderRow | null,
   m: F.Merged,
   base: string,
-  role: 'mahdi' | 'helia' | 'admin' | null,
+  role: 'owner' | null,
 ): Promise<void> {
   const { data, error } = await admin
     .from('push_subscriptions')

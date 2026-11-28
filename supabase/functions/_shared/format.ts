@@ -52,6 +52,7 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 export const BEARER_LABEL: Record<string, string> = {
+  owner: 'مدیر',
   helia: 'پیج',
   mahdi: 'مغازه',
   split: 'نصف‌نصف',
@@ -235,7 +236,7 @@ export function mergeEvents(rows: OutboxRow[]): Merged {
 
 /* ------------------------------------------------- recipients (8.1) ------ */
 /** Minimal profile shape shared with notify/index.ts. */
-export type Profile = { user_id: string; role: 'mahdi' | 'helia' | 'admin' };
+export type Profile = { user_id: string; role: 'owner' };
 
 /**
  * 8.1: the actor is never notified — with ONE exception: whoever CREATES an
@@ -498,7 +499,7 @@ export function buildPush(
   order: Order | null,
   m: Merged,
   baseUrl: string,
-  actorRole: 'mahdi' | 'helia' | 'admin' | null = null,
+  actorRole: 'owner' | null = null,
 ): PushMessage {
   const customer = order?.customer ?? '';
   const orderId = order?.id ?? null;
@@ -507,7 +508,7 @@ export function buildPush(
   let body = '';
 
   if (m.has('order_created')) {
-    title = actorRole === 'helia'
+    title = actorRole === 'owner'
       ? 'سفارش جدید از پیج'
       : actorRole === 'admin'
         ? 'سفارش جدید از ادمین'

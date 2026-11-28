@@ -1,38 +1,43 @@
-/* calc.js — the single source of truth for all money and profit calculations.
+/* calc.js — the single source of truth for all money calculations.
    Pure functions, integers only (toman). The only float allowed is the
    Snapp multiplier, which is applied and then rounded to rounding_step.
    The same formulas are implemented server-side in setup.sql (create_order
-   via order_amounts) and mirrored by tests.html and tools/run-tests.mjs.
+   via order_amounts) and mirrored by tests.html.
 
-   dium manager model (AGENTS.md §4):
-     per line    : sale (قیمت فروش), purchase (قیمت خرید), qty
-     sub         = Σ qty · sale
-     cogs        = Σ qty · purchase          (cost of goods sold)
-     net         = sub - discount            (flat discount, no bearer)
-     profit      = net - cogs                (gross profit of the goods)
-
-   Payment channels (identical to the original Delsana v5 model, because only
-   the partner split was removed):
-     cash   : total = net + shipping_fee
-     snapp  : total = roundToStep(net · mult, step) + shipping_fee
-     mixed  : the seller enters the CASH part C (goods only); the Snapp part is
-              P = snappRound(net - C) with tolerance ±MIXED_TOLERANCE, and the
-              fee lives INSIDE the Snapp amount (fee_in_snapp = true):
-                remaining  = net - C
-                expected   = snappRound(remaining, mult, MIXED_ROUND)
-                |P - expected| <= MIXED_TOLERANCE
-                fee = C + P - net  (>= 0)
-     shipping_fee is never multiplied; it is routed to the channel chosen by
-     shipping_payment_method (default: follows the goods method, mixed -> cash).
-
-   Invariants asserted for EVERY order:
-     1. snapp_charge + cash_charge      === total
-     2. snapp_deposit + cash_charge     === payout
-     3. goods_charge + shipping_charge  === total
-     4. profit + cost_total             === net */
+   v2 model: a product has only `base` (shop price per unit) and `hp`
+   (page profit per unit).  There is no cost, no shop profit and no stock.
+   v3 model: adds the `mixed` payment method (part Snapp Pay + part cash).
+   Cash and snapp results are byte-for-byte identical to v2.
+   v4 model (follow-up): the mixed Snapp part S is the customer's exact
+   Snapp charge; the Snapp fee (snappRound(S)-S, clamped to 0 with a
+   warning for tiny S) is paid in cash.
+   v5 model (split fee fix): the fee is collected INSIDE the Snapp amount.
+   The customer pays a cash part C (goods only, no fee) and a Snapp part P
+   that already includes the fee on the goods covered by Snapp:
+     remainingGoods = net - C          (cash reduces the Snapp-covered goods)
+     expectedSnap   = round1000(remainingGoods * multiplier)
+     validation:    |P - expectedSnap| <= MIXED_TOLERANCE
+   Old rows (fee inside the recorded cash part) keep the v4 path via the
+   fee_in_snapp flag, so legacy orders never change displayed values.
+   v6/v7 model (Snap Pay settles to the SHOP): Snap Pay always deposits the
+   customer's Snapp payment into the SHOP's account; the cash/card part is
+   received by the page. `owe` is the SHOP's entitlement (not a transfer
+   from the page) and `h_share` the page's. The Snap-paid goods money is
+   split between the two partners in the ratio of their entitlements:
+     shipSnap   = shipping_fee if shipping was paid via Snapp, else 0
+     net        = (owe - shipping_fee) + h_share   (goods value after discount)
+     goodsSnap  = snapp_deposit - shipSnap          (goods money via Snap Pay)
+     page_claim = 0    if net <= 0 or h_share <= 0 or goodsSnap <= 0
+                = min(goodsSnap, round_half_up(h_share * goodsSnap / net))
+     page_debt  = owe - snapp_deposit + page_claim  (always >= 0)
+   page_claim is the page's claim ON the shop («طلب پیج از مغازه»);
+   page_debt is the page's debt TO the shop («بدهی پیج به مغازه»).
+   The two accounts are independent and are never netted. Conservation:
+   (snapp_deposit - page_claim) + page_debt = owe. See Calc.pageSplit. */
 (function (root) {
   'use strict';
 
+  var BEARERS = ['owner', 'helia', 'mahdi', 'split'];
   var SHIPPING = ['post', 'courier'];
   var METHODS = ['cash', 'snapp', 'mixed'];
   /* how the shipping fee itself is paid: cash (or card, same channel) / Snapp */
@@ -53,7 +58,11 @@
   /* Exact snapp rounding: round(amount × multiplier / step) × step, half up
      for positives — identical to Postgres round(amount × mult / step) × step.
      The multiplier is converted to an exact rational from its DECIMAL STRING
-     (String(mult)), never from float arithmetic, so 1.15 is exactly 115/100. */
+     (String(mult)), never from float arithmetic, so 1.15 is exactly 115/100.
+     (String(1.15) === "1.15": shortest-round-trip printing recovers the
+     decimals the value was created from; both JS and Postgres parse the same
+     JSON decimal text, so both sides compute the same integers.)
+     Parsed rationals are cached: same input string always hits the same entry. */
   var multCache = {};
   function parseMultiplierRational(mult) {
     var key = String(mult);
@@ -82,7 +91,8 @@
     var s = Math.floor(Number(step));
     if (!isFinite(s) || s <= 0) throw new Error('گرد کردن باید عدد مثبت باشد');
     var r = parseMultiplierRational(multiplier);
-    /* floor((2·n·a + b·s) / (2·b·s)) · s: exact round-half-up for positives. */
+    /* floor((2·n·a + b·s) / (2·b·s)) · s: exact round-half-up for positives.
+       Always BigInt — exact at every magnitude, no float floor hazard. */
     var q = (2n * BigInt(n) * r.a + r.b * BigInt(s)) / (2n * r.b * BigInt(s));
     return Number(q * BigInt(s));
   }
@@ -98,35 +108,42 @@
 
   var SNAPP_PART_MSG = 'مبلغ اسنپ‌پی باید عدد صحیح و حداقل ۱ باشد';
   var CASH_PART_MSG = 'مبلغ نقدی باید عدد صحیح و ۰ یا بیشتر باشد';
-  /* Parse a toman amount (single source of truth for the number rule in the
-     new-order form AND the tests): Persian/Arabic digits, thousand separators
-     and a trailing-dash minus are accepted; a fractional value (1.5, ۵٫۵) is
-     an error, never silently truncated. Throws msg. */
+  /* Parse a toman amount (single source of truth for the number rule in
+     the new-order form AND the tests): Persian/Arabic digits, thousand
+     separators and a trailing-dash minus are accepted; a fractional value
+     (1.5, ۵٫۵) is an error, never silently truncated. Throws msg. */
   function parseMoney(text, msg) {
     if (text === null || text === undefined) throw new Error(msg);
-    var t = toEnDigits(text).replace(/[−–—]/g, '-').replace(/[\s,٬]/g, '');
-    var m = /^(-?)(\d+)(?:[.٫](\d+))?$/.exec(t);
+    var t = toEnDigits(text).replace(/[\u2212\u2013\u2014]/g, '-').replace(/[\s,٬]/g, '');
+    var m = /^(-?)(\d+)(?:[\.\u066B](\d+))?$/.exec(t);
     if (!m) throw new Error(msg);
     if (m[3] && !/^0+$/.test(m[3])) throw new Error(msg);
     var v = Number((m[1] || '') + m[2]);
     if (!isFinite(v) || v < 0 || v > MAX_SAFE) throw new Error(msg);
     return v;
   }
+  /* Parse the raw Snapp-part input: a positive integer toman (0 is
+     rejected — a mixed order without a Snapp part is the cash method). */
   function parseSnappPart(text) {
     var v = parseMoney(text, SNAPP_PART_MSG);
     if (v < 1) throw new Error(SNAPP_PART_MSG);
     return v;
   }
+  /* Parse the raw cash-part input (v5 mixed): a non-negative integer. */
   function parseCashPart(text) {
     return parseMoney(text, CASH_PART_MSG);
   }
 
-  /* v5 mixed constants. Suggestion amounts are shown rounded to the nearest
-     1000; the entered Snapp amount may drift by at most MIXED_TOLERANCE. */
+  /* v5 mixed constants. Suggestion amounts are shown rounded to the
+     nearest 1000; the entered Snapp amount (which already contains the
+     fee and is often a rounded number the customer actually paid) may
+     drift from the expected value by at most MIXED_TOLERANCE toman. */
   var MIXED_ROUND = 1000;
   var MIXED_TOLERANCE = 5000;
 
-  /* Exact half-up round of amount / multiplier (BigInt). */
+  /* Exact half-up round of amount / multiplier — the goods value inside a
+     Snapp charge that already includes the fee (v5 mixed). Equals
+     round(amount × b / a) for the multiplier rational a/b, BigInt-exact. */
   function snappInverseRound(amount, multiplier) {
     var n = Number(amount);
     if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > MAX_SAFE) {
@@ -137,44 +154,40 @@
     return Number(q);
   }
 
-  /* A blank variation price inherits the product's (AGENTS.md §3.3).
-     `undefined`, `null` and `''` mean "inherit"; 0 is a real price. */
-  function inheritPrice(value, fallback) {
-    if (value === undefined || value === null || value === '') return fallback;
-    return value;
-  }
-
-  /* Resolve the effective sale/purchase price of one cart line.
-     line: { qty, sale, cost }  — sale/cost may be null to inherit. */
-  function resolveLine(line) {
-    var sale = Math.floor(Number(inheritPrice(line.sale, line.product_sale) || 0));
-    var cost = Math.floor(Number(inheritPrice(line.cost, line.product_cost) || 0));
-    if (!isFinite(sale) || sale < 0) throw new Error('قیمت فروش نباید منفی باشد');
-    if (!isFinite(cost) || cost < 0) throw new Error('قیمت خرید نباید منفی باشد');
-    return { sale: sale, cost: cost };
+  /* Split the discount between the two partners.
+     helia pays it -> helia_discount = D; mahdi pays it -> mahdi_discount = D;
+     split -> mahdi takes floor(D/2), helia takes the rest. */
+  function splitDiscount(D, bearer) {
+    var d = Math.floor(D);
+    if (d < 0) throw new Error('تخفیف نباید منفی باشد');
+    if (BEARERS.indexOf(bearer) === -1) throw new Error('بر عهده تخفیف نامعتبر است');
+    if (bearer === 'owner' || bearer === 'helia') return { mahdi_discount: 0, helia_discount: d };
+    if (bearer === 'mahdi') return { mahdi_discount: d, helia_discount: 0 };
+    var md = Math.floor(d / 2);
+    return { mahdi_discount: md, helia_discount: d - md };
   }
 
   /* inputs:
-       items: [{ qty, sale, cost }]   (resolved order snapshots)
-       discount                        (flat, no bearer)
-       shipping_method:  'post'|'courier'
-       payment_method:   'cash'|'snapp'|'mixed'   (how the goods are paid)
-       shipping_payment_method: 'cash'|'snapp'    (how the shipping fee is paid;
+       items: [{ qty, base, hp }]      (order snapshots)
+       discount, discount_bearer
+       shipping_method: 'post'|'courier'
+       payment_method:  'cash'|'snapp'|'mixed'  (how the goods are paid)
+       shipping_payment_method: 'cash'|'snapp'  (how the shipping fee is paid;
          omitted -> follows the goods method, mixed -> cash, matching old rows)
-       post_fee, snapp_multiplier, rounding_step  (settings/snapshot values)
-       snapp_part: the Snapp charge P (mixed only)
-       cash_part:  the cash part C (mixed only)
-       fee_in_snapp: true for rows created by the current model
+       post_fee, snapp_multiplier, rounding_step      (settings/snapshot values)
+       snapp_part: the Snapp charge P (mixed only; cash/snapp must send null/0)
+       cash_part:  v5 mixed only — the cash part C (non-Snapp goods payment)
+       fee_in_snapp: v5 flag — true for rows created by the v5 model; absent
+         or false = legacy v4 semantics (fee inside cash_charge)
      returns every derived amount as integers. */
   function calcOrder(inp) {
-    if (!inp || !Array.isArray(inp.items) || inp.items.length === 0) {
-      throw new Error('لیست کالاها الزامی است');
-    }
+    if (!inp || !Array.isArray(inp.items)) throw new Error('لیست کالاها الزامی است');
 
     var postFee = Math.floor(Number(inp.post_fee) || 0);
     var step = Math.floor(Number(inp.rounding_step) || 1);
     var mult = Number(inp.snapp_multiplier);
     if (!isFinite(mult)) mult = 1;
+    var bearer = inp.discount_bearer || 'owner';
     var ship = inp.shipping_method || 'courier';
     var method = inp.payment_method || inp.goods_payment_method || 'cash';
     var shipPay = inp.shipping_payment_method;
@@ -182,23 +195,31 @@
       shipPay = method === 'mixed' ? 'cash' : method;
     }
 
+    if (BEARERS.indexOf(bearer) === -1) throw new Error('بر عهده تخفیف نامعتبر است');
     if (SHIPPING.indexOf(ship) === -1) throw new Error('روش ارسال نامعتبر است');
     if (METHODS.indexOf(method) === -1) throw new Error('روش پرداخت نامعتبر است');
     if (SHIPPING_PAYMENTS.indexOf(shipPay) === -1) throw new Error('روش پرداخت هزینه ارسال نامعتبر است');
 
-    var sub = 0, costTotal = 0;
+    var sub = 0, baseSum = 0, hpSum = 0;
     for (var i = 0; i < inp.items.length; i++) {
       var it = inp.items[i];
       var q = Math.floor(Number(it.qty) || 0);
-      var price = resolveLine(it);
+      var base = Math.floor(Number(it.base) || 0);
+      var hp = Math.floor(Number(it.hp) || 0);
       if (q <= 0) throw new Error('تعداد باید حداقل ۱ باشد');
-      sub += q * price.sale;
-      costTotal += q * price.cost;
+      if (base < 0 || hp < 0) throw new Error('قیمت نباید منفی باشد');
+      sub += q * (base + hp);
+      baseSum += q * base;
+      hpSum += q * hp;
     }
 
     var discount = Math.floor(Number(inp.discount) || 0);
     if (discount < 0) throw new Error('تخفیف نباید منفی باشد');
     if (discount > sub) throw new Error('تخفیف از مبلغ کالاها بیشتر است');
+
+    var split = splitDiscount(discount, bearer);
+    var mahdi_discount = split.mahdi_discount;
+    var helia_discount = split.helia_discount;
 
     var shipping_fee = ship === 'post' ? postFee : 0;
     var net = sub - discount;
@@ -213,8 +234,8 @@
     /* Snapp Pay settles the same amount a cash sale would produce. */
     var payout = net + shipping_fee;
 
-    /* the shipping fee is never multiplied; it is routed to the channel the
-       seller picked for it */
+    /* the shipping fee is never multiplied; it is simply routed to the
+       channel the seller picked for it */
     var shipping_snapp = shipPay === 'snapp' ? shipping_fee : 0;
     var shipping_cash = shipping_fee - shipping_snapp;
 
@@ -223,8 +244,10 @@
     var snapp_deposit = 0, snapp_fee = 0, snapp_fee_clamped = false;
     var goods_snapp_charge = 0, goods_cash_charge = 0;
     var cash_part = 0, remaining_goods = 0, expected_snapp = 0;
+    /* fee_in_snapp=true (v5, new rows): the fee lives inside the Snapp
+       amount — the cash part covers goods only.
+       fee_in_snapp=false/absent (legacy, pre-012 rows): v4 semantics. */
     var feeInSnapp = !!inp.fee_in_snapp;
-
     if (method === 'mixed' && feeInSnapp) {
       var C = parseCashPart(inp.cash_part);
       var P = parseSnappPart(sRaw);
@@ -253,17 +276,18 @@
       customer_total = snapp_charge + cash_charge;
       snapp_fee_clamped = false;
     } else if (method === 'mixed') {
-      /* legacy path (fee paid in cash) kept so any pre-existing row still works */
       var S = parseSnappPart(sRaw);
       if (S >= net) {
         throw new Error('مبلغ اسنپ‌پی باید کمتر از مبلغ کالاها پس از تخفیف باشد؛ برای پرداخت کامل از روش اسنپ‌پی یا نقدی استفاده کنید');
       }
       var rounded = snappRound(S, mult, step);
       if (rounded < S) {
+        /* tiny S: the fee is clamped to 0 (non-blocking warning) */
         snapp_fee = 0;
         snapp_fee_clamped = true;
       } else {
         snapp_fee = rounded - S;
+        snapp_fee_clamped = false;
       }
       if (!(snapp_fee < S)) {
         throw new Error('کارمزد اسنپ‌پی از مبلغ اسنپ‌پی بیشتر می‌شود؛ ضریب را بررسی کنید');
@@ -294,24 +318,40 @@
       snapp_fee = 0;
     }
 
-    var cost_total = costTotal;
-    var profit = net - cost_total;
+    var goods_owe = baseSum - mahdi_discount;
+    if (goods_owe < 0) {
+      throw new Error('تخفیف بر عهده مغازه از مبلغ کالاهای مغازه بیشتر است');
+    }
+    var owe = goods_owe + shipping_fee;
+    var h_share = hpSum - helia_discount;
 
-    /* invariants, asserted here, in SQL and in tests.html */
+    /* invariants, asserted here and in tests.html:
+       every toman of the payout is owed either to the shop or kept by the
+       page; what the customer pays splits exactly into Snapp + cash parts;
+       what the page ends up holding (Snapp deposit + cash in hand) is the
+       payout; for mixed, total = payout + snapp_fee; the goods charge plus
+       the shipping charge is exactly the customer total. */
     var goods_charge = customer_total - shipping_fee;
-    var invariant_ok = (snapp_charge + cash_charge) === customer_total &&
+    /* the partner split of the Snap-paid goods money (derived only) */
+    var pSplit = splitClaim(owe, h_share, shipping_fee, shipping_snapp, snapp_deposit);
+    var invariant_ok = (owe + h_share) === payout &&
+                       (snapp_charge + cash_charge) === customer_total &&
                        (snapp_deposit + cash_charge) === payout &&
                        (goods_charge + shipping_fee) === customer_total &&
-                       (method !== 'mixed' || !feeInSnapp || customer_total === payout + snapp_fee) &&
-                       (profit + cost_total) === net;
+                       (method !== 'mixed' || customer_total === payout + snapp_fee) &&
+                       pSplit.page_claim >= 0 && pSplit.page_debt >= 0 &&
+                       (snapp_deposit - pSplit.page_claim + pSplit.page_debt) === owe;
     if (!invariant_ok) {
-      throw new Error('خطای محاسباتی داخلی: مبالغ با هم نمی‌خوانند');
+      throw new Error('خطای محاسباتی داخلی: پرداختی برابر با سهم‌ها نیست');
     }
 
     return {
       sub: sub,
       net: net,
       discount: discount,
+      discount_bearer: bearer,
+      mahdi_discount: mahdi_discount,
+      helia_discount: helia_discount,
       shipping_method: ship,
       shipping_fee: shipping_fee,
       shipping_payment_method: shipPay,
@@ -327,9 +367,8 @@
       rounding_step: step,
       customer_total: customer_total,
       payout: payout,
-      cost_total: cost_total,
-      profit: profit,
-      margin_pct: net > 0 ? Math.round((profit / net) * 1000) / 10 : 0,
+      owe: owe,
+      h_share: h_share,
       snapp_part: snapp_part,
       cash_part: cash_part,
       remaining_goods: remaining_goods,
@@ -339,9 +378,13 @@
       cash_charge: cash_charge,
       snapp_deposit: snapp_deposit,
       snapp_fee: snapp_fee,
+      /* derived only: the partner split of the Snap-paid goods money */
+      page_claim: pSplit.page_claim,
+      page_debt: pSplit.page_debt,
+      /* all four invariants above hold */
       invariant_ok: invariant_ok,
       /* warnings only — never block the user */
-      negative_profit: profit < 0,
+      negative_helia_share: h_share < 0,
       snapp_fee_clamped: snapp_fee_clamped
     };
   }
@@ -357,7 +400,7 @@
   }
 
   /* One definition of the Snapp settlement for a stored order row
-     (Accounts / Profit / Invoice all use this): cash goods -> 0,
+     (Accounts / Reports / Invoice all use this): cash goods -> 0,
      snapp goods -> net, mixed -> snapp_part - snapp_fee; plus the shipping
      fee when the shipping itself is paid through Snapp. Prefers the stored
      snapp_deposit column when present. */
@@ -379,9 +422,49 @@
     return shipSnap;
   }
 
+  /* Core of the v6/v7 partner split (see the header): the Snap-paid goods
+     money is divided between shop and page in the ratio of their
+     entitlements. Exact BigInt half-up rounding — h_share * goodsSnap can
+     exceed 2^53. Mirrored by public.order_page_claim / order_page_debt
+     in setup.sql (migration 013); the two must agree. */
+  function splitClaim(owe, hShare, shipFee, shipSnap, deposit) {
+    var net = (owe - shipFee) + hShare;            /* goods value after discount */
+    var goodsSnapp = deposit - shipSnap;           /* goods money that went to the shop via Snap Pay */
+    var claim = 0;
+    if (net > 0 && hShare > 0 && goodsSnapp > 0) {
+      var num = BigInt(hShare) * BigInt(goodsSnapp);
+      var den = BigInt(net);
+      /* floor((2·num + den) / (2·den)) === round_half_up(num / den) */
+      claim = Number((2n * num + den) / (2n * den));
+      if (claim > goodsSnapp) claim = goodsSnapp;
+    }
+    return {
+      goods_snapp: goodsSnapp,
+      page_claim: claim,
+      /* always >= 0 for every method/legacy path (verified by the sweep) */
+      page_debt: owe - deposit + claim
+    };
+  }
+
+  /* The partner split for a stored order row or a calcOrder result:
+     { goods_snapp, page_claim, page_debt }. page_claim is the page's claim
+     on the shop («طلب پیج از مغازه») — collectable once the order reaches
+     `paid` (the UI/RPC gate on status; this stays money-only). */
+  function pageSplit(order) {
+    if (!order) return { goods_snapp: 0, page_claim: 0, page_debt: 0 };
+    var shipFee = Math.max(0, Math.floor(Number(order.shipping_fee) || 0));
+    var shipSnap = shippingPaymentMethod(order) === 'snapp' ? shipFee : 0;
+    return splitClaim(
+      Math.max(0, Math.floor(Number(order.owe) || 0)),
+      Math.floor(Number(order.h_share) || 0),
+      shipFee, shipSnap,
+      Math.max(0, Math.floor(Number(snappDeposit(order)) || 0))
+    );
+  }
+
   /* Goods/shipping charge breakdown for a stored order row (card, invoice,
-     CSV and reports use this). Derived from the stored channel totals, so old
-     rows work without any migration. */
+     CSV and reports use this). It is derived from the stored channel totals,
+     so old rows work without any migration. */
   function orderSplit(order) {
     if (!order) {
       return {
@@ -411,56 +494,36 @@
     };
   }
 
-  /* Profit of a stored order row. Prefers the snapshotted columns (written by
-     create_order / admin_update_order); otherwise derives them from items. */
-  function orderProfit(order) {
-    if (!order) return { cost_total: 0, profit: 0, margin_pct: 0 };
-    var cost = order.cost_total, profit = order.profit;
-    if (cost === undefined || cost === null || profit === undefined || profit === null) {
-      var items = Array.isArray(order.items) ? order.items : [];
-      cost = 0;
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        var q = Math.floor(Number(it.qty) || 0);
-        var c = Math.floor(Number(inheritPrice(it.cost, it.purchase_price)) || 0);
-        cost += q * c;
-      }
-      profit = Math.floor(Number(order.net) || 0) - cost;
-      if (!isFinite(profit) && Number.isFinite(Number(order.total))) {
-        profit = Math.floor(Number(order.total) || 0) - Math.floor(Number(order.shipping_fee) || 0) - cost;
-      }
-    }
-    cost = Math.floor(Number(cost) || 0);
-    profit = Math.floor(Number(profit) || 0);
-    var net = (Number(order.net) || 0) !== 0
-      ? Math.floor(Number(order.net))
-      : Math.floor(Number(order.sub) || 0) - Math.floor(Number(order.discount) || 0);
+  /* Price a single unit for the product cards (no shipping, no discount). */
+  function unitPrices(base, hp, settings) {
+    var b = Math.floor(Number(base) || 0);
+    var h = Math.floor(Number(hp) || 0);
+    var unit_sum = b + h;
+    var step = Math.floor(Number(settings.rounding_step) || 1);
+    var mult = Number(settings.snapp_multiplier);
+    if (!isFinite(mult)) mult = 1;
     return {
-      cost_total: cost,
-      profit: profit,
-      margin_pct: net > 0 ? Math.round((profit / net) * 1000) / 10 : 0
+      base: b,
+      hp: h,
+      unit_sum: unit_sum,
+      cash_price: unit_sum,
+      snapp_price: roundToStep(unit_sum * mult, step)
     };
   }
 
-  /* Price a single unit for the inventory cards (no shipping, no discount). */
-  function unitPrices(sale, cost, settings) {
-    var s = Math.floor(Number(sale) || 0);
-    var c = Math.floor(Number(cost) || 0);
-    var step = Math.floor(Number((settings || {}).rounding_step) || 1);
-    var mult = Number((settings || {}).snapp_multiplier);
-    if (!isFinite(mult)) mult = 1;
-    return {
-      sale: s,
-      cost: c,
-      cash_price: s,
-      snapp_price: roundToStep(s * mult, step),
-      margin: s - c,
-      margin_pct: s > 0 ? Math.round(((s - c) / s) * 1000) / 10 : 0
-    };
+  /* Resolve the effective unit price for a product/variant.
+     If variant price is set (not null), use it; otherwise fall back to
+     product base_price + hp (the default selling price). */
+  function variantUnitPrice(variantPrice, base, hp) {
+    if (variantPrice !== null && variantPrice !== undefined) {
+      return Math.floor(Number(variantPrice) || 0);
+    }
+    return Math.floor(Number(base) || 0) + Math.floor(Number(hp) || 0);
   }
 
   var Calc = {
-    VERSION: 8,
+    VERSION: 7,
+    BEARERS: BEARERS,
     SHIPPING: SHIPPING,
     METHODS: METHODS,
     SHIPPING_PAYMENTS: SHIPPING_PAYMENTS,
@@ -472,14 +535,12 @@
     parseMoney: parseMoney,
     parseSnappPart: parseSnappPart,
     parseCashPart: parseCashPart,
-    toEnDigits: toEnDigits,
-    inheritPrice: inheritPrice,
-    resolveLine: resolveLine,
+    splitDiscount: splitDiscount,
     calcOrder: calcOrder,
     shippingPaymentMethod: shippingPaymentMethod,
     snappDeposit: snappDeposit,
     orderSplit: orderSplit,
-    orderProfit: orderProfit,
+    pageSplit: pageSplit,
     unitPrices: unitPrices
   };
 
