@@ -4,7 +4,7 @@
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'delsana-v21';
+var CACHE = 'delsana-v23';
 var SHELL = [
   './index.html',
   './track.html',
@@ -21,7 +21,13 @@ var SHELL = [
   './manifest.json',
   './icon.svg',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './fonts/Kufam-Variable.ttf',
+  './fonts/Lalezar-Regular.ttf',
+  './fonts/InstrumentSerif-Regular.ttf',
+  './fonts/InstrumentSerif-Italic.ttf',
+  './fonts/DMMono-Regular.ttf',
+  './fonts/DMMono-Medium.ttf'
 ];
 
 self.addEventListener('install', function (event) {

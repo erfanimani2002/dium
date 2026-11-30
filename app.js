@@ -143,7 +143,7 @@ const CONFIG = {
       t.classList.toggle('active', active);
       t.setAttribute('aria-current', active ? 'page' : 'false');
     });
-    $('#view-title').textContent = TITLES[name] || '';
+    document.title = (TITLES[name] ? TITLES[name] + ' — ' : '') + 'مدیریت دلسانا';
 
     var screen = Screens[name];
     if (screen && screen.render) {
@@ -383,14 +383,8 @@ const CONFIG = {
     } catch (e) { /* not supported */ }
   }
 
-  /* iOS Safari ignores user-scalable=no: block pinch gestures directly
-     (double-tap zoom is already covered by touch-action in the CSS) */
-  function blockPinchZoom() {
-    ['gesturestart', 'gesturechange'].forEach(function (ev) {
-      document.addEventListener(ev, function (e) { e.preventDefault(); },
-        { passive: false });
-    });
-  }
+  /* iOS Safari: pinch-zoom is intentionally left enabled for accessibility
+     (WCAG 1.4.4); the viewport no longer disables user scaling either. */
 
   /* ------------------------------------------------------------ errors */
   function bindErrors() {
@@ -437,7 +431,6 @@ const CONFIG = {
     bindShell();
     bindErrors();
     startTheme();
-    blockPinchZoom();
     DB.watchNetwork();
     registerSW();
 

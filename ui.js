@@ -444,7 +444,7 @@
   /* Light/dark toggle (Settings screen). A stored pref wins; without one the
      page keeps no html[data-theme] and CSS follows the system. */
   var THEME_KEY = 'delsana-theme';
-  var THEME_COLOR = { light: '#F2F1E8', dark: '#13150F' };
+  var THEME_COLOR = { light: '#F6F0E1', dark: '#21170F' };
 
   function storedTheme() {
     try {

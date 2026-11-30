@@ -49,9 +49,9 @@
 }
 
 .track-wordmark {
+  font-family: var(--font-display);
   font-size: 1.02rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: 400;
   color: var(--text);
 }
 
@@ -76,9 +76,8 @@
   gap: 8px;
   margin: 0 0 4px;
   font-size: .72rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--brand-text);
-  letter-spacing: .05em;
 }
 
 .track-eyebrow-rule {
@@ -93,8 +92,8 @@
   margin: 0 0 10px;
   font-size: clamp(1.75rem, 7vw, 2.3rem);
   line-height: 1.32;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 .track-h1-accent {
@@ -177,7 +176,7 @@
   gap: 6px;
   margin-bottom: 6px;
   font-size: .8rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -282,14 +281,14 @@
   box-shadow: 0 0 0 5px var(--bg);
   color: var(--brand-text);
   font-size: .78rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .track-guide-label {
   display: block;
   margin-top: 8px;
   font-size: .76rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.6;
 }
 
@@ -369,13 +368,12 @@
   margin-bottom: 2px;
   color: var(--muted);
   font-size: .72rem;
-  letter-spacing: .02em;
 }
 
 .track-order-date {
   display: block;
   font-size: .95rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -479,7 +477,7 @@
 .track-step.done .track-step-label,
 .track-step.current .track-step-label {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .track-step-date {
@@ -496,7 +494,7 @@
   background: var(--brand-soft);
   color: var(--brand-text);
   font-size: .66rem;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -561,7 +559,7 @@
   background: var(--brand-soft);
   color: var(--brand-text);
   font-size: .75rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -639,7 +637,7 @@
   font-size: .72rem;
 }
 
-.track-ticket-title { font-weight: 700; }
+.track-ticket-title { font-weight: 600; }
 
 .track-ticket-tag {
   padding: 0 8px;
@@ -680,7 +678,7 @@
   border-color: color-mix(in srgb, var(--brand) 30%, transparent);
   background: var(--brand-soft);
   color: var(--brand-text);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .track-copy:hover {

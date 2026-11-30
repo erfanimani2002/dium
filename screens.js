@@ -314,17 +314,16 @@ var Screens = (function () {
     );
 
     if (App.isMahdi && bulkMode) {
-      head.appendChild(el('input', {
-        type: 'checkbox',
-        style: 'width:22px;height:22px;accent-color:var(--brand)',
-        'aria-label': 'انتخاب ' + p.name,
-        checked: !!products.selected[p.id],
-        onchange: function (e) {
-          if (e.target.checked) products.selected[p.id] = true;
-          else delete products.selected[p.id];
-          updateBulkBar();
-        }
-      }));
+      head.appendChild(el('label', { class: 'check bulk-check', 'aria-label': 'انتخاب ' + p.name },
+        el('input', {
+          type: 'checkbox',
+          checked: !!products.selected[p.id],
+          onchange: function (e) {
+            if (e.target.checked) products.selected[p.id] = true;
+            else delete products.selected[p.id];
+            updateBulkBar();
+          }
+        })));
     }
     card.appendChild(head);
 
@@ -631,10 +630,12 @@ var Screens = (function () {
       el('div', { class: 'field', style: 'margin-bottom:8px' },
         el('textarea', { id: 'paste-customer-info', placeholder: 'متن اطلاعات مشتری را اینجا بچسبانید', rows: 4, dir: 'rtl', style: 'width:100%; margin-bottom:4px;',
         onpaste: function () { setTimeout(function () { parsePasteCustomer(); }, 0); } }),
-        el('button', { id: 'paste-btn', type: 'button', text: 'استخراج خودکار', style: 'float:right;', onclick: function () { parsePasteCustomer(); } }),
-        el('button', { id: 'clear-paste-btn', type: 'button', text: 'پاک کردن', style: 'float:right; margin-right:8px; display:none;', onclick: function () { $('#paste-customer-info').value = ''; $('#paste-warnings').textContent = ''; $('#clear-paste-btn').style.display = 'none'; } })
+        el('div', { class: 'row wrap' },
+          el('button', { id: 'paste-btn', class: 'btn small', type: 'button', text: 'استخراج خودکار', onclick: function () { parsePasteCustomer(); } }),
+          el('button', { id: 'clear-paste-btn', class: 'btn small', type: 'button', text: 'پاک کردن', style: 'display:none', onclick: function () { $('#paste-customer-info').value = ''; $('#paste-warnings').textContent = ''; $('#clear-paste-btn').style.display = 'none'; } })
+        )
       ),
-      el('div', { id: 'paste-warnings', style: 'margin-top:4px; color:#d64a4a; font-size:12px; min-height:20px;' }),
+      el('div', { id: 'paste-warnings', style: 'margin-top:4px; color:var(--danger); font-size:12px; min-height:20px;' }),
       el('div', { class: 'field' },
         el('label', { for: 'no-customer', text: 'نام مشتری' }),
         el('input', { type: 'text', id: 'no-customer', autocomplete: 'off', placeholder: 'نام و خانوادگی' })),
@@ -1167,13 +1168,13 @@ var Screens = (function () {
       var w = r.warnings || [];
       if (w.length > 0) {
         w.forEach(function (x) {
-          warningsEl.appendChild(el('div', { style: 'color:#d64a4a; font-size:12px; margin:2px 0;' }, UI.toFaDigits(x)));
+          warningsEl.appendChild(el('div', { style: 'color:var(--danger); font-size:12px; margin:2px 0;' }, UI.toFaDigits(x)));
         });
       }
     }
 
     /* Show/hide clear button and focus */
-    textarea.value ? $('#clear-paste-btn').style.display = 'inline' : $('#clear-paste-btn').style.display = 'none';
+    textarea.value ? $('#clear-paste-btn').style.display = 'inline-flex' : $('#clear-paste-btn').style.display = 'none';
     textarea.focus();
   }
 
@@ -3039,7 +3040,7 @@ var Screens = (function () {
   function claimsInvoiceDetails(it) {
     var o = it.o, split = it.split;
     var net = (o.owe - Number(o.shipping_fee || 0)) + o.h_share;
-    var box = el('div', { class: 'claim-details', style: 'width:100%;background:var(--surface-2);border-radius:8px;padding:8px 10px;margin-top:6px' });
+    var box = el('div', { class: 'claim-details', style: 'width:100%;background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px;margin-top:6px' });
 
     box.appendChild(el('p', { class: 'hint', style: 'font-weight:700;margin:0 0 4px', text: 'کالاها' }));
     (o.items || []).forEach(function (x) {
