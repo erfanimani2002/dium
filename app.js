@@ -20,13 +20,12 @@ const CONFIG = {
   'use strict';
 
   var $ = UI.qs;
-  var VIEWS = ['products', 'neworder', 'orders', 'accounts', 'reports', 'settings'];
+  var VIEWS = ['products', 'neworder', 'orders', 'reports', 'settings'];
   var TITLES = {
     products: 'محصولات',
     neworder: 'سفارش جدید',
     orders: 'سفارش‌ها',
-    accounts: 'حساب‌ها',
-    reports: 'گزارش‌ها',
+    reports: 'بندی‌بندی قیمت',
     settings: 'تنظیمات'
   };
   /* display names only (section 4); the roles stay `mahdi` / `helia` */
