@@ -37,7 +37,7 @@
 (function (root) {
   'use strict';
 
-  var BEARERS = ['owner', 'helia', 'mahdi', 'split'];
+  var BEARERS = ['helia', 'mahdi', 'split'];
   var SHIPPING = ['post', 'courier'];
   var METHODS = ['cash', 'snapp', 'mixed'];
   /* how the shipping fee itself is paid: cash (or card, same channel) / Snapp */
@@ -161,7 +161,7 @@
     var d = Math.floor(D);
     if (d < 0) throw new Error('تخفیف نباید منفی باشد');
     if (BEARERS.indexOf(bearer) === -1) throw new Error('بر عهده تخفیف نامعتبر است');
-    if (bearer === 'owner' || bearer === 'helia') return { mahdi_discount: 0, helia_discount: d };
+    if (bearer === 'helia') return { mahdi_discount: 0, helia_discount: d };
     if (bearer === 'mahdi') return { mahdi_discount: d, helia_discount: 0 };
     var md = Math.floor(d / 2);
     return { mahdi_discount: md, helia_discount: d - md };
@@ -187,7 +187,7 @@
     var step = Math.floor(Number(inp.rounding_step) || 1);
     var mult = Number(inp.snapp_multiplier);
     if (!isFinite(mult)) mult = 1;
-    var bearer = inp.discount_bearer || 'owner';
+    var bearer = inp.discount_bearer || 'helia';
     var ship = inp.shipping_method || 'courier';
     var method = inp.payment_method || inp.goods_payment_method || 'cash';
     var shipPay = inp.shipping_payment_method;
@@ -509,16 +509,6 @@
       cash_price: unit_sum,
       snapp_price: roundToStep(unit_sum * mult, step)
     };
-  }
-
-  /* Resolve the effective unit price for a product/variant.
-     If variant price is set (not null), use it; otherwise fall back to
-     product base_price + hp (the default selling price). */
-  function variantUnitPrice(variantPrice, base, hp) {
-    if (variantPrice !== null && variantPrice !== undefined) {
-      return Math.floor(Number(variantPrice) || 0);
-    }
-    return Math.floor(Number(base) || 0) + Math.floor(Number(hp) || 0);
   }
 
   var Calc = {

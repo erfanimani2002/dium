@@ -133,8 +133,7 @@ create table if not exists public.products (
   hp         bigint not null default 0 check (hp >= 0),
   available  boolean not null default true,
   archived   boolean not null default false,
-  created_at timestamptz not null default now(),
-  stock        integer check (stock is null or stock >= 0)
+  created_at timestamptz not null default now()
 );
 
 alter table public.products enable row level security;
@@ -160,8 +159,7 @@ insert into public.settings (key, value) values
   ('post_fee', '190000'),
   ('snapp_multiplier', '1.15'),
   ('rounding_step', '5000'),
-  ('telegram_paused', '0'),
-  ('low_stock_threshold', '3')
+  ('telegram_paused', '0')
 on conflict (key) do nothing;
 
 drop policy if exists settings_select on public.settings;
@@ -176,59 +174,9 @@ create policy settings_update on public.settings
   using (public.is_member())
   with check (public.is_member() and (
     (key = 'snapp_multiplier' and value ~ '^[0-9]+(\.[0-9]+)?$') or
-    (key in ('post_fee', 'rounding_step', 'low_stock_threshold') and value ~ '^[0-9]+$') or
+    (key in ('post_fee', 'rounding_step') and value ~ '^[0-9]+$') or
     -- the test-mode switch is admin-only (migration 007)
     (key = 'telegram_paused' and value in ('0', '1') and public.is_admin())));
-
--- ---------------------------------------------------------------------------
--- product_variants and stock_movements (migration 015)
--- ---------------------------------------------------------------------------
-
-create table if not exists public.product_variants (
-  id          uuid primary key default gen_random_uuid(),
-  product_id  uuid not null references public.products(id) on delete cascade,
-  code        text not null check (char_length(trim(code)) > 0),
-  price       bigint check (price is null or price >= 0),
-  stock       integer check (stock is null or stock >= 0),
-  available   boolean not null default true,
-  archived    boolean not null default false,
-  sort_order  integer not null default 0,
-  created_at  timestamptz not null default now(),
-  unique (product_id, code)
-);
-
-create index if not exists product_variants_product_idx
-  on public.product_variants (product_id, sort_order, code);
-
-alter table public.product_variants enable row level security;
-drop policy if exists product_variants_select on public.product_variants;
-create policy product_variants_select on public.product_variants
-  for select to authenticated
-  using (public.is_member());
-
-create table if not exists public.stock_movements (
-  id          bigint generated always as identity primary key,
-  created_at  timestamptz not null default now(),
-  product_id  uuid references public.products(id) on delete cascade,
-  variant_id  uuid references public.product_variants(id) on delete cascade,
-  order_id    uuid,
-  delta       integer not null,
-  stock_after integer,
-  reason      text not null,
-  note        text,
-  actor       uuid
-);
-
-create index if not exists stock_movements_product_idx
-  on public.stock_movements (product_id, created_at desc);
-create index if not exists stock_movements_variant_idx
-  on public.stock_movements (variant_id, created_at desc);
-
-alter table public.stock_movements enable row level security;
-drop policy if exists stock_movements_select on public.stock_movements;
-create policy stock_movements_select on public.stock_movements
-  for select to authenticated
-  using (public.is_member());
 
 -- --------------------------------------------------------------------------
 -- orders (both partners read; writes only through RPCs)
@@ -252,8 +200,8 @@ create table if not exists public.orders (
   snapp_multiplier numeric not null default 1.15,
   rounding_step    bigint not null default 5000,
   discount         bigint not null default 0 check (discount >= 0),
-  discount_bearer  text not null default 'owner'
-                     check (discount_bearer in ('owner', 'helia', 'mahdi', 'split')),
+  discount_bearer  text not null default 'helia'
+                     check (discount_bearer in ('helia', 'mahdi', 'split')),
   mahdi_discount   bigint not null default 0,
   helia_discount   bigint not null default 0,
   total            bigint not null default 0,   -- what the customer pays
@@ -279,8 +227,7 @@ create table if not exists public.orders (
   pin_note         text not null default '',
   pinned_at        timestamptz,
   -- the partner who made the last change (used by the notification outbox)
-  last_actor       uuid,
-  stock_restored   boolean not null default false
+  last_actor       uuid
 );
 
 alter table public.orders enable row level security;
@@ -323,14 +270,11 @@ create index if not exists products_name_idx      on public.products (name);
 --       checks is_member()
 -- ==========================================================================
 
-drop function if exists public.add_product(text, bigint, bigint, boolean);
-
 create or replace function public.add_product(
   p_name       text,
   p_base_price bigint,
   p_hp         bigint,
-  p_available  boolean default true,
-  p_stock      integer default null
+  p_available  boolean default true
 ) returns uuid
 language plpgsql
 security definer
@@ -339,7 +283,7 @@ as $$
 declare
   v_id uuid;
 begin
-  if not public.is_member() then
+  if not public.is_mahdi() then
     raise exception 'دسترسی غیرمجاز';
   end if;
   if char_length(trim(coalesce(p_name, ''))) = 0 then
@@ -348,18 +292,10 @@ begin
   if coalesce(p_base_price, 0) < 0 or coalesce(p_hp, 0) < 0 then
     raise exception 'قیمت نمی‌تواند منفی باشد';
   end if;
-  if p_stock is not null and p_stock < 0 then
-    raise exception 'موجودی نمی‌تواند منفی باشد';
-  end if;
 
-  insert into public.products (name, base_price, hp, available, stock)
-  values (trim(p_name), p_base_price, p_hp, coalesce(p_available, true), p_stock)
+  insert into public.products (name, base_price, hp, available)
+  values (trim(p_name), p_base_price, p_hp, coalesce(p_available, true))
   returning id into v_id;
-
-  if p_stock is not null then
-    insert into public.stock_movements (product_id, delta, stock_after, reason, actor)
-    values (v_id, p_stock, p_stock, 'initial', auth.uid());
-  end if;
 
   return v_id;
 end;
@@ -3073,21 +3009,5 @@ grant execute on function public.track_orders(text, text)
 
 revoke all on function public.normalize_person_name(text)
   from PUBLIC, anon, authenticated;
-
--- new RPCs — execute only through security-definer, never grant to public/anon
-grant execute on function public.add_product(text, bigint, bigint, boolean, integer)
-  to authenticated, service_role;
-grant execute on function public.add_variant(uuid, text, bigint, integer, boolean)
-  to authenticated, service_role;
-grant execute on function public.update_variant(uuid, text, bigint, integer, boolean, boolean)
-  to authenticated, service_role;
-grant execute on function public.delete_variant(uuid)
-  to authenticated, service_role;
-grant execute on function public.set_stock(uuid, uuid, integer, text)
-  to authenticated, service_role;
-grant execute on function public.adjust_stock(uuid, uuid, integer, text)
-  to authenticated, service_role;
-grant execute on function public.restore_order_stock(uuid)
-  to authenticated, service_role;
 
 notify pgrst, 'reload schema';

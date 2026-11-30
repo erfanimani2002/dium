@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Dium Management — app.js
+   Delsana Management — app.js
    1) CONFIG (fill these two values before deploying)
    2) authentication, navigation, realtime sync, service worker
    ========================================================================== */
@@ -10,7 +10,7 @@ const CONFIG = {
   supabaseUrl: 'https://vrcgudrfndkikcczuwec.supabase.co',        /* e.g. https://abcdefgh.supabase.co */
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyY2d1ZHJmbmRraWtjY3p1d2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MTMxNTksImV4cCI6MjExMTM4OTE1OX0.YT2D3FTmAn5lx2r4-4bCVWz1g90jpJnLkBb-HNLiyM8', /* the "anon public" key only        */
   /* Telegram bot of the app (no @), Dashboard -> Edge Functions -> Secrets */
-  telegramBotUsername: 'diummanager_bot',                         /* e.g. DiumBot                     */
+  telegramBotUsername: 'diummanager_bot',                          /* e.g. DelsanaBot                   */
   /* Web Push: npx web-push generate-vapid-keys -> the PUBLIC key */
   vapidPublicKey: 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0'
 };
@@ -20,12 +20,13 @@ const CONFIG = {
   'use strict';
 
   var $ = UI.qs;
-  var VIEWS = ['products', 'neworder', 'orders', 'reports', 'settings'];
+  var VIEWS = ['products', 'neworder', 'orders', 'accounts', 'reports', 'settings'];
   var TITLES = {
     products: 'محصولات',
     neworder: 'سفارش جدید',
     orders: 'سفارش‌ها',
-    reports: 'بندی‌بندی قیمت',
+    accounts: 'حساب‌ها',
+    reports: 'گزارش‌ها',
     settings: 'تنظیمات'
   };
   /* display names only (section 4); the roles stay `mahdi` / `helia` */
@@ -98,7 +99,7 @@ const CONFIG = {
       await DB.loadSettings();
       showMain();
       /* loading state: skeleton rows until the first data round-trip ends */
-      var firstView = localStorage.getItem('dium-view') || 'products';
+      var firstView = localStorage.getItem('delsana-view') || 'products';
       var host = document.getElementById('view-' + firstView);
       if (host) { host.dataset.shell = ''; UI.skeletons(host, 4); }
       await refreshData(true);
@@ -131,7 +132,7 @@ const CONFIG = {
     if (!force && state.view === name && !$('#view-' + name).hidden) return;
     state.view = name;
     App.view = name;
-    try { localStorage.setItem('dium-view', name); } catch (e) { /* private mode */ }
+    try { localStorage.setItem('delsana-view', name); } catch (e) { /* private mode */ }
 
     VIEWS.forEach(function (v) {
       var sec = $('#view-' + v);
@@ -142,7 +143,7 @@ const CONFIG = {
       t.classList.toggle('active', active);
       t.setAttribute('aria-current', active ? 'page' : 'false');
     });
-    $('#view-title').textContent = TITLES[name] || '';
+    document.title = (TITLES[name] ? TITLES[name] + ' — ' : '') + 'مدیریت دلسانا';
 
     var screen = Screens[name];
     if (screen && screen.render) {
@@ -382,14 +383,8 @@ const CONFIG = {
     } catch (e) { /* not supported */ }
   }
 
-  /* iOS Safari ignores user-scalable=no: block pinch gestures directly
-     (double-tap zoom is already covered by touch-action in the CSS) */
-  function blockPinchZoom() {
-    ['gesturestart', 'gesturechange'].forEach(function (ev) {
-      document.addEventListener(ev, function (e) { e.preventDefault(); },
-        { passive: false });
-    });
-  }
+  /* iOS Safari: pinch-zoom is intentionally left enabled for accessibility
+     (WCAG 1.4.4); the viewport no longer disables user scaling either. */
 
   /* ------------------------------------------------------------ errors */
   function bindErrors() {
@@ -436,7 +431,6 @@ const CONFIG = {
     bindShell();
     bindErrors();
     startTheme();
-    blockPinchZoom();
     DB.watchNetwork();
     registerSW();
 

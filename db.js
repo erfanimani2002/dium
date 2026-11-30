@@ -71,7 +71,7 @@
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
-        storageKey: 'dium-auth'
+        storageKey: 'delsana-auth'
       }
     });
     return App.supabase;
@@ -107,9 +107,8 @@
     );
     App.profile = rows && rows[0] ? rows[0] : null;
     App.role = App.profile ? App.profile.role : null;
-    /* migration 015 collapses every login to the single `owner` role;
-       `admin`/`mahdi` stay accepted for databases not migrated yet. */
-    App.isAdmin = App.role === 'admin' || App.role === 'owner';
+    /* the admin inherits every shop power (migration 007) */
+    App.isAdmin = App.role === 'admin';
     App.isMahdi = App.role === 'mahdi' || App.isAdmin;
     return App.profile;
   };
@@ -481,7 +480,7 @@
   /* -------------------------------------------------------------- realtime */
   DB.subscribe = function (onChange) {
     if (App.channel) return App.channel;
-    var ch = App.supabase.channel('dium-realtime');
+    var ch = App.supabase.channel('delsana-realtime');
     ['orders', 'products', 'settings', 'page_claim_receipts', 'page_claim_allocations']
       .forEach(function (table) {
       ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: table },

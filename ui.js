@@ -1,9 +1,6 @@
 /* ui.js — shared UI helpers: escaping, Persian number/date formatting,
-   toasts, dialogs, validation, dictionaries and CSV export. No framework,
-   no globals other than the `UI` object.
-
-   Persian strings live here (AGENTS.md §5): screens read the dictionaries
-   below instead of scattering literals through markup. */
+   toasts, dialogs, validation and CSV export. No framework, no globals
+   other than the `UI` object. */
 (function (root) {
   'use strict';
 
@@ -120,16 +117,6 @@
   /* money + unit, for compact labels */
   function money(n) { return fmtMoney(n) + ' تومان'; }
 
-  /* plain integer, no unit — counts, quantities, stock */
-  function fmtNum(n) { return fmtMoney(n); }
-
-  /* percent with one decimal, Persian digits */
-  function fmtPct(p) {
-    var v = Number(p) || 0;
-    var s = (Math.round(v * 10) / 10).toFixed(1);
-    return toFaDigits(s.replace(/\.0$/, '')) + '٪';
-  }
-
   /* ---------------------------------------------------------------- dates */
   var jalaliDT = null, jalaliD = null;
   function fmtDateTime(iso) {
@@ -181,60 +168,48 @@
   }
 
   /* --------------------------------------------------------------- modals */
-  /* modal({title, body, actions:[{label, value, cls, primary}], wide, center})
-     -> Promise. Sheet on mobile, centred dialog from 720px up (style.css §12). */
+  /* modal({title, body, actions:[{label, value, cls, primary}]}) -> Promise */
   function modal(opts) {
     return new Promise(function (resolve) {
-      var host = document.getElementById('modal-root');
-      var prevFocus = document.activeElement;   /* focus returns to the trigger */
-      host.innerHTML = '';
+      var root = document.getElementById('modal-root');
+      var prevFocus = document.activeElement;   /* section 7.5 */
+      root.innerHTML = '';
 
       var bodyNode;
       if (opts.body instanceof Node) bodyNode = opts.body;
       else bodyNode = el('div', { class: 'modal-body', html: opts.body || '' }); // caller escapes
 
       var actions = opts.actions || [{ label: 'باشه', value: true, primary: true }];
-      var actionRow = el('div', { class: 'modal-foot' });
+      var actionRow = el('div', { class: 'modal-actions' });
       actions.forEach(function (a) {
-        var cls = a.cls || (a.primary ? 'btn-primary' : 'btn-ghost');
-        if (a.primary && a.cls !== 'btn-danger' && a.cls !== 'btn-danger-solid') cls = 'btn-primary';
         actionRow.appendChild(el('button', {
           type: 'button',
-          class: 'btn ' + cls,
+          class: 'btn ' + (a.cls || (a.primary ? 'primary' : '')),
           text: a.label,
           onclick: function () { finish(a.value); }
         }));
       });
 
-      var head = el('div', { class: 'modal-head' },
+      var box = el('div', { class: 'modal' + (opts.cls ? ' ' + opts.cls : ''),
+        role: 'dialog', 'aria-modal': 'true' },
         el('h3', { text: opts.title || '' }),
-        el('button', {
-          type: 'button', class: 'btn btn-icon', 'aria-label': 'بستن',
-          onclick: function () { finish(null); },
-          html: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
-                'stroke-width="1.8" stroke-linecap="round" aria-hidden="true">' +
-                '<path d="M6 6l12 12M18 6L6 18"></path></svg>'
-        }));
-
-      var box = el('div', {
-        class: 'modal' + (opts.cls ? ' ' + opts.cls : '') + (opts.center ? ' center' : ''),
-        role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || ''
-      }, head, bodyNode, actionRow);
+        bodyNode,
+        actionRow);
 
       var back = el('div', {
         class: 'modal-backdrop',
         onclick: function (e) { if (e.target === back && opts.dismissible !== false) finish(null); }
       }, box);
 
-      host.appendChild(back);
+      root.appendChild(back);
 
       function finish(v) {
         document.removeEventListener('keydown', keyHandler);
         back.style.opacity = '0';
         back.style.transition = 'opacity .12s';
         setTimeout(function () {
-          host.innerHTML = '';
-          /* hand focus back to whatever opened the modal */
+          root.innerHTML = '';
+          /* section 7.5: hand focus back to whatever opened the modal */
           if (prevFocus && prevFocus !== document.body && document.contains(prevFocus) &&
               typeof prevFocus.focus === 'function') {
             try { prevFocus.focus(); } catch (e) { /* detached */ }
@@ -244,18 +219,10 @@
       }
       function keyHandler(e) {
         if (e.key === 'Escape' && opts.dismissible !== false) { e.preventDefault(); finish(null); }
-        /* keep Tab inside the dialog */
-        if (e.key === 'Tab') {
-          var f = box.querySelectorAll('button, input, select, textarea, a[href]');
-          if (!f.length) return;
-          var first = f[0], last = f[f.length - 1];
-          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-        }
       }
       document.addEventListener('keydown', keyHandler);
 
-      var focusable = box.querySelector('.modal-body input, .modal-body textarea, .modal-body select, .modal-foot button');
+      var focusable = box.querySelector('input, textarea, select, button');
       if (focusable) setTimeout(function () { focusable.focus(); }, 60);
     });
   }
@@ -265,10 +232,10 @@
     return modal({
       title: opts.title || 'تأیید عملیات',
       body: '<p style="margin:0">' + esc(msg) + '</p>' +
-            (opts.detail ? '<p class="hint" style="margin:.5em 0 0;white-space:pre-line">' + esc(opts.detail) + '</p>' : ''),
+            (opts.detail ? '<p class="muted" style="margin:.5em 0 0;white-space:pre-line">' + esc(opts.detail) + '</p>' : ''),
       actions: [
         { label: opts.cancelLabel || 'انصراف', value: false },
-        { label: opts.okLabel || 'تأیید', value: true, cls: opts.danger ? 'btn-danger-solid' : 'btn-primary', primary: true }
+        { label: opts.okLabel || 'تأیید', value: true, cls: opts.danger ? 'danger' : 'primary', primary: true }
       ]
     }).then(function (v) { return v === true; });
   }
@@ -278,16 +245,14 @@
   function promptDialog(opts) {
     opts = opts || {};
     var input = opts.multiline
-      ? el('textarea', { class: 'input', placeholder: opts.placeholder || '', rows: 3 })
-      : el('input', { class: 'input', type: opts.type || 'text', placeholder: opts.placeholder || '', value: opts.value || '' });
+      ? el('textarea', { placeholder: opts.placeholder || '', rows: 3 })
+      : el('input', { type: opts.type || 'text', placeholder: opts.placeholder || '', value: opts.value || '' });
     if (!opts.multiline && opts.inputmode) input.setAttribute('inputmode', opts.inputmode);
     if (opts.dir) input.setAttribute('dir', opts.dir);
-    input.id = 'prompt-dialog-input';
 
     var wrap = el('div', {},
       el('div', { class: 'field' },
-        el('label', { for: 'prompt-dialog-input', text: opts.label || '' }), input,
-        opts.hint ? el('p', { class: 'hint', text: opts.hint }) : null));
+        el('label', { text: opts.label || '' }), input));
 
     return modal({
       title: opts.title || 'ورود اطلاعات',
@@ -323,7 +288,7 @@
     var html = btn.innerHTML;
     btn.disabled = true;
     btn.classList.add('busy');
-    btn.innerHTML = '<span class="spinner spinner-sm" aria-hidden="true"></span>';
+    btn.innerHTML = '<span class="inline-spinner" aria-hidden="true"></span>';
     var done = function () {
       btn.disabled = false;
       btn.classList.remove('busy');
@@ -340,12 +305,10 @@
     for (var i = 0; i < (n || 3); i++) host.appendChild(el('div', { class: 'skeleton' }));
   }
 
-  function emptyState(title, sub, action) {
+  function emptyState(title, sub) {
     return el('div', { class: 'empty' },
-      el('div', { class: 'empty-blob', 'aria-hidden': 'true' }),
-      el('h3', { text: title }),
-      sub ? el('p', { text: sub }) : null,
-      action ? el('div', { style: 'margin-top:16px' }, action) : null);
+      el('strong', { text: title }),
+      sub ? el('span', { text: sub }) : null);
   }
 
   /* ------------------------------------------------------------ validation */
@@ -354,7 +317,7 @@
   function normalizePhone(v) { return toEnDigits(v).replace(/[^\d+]/g, ''); }
   function isValidPhone(v) { var d = normalizePhone(v).replace(/\D/g, ''); return d.length >= 10 && d.length <= 15; }
 
-  /* ------------------------------------------------------- status dictionary */
+  /* --------------------------------------------------------------- labels */
   var STATUS = {
     'new': 'جدید',
     'awaiting_snapp': 'در انتظار اسنپ‌پی',
@@ -375,70 +338,34 @@
   };
   var ACTION_LABEL = {
     'paid': 'دریافت پول',
-    'settled': 'تسویه شد',
+    'settled': 'تسویه با مغازه',
     'shipped': 'ارسال شد',
     'delivered': 'تحویل شد',
     'cancelled': 'لغو سفارش'
   };
-  /* tone used by .pill.st-<status> (style.css) */
-  var STATUS_TONE = {
-    'new': 'info',
-    'awaiting_snapp': 'warn',
-    'paid': 'ok',
-    'settled': 'ok',
-    'shipped': 'info',
-    'delivered': 'ok',
-    'cancelled': 'danger'
-  };
 
   function statusLabel(s) { return STATUS[s] || s; }
   function statusPill(s) {
-    return el('span', { class: 'pill st-' + s + ' pill-' + (STATUS_TONE[s] || 'neutral'), text: STATUS[s] || s });
+    return el('span', { class: 'pill st-' + s, text: STATUS[s] || s });
   }
   function nextActions(order) {
     return (STATUS_FLOW[order.status] || []).map(function (s) {
       return {
         status: s,
         label: s === 'paid' && order.status === 'new' ? 'پرداخت شد' : ACTION_LABEL[s],
-        cls: s === 'cancelled' ? 'btn-danger' : (s === 'paid' || s === 'settled' || s === 'shipped' || s === 'delivered' ? 'btn-primary' : 'btn-ghost'),
+        cls: s === 'cancelled' ? 'danger' : (s === 'shipped' || s === 'delivered' || s === 'settled' || s === 'paid' ? 'primary' : ''),
         danger: s === 'cancelled'
       };
     });
   }
 
-  /* --------------------------------------------------- new model dictionaries */
-  /* Stock movements (مدیریت موجودی) */
-  var STOCK_KIND = { in: 'ورود', out: 'خروج', adjust: 'اصلاح', order: 'سفارش' };
-  var STOCK_KIND_LABEL = STOCK_KIND;
-  function stockKindLabel(k) { return STOCK_KIND[k] || k; }
+  /* Display names only — the internal identities (roles `mahdi` / `helia` /
+     `admin`, RPC names, keys) never change. */
+  var PARTY_LABEL = { mahdi: 'مغازه', helia: 'پیج', admin: 'ادمین' };
+  function partyLabel(role) { return PARTY_LABEL[role] || role; }
 
-  /* Variation axes — the axis name is stored per product, this is only the
-     default suggestion list. */
-  var AXIS_SUGGESTIONS = ['رنگ', 'سایز', 'مدل', 'بسته‌بندی', 'اندازه'];
-
-  /* حساب‌ها buckets (AGENTS.md §3.7) */
-  var ACCOUNT_BUCKET = {
-    unpaid: 'پول هنوز نرسیده',
-    snapp_pending: 'در انتظار تسویه اسنپ‌پی',
-    ready: 'آماده ارسال',
-    no_tracking: 'منتظر کد رهگیری'
-  };
-
-  /* قیمت خرید screen */
-  var PRICE_SCOPE = { all: 'همه محصولات', simple: 'بدون تنوع', variation: 'دارای تنوع' };
-
-  /* سود screen KPI labels */
-  var PROFIT_KPI = {
-    revenue: 'درآمد خالص',
-    gross: 'سود ناخالص',
-    cogs: 'بهای تمام‌شده فروش',
-    margin: 'حاشیه سود',
-    orders: 'تعداد سفارش',
-    discount: 'تخفیف',
-    shipping: 'درآمد ارسال',
-    avg_order: 'میانگین سفارش'
-  };
-
+  var BEARER_LABEL = { helia: 'پیج', mahdi: 'مغازه', split: 'نصف‌نصف' };
+  function bearerLabel(b) { return BEARER_LABEL[b] || b; }
   function shippingLabel(s) { return s === 'post' ? 'پست' : 'پیک'; }
   function methodLabel(m) {
     if (m === 'snapp') return 'اسنپ‌پی';
@@ -449,11 +376,6 @@
   function shippingPaymentLabel(m) {
     return m === 'snapp' ? 'اسنپ‌پی' : 'نقدی/کارت';
   }
-  function availableLabel(v) { return v ? 'موجود' : 'ناموجود'; }
-  /* who pays a discount: `owner` is the single-role model (migration 015);
-     the legacy bearers stay readable for old orders. */
-  var PARTY_LABEL = { owner: 'مالک', admin: 'ادمین', mahdi: 'مغازه', helia: 'پیج' };
-  function bearerLabel(b) { return PARTY_LABEL[b] || b || ''; }
 
   /* ------------------------------------------------------------------ CSV */
   function csvCell(v) {
@@ -490,13 +412,11 @@
       ['duplicate key', 'این رکورد قبلاً ثبت شده است'],
       ['violates check', 'مقدار واردشده مجاز نیست'],
       ['permission denied', 'شما دسترسی لازم برای این عملیات را ندارید'],
-      ['could not find the function', 'این قابلیت هنوز روی دیتابیس فعال نشده است؛ setup.sql را در SQL Editor اجرا کنید'],
-      ['PGRST202', 'این قابلیت هنوز روی دیتابیس فعال نشده است؛ setup.sql را در SQL Editor اجرا کنید'],
+      ['could not find the function', 'این قابلیت هنوز روی دیتابیس فعال نشده است؛ migration 004_bulk_set_tracking.sql را در SQL Editor اجرا کنید'],
+      ['PGRST202', 'این قابلیت هنوز روی دیتابیس فعال نشده است؛ migration 004_bulk_set_tracking.sql را در SQL Editor اجرا کنید'],
       ['does not exist', 'داده موردنظر پیدا نشد؛ صفحه را تازه‌سازی کنید'],
       ['aborted', 'درخواست ناتمام ماند؛ دوباره تلاش کنید'],
-      ['onAuthStateChange', 'خطا در وضعیت ورود'],
-      ['موجودی کافی نیست', 'موجودی کافی نیست؛ ابتدا موجودی را افزایش دهید یا گزینه «اجازه منفی شدن موجودی» را روشن کنید'],
-      ['ناموجود', 'این کالا ناموجود است']
+      ['onAuthStateChange', 'خطا در وضعیت ورود']
     ];
     for (var i = 0; i < map.length; i++) {
       if (raw.toLowerCase().indexOf(map[i][0].toLowerCase()) !== -1) return map[i][1];
@@ -514,17 +434,17 @@
     };
   };
 
-  /* Destructive confirms: the button stays disabled until the user types
-     exactly «حذف». Pure so tests.html can check it. */
+  /* Admin danger confirms (part B): the destructive button stays disabled
+     until the user types exactly «حذف». Pure so tests.html can check it. */
   function isDeleteConfirm(text) {
     return String(text === null || text === undefined ? '' : text).trim() === 'حذف';
   }
 
   /* --------------------------------------------------------------- theme */
-  /* Dark cocoa is the default (AGENTS.md §2.5); a stored pref wins, otherwise
-     the system preference decides between the two kit themes. */
-  var THEME_KEY = 'dium-theme';
-  var THEME_COLOR = { light: '#FCF7D9', dark: '#33251B' };
+  /* Light/dark toggle (Settings screen). A stored pref wins; without one the
+     page keeps no html[data-theme] and CSS follows the system. */
+  var THEME_KEY = 'delsana-theme';
+  var THEME_COLOR = { light: '#F6F0E1', dark: '#21170F' };
 
   function storedTheme() {
     try {
@@ -537,10 +457,10 @@
     try {
       return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'dark' : 'light';
-    } catch (e) { return 'dark'; }
+    } catch (e) { return 'light'; }
   }
 
-  function currentTheme() { return storedTheme() || systemTheme() || 'dark'; }
+  function currentTheme() { return storedTheme() || systemTheme(); }
 
   /* sun/moon glyphs — inline SVG, same stroke style as the shell icons */
   function themeIcon(sun) {
@@ -563,7 +483,7 @@
         '<span>' + (t === 'dark' ? 'حالت روشن' : 'حالت تیره') + '</span>';
     }
     if (hint) {
-      hint.textContent = 'الان: ' + (t === 'dark' ? 'تیره (کاکایی)' : 'روشن (کرمی)') +
+      hint.textContent = 'الان: ' + (t === 'dark' ? 'تیره' : 'روشن') +
         (storedTheme() ? ' (انتخاب شما)' : ' (طبق سیستم)');
     }
   }
@@ -571,7 +491,7 @@
   function applyTheme(t) {
     document.documentElement.setAttribute('data-theme', t);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m && THEME_COLOR[t]) m.setAttribute('content', THEME_COLOR[t]);
+    if (m && THEME_COLOR[t]) m.content = THEME_COLOR[t];
     paintThemeControls();
   }
 
@@ -586,7 +506,7 @@
     esc: esc, qs: qs, qsa: qsa, el: el,
     toEnDigits: toEnDigits, toFaDigits: toFaDigits,
     parseInt10: parseInt10, parseFloat10: parseFloat10,
-    fmtMoney: fmtMoney, fmtNum: fmtNum, fmtPct: fmtPct, money: money,
+    fmtMoney: fmtMoney, money: money,
     fmtDateTime: fmtDateTime, fmtDate: fmtDate,
     startOfDay: startOfDay, addDays: addDays, toLocalInputDate: toLocalInputDate,
     toast: toast, modal: modal, confirm: confirmDialog, prompt: promptDialog,
@@ -595,17 +515,10 @@
     normalizePhone: normalizePhone, isValidPhone: isValidPhone,
     statusLabel: statusLabel, statusPill: statusPill, nextActions: nextActions,
     STATUS: STATUS, STATUS_FLOW: STATUS_FLOW, ACTION_LABEL: ACTION_LABEL,
-    STATUS_TONE: STATUS_TONE,
-    STOCK_KIND: STOCK_KIND, STOCK_KIND_LABEL: STOCK_KIND_LABEL,
-    stockKindLabel: stockKindLabel,
-    AXIS_SUGGESTIONS: AXIS_SUGGESTIONS,
-    ACCOUNT_BUCKET: ACCOUNT_BUCKET,
-    PRICE_SCOPE: PRICE_SCOPE,
-    PROFIT_KPI: PROFIT_KPI,
-    shippingLabel: shippingLabel, methodLabel: methodLabel,
+    PARTY_LABEL: PARTY_LABEL, partyLabel: partyLabel,
+    BEARER_LABEL: BEARER_LABEL,
+    bearerLabel: bearerLabel, shippingLabel: shippingLabel, methodLabel: methodLabel,
     shippingPaymentLabel: shippingPaymentLabel,
-    availableLabel: availableLabel,
-    PARTY_LABEL: PARTY_LABEL, bearerLabel: bearerLabel,
     downloadCSV: downloadCSV, errMessage: errMessage, debounce: debounce,
     isDeleteConfirm: isDeleteConfirm,
     theme: {

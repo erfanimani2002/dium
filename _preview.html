@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>پیش‌نمایش طراحی — مدیریت دلسانا</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* preview-only helper: nothing here ships */
+  body { margin: 0; }
+</style>
+</head>
+<body>
+
+<div id="main" class="main">
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="icon.svg" alt="" width="26" height="26">
+      <strong>دلسانا</strong>
+      <span id="user-chip" class="chip">ادمین</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-refresh" class="icon-btn" type="button" aria-label="به‌روزرسانی">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path>
+        </svg>
+      </button>
+      <button id="btn-logout" class="btn ghost small" type="button">خروج</button>
+    </div>
+  </header>
+
+  <nav class="tabbar" id="tabbar" aria-label="ناوبری اصلی">
+    <button class="tab" type="button" data-view="products">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5v-7Z"></path><path d="M3 8.5 12 14l9-5.5"></path><path d="M12 14v7"></path>
+      </svg><span>محصولات</span>
+    </button>
+    <button class="tab" type="button" data-view="neworder">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path>
+      </svg><span>جدید</span>
+    </button>
+    <button class="tab" type="button" data-view="orders">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z"></path><path d="M8 6H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"></path>
+        <path d="M9 12h6M9 16h4"></path>
+      </svg><span>سفارش‌ها</span><b id="badge-pinned" class="badge">۱</b>
+    </button>
+    <button class="tab" type="button" data-view="accounts">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path>
+        <circle cx="17" cy="14.5" r="1.2"></circle>
+      </svg><span>حساب‌ها</span>
+    </button>
+    <button class="tab" type="button" data-view="reports">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+      </svg><span>گزارش‌ها</span>
+    </button>
+    <button class="tab" type="button" data-view="settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8-2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"></path>
+      </svg><span>تنظیمات</span>
+    </button>
+  </nav>
+
+  <main id="content" class="content">
+    <section id="view-products" class="view" hidden></section>
+    <section id="view-neworder" class="view" hidden></section>
+    <section id="view-orders" class="view" hidden></section>
+    <section id="view-accounts" class="view" hidden></section>
+    <section id="view-reports" class="view" hidden></section>
+    <section id="view-settings" class="view" hidden></section>
+  </main>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="modal-root"></div>
+
+<script src="calc.js"></script>
+<script src="ui.js"></script>
+<script src="parse-customer.js"></script>
+<script src="screens.js"></script>
+<script>
+(function () {
+  'use strict';
+  var q = new URLSearchParams(location.search);
+  if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  if (q.get('theme') === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  var now = Date.now();
+  var iso = function (daysAgo) { return new Date(now - daysAgo * 864e5).toISOString(); };
+
+  window.App = {
+    products: [
+      { id: 'p1', name: 'رژ لب مات دلسانا', base_price: 185000, hp: 60000, available: true, archived: false },
+      { id: 'p2', name: 'کرم پودر SPF 30', base_price: 320000, hp: 95000, available: true, archived: false },
+      { id: 'p3', name: 'ریمل حجم‌دهنده', base_price: 240000, hp: 70000, available: true, archived: false },
+      { id: 'p4', name: 'پالت سایه چشم ۱۲ رنگ', base_price: 450000, hp: 130000, available: false, archived: false },
+      { id: 'p5', name: 'عطر جیبی گل رز', base_price: 150000, hp: 45000, available: true, archived: false },
+      { id: 'p6', name: 'ضدآفتاب بی‌رنگ', base_price: 280000, hp: 80000, available: true, archived: true }
+    ],
+    orders: [
+      { id: 'o1', customer: 'مریم احمدی', phone: '09121234567', postal_code: '4812345678',
+        address: 'مازندران، ساری، خیابان فرهنگ، پلاک ۱۲', created_at: iso(1), method: 'cash',
+        shipping_method: 'post', shipping_fee: 190000, total: 690000, owe: 500000, h_share: 190000,
+        cash_charge: 690000, snapp_charge: 0, discount: 0, status: 'paid', pinned: false,
+        items: [{ name: 'رژ لب مات دلسانا', qty: 2, base: 185000, hp: 60000 },
+                { name: 'ریمل حجم‌دهنده', qty: 1, base: 240000, hp: 70000 }],
+        status_history: [{ status: 'new', at: iso(2) }, { status: 'paid', at: iso(1) }] },
+      { id: 'o2', customer: 'سارا محمدی', phone: '09131234567', postal_code: '7561777797',
+        address: 'بوشهر، برازجان، خیابان لاله، پلاک ۸', created_at: iso(3), method: 'snapp',
+        shipping_method: 'courier', shipping_fee: 60000, total: 1000000, owe: 700000, h_share: 300000,
+        cash_charge: 0, snapp_charge: 1000000, discount: 50000, discount_bearer: 'split',
+        status: 'shipped', pinned: true, pin_note: 'پیگیری فردا با پست',
+        items: [{ name: 'کرم پودر SPF 30', qty: 2, base: 320000, hp: 95000 }],
+        status_history: [{ status: 'new', at: iso(4) }, { status: 'paid', at: iso(3) },
+                         { status: 'settled', at: iso(2) }, { status: 'shipped', at: iso(1) }] },
+      { id: 'o3', customer: 'نرگس کریمی', phone: '09141234567', postal_code: '9812345678',
+        address: 'سیستان و بلوچستان، زاهدان، خیابان کوثر', created_at: iso(2), method: 'snapp',
+        shipping_method: 'post', shipping_fee: 190000, total: 850000, owe: 600000, h_share: 250000,
+        cash_charge: 0, snapp_charge: 850000, discount: 0, status: 'awaiting_snapp', pinned: false,
+        items: [{ name: 'پالت سایه چشم ۱۲ رنگ', qty: 1, base: 450000, hp: 130000 }],
+        status_history: [{ status: 'new', at: iso(2) }] },
+      { id: 'o4', customer: 'الهام رضایی', phone: '09151234567', postal_code: '1234567890',
+        address: 'تهران، ونک، خیابان گاندی، پلاک ۳', created_at: iso(0), method: 'mixed',
+        shipping_method: 'courier', shipping_fee: 60000, total: 780000, owe: 540000, h_share: 240000,
+        cash_charge: 380000, snapp_charge: 400000, fee_in_snapp: true, discount: 0,
+        status: 'new', pinned: false,
+        items: [{ name: 'عطر جیبی گل رز', qty: 2, base: 150000, hp: 45000 },
+                { name: 'رژ لب مات دلسانا', qty: 2, base: 185000, hp: 60000 }],
+        status_history: [] },
+      { id: 'o5', customer: 'زهرا موسوی', phone: '09161234567', postal_code: '0823456789',
+        address: 'تهران، ولیعصر، پلاک ۵', created_at: iso(6), method: 'cash',
+        shipping_method: 'post', shipping_fee: 0, total: 520000, owe: 380000, h_share: 140000,
+        cash_charge: 520000, snapp_charge: 0, discount: 0, status: 'delivered', pinned: false,
+        items: [{ name: 'ضدآفتاب بی‌رنگ', qty: 1, base: 280000, hp: 80000 }],
+        status_history: [{ status: 'new', at: iso(6) }, { status: 'paid', at: iso(5) },
+                         { status: 'settled', at: iso(4) }, { status: 'shipped', at: iso(3) },
+                         { status: 'delivered', at: iso(2) }] },
+      { id: 'o6', customer: 'فاطمه نوری', phone: '09171234567', postal_code: '1354678912',
+        address: 'اصفهان، خیابان چهارباغ، پلاک ۲۰', created_at: iso(4), method: 'snapp',
+        shipping_method: 'courier', shipping_fee: 0, total: 950000, owe: 680000, h_share: 270000,
+        cash_charge: 0, snapp_charge: 950000, discount: 0, status: 'settled', pinned: false,
+        items: [{ name: 'کرم پودر SPF 30', qty: 1, base: 320000, hp: 95000 },
+                { name: 'ریمل حجم‌دهنده', qty: 2, base: 240000, hp: 70000 }],
+        status_history: [{ status: 'new', at: iso(4) }, { status: 'paid', at: iso(3) },
+                         { status: 'settled', at: iso(2) }] }
+    ],
+    claims: {
+      receipts: [
+        { id: 'r1', amount: 150000, received_on: iso(1).slice(0, 10), note: 'کارت‌به‌کارت', voided_at: null }
+      ],
+      allocations: [
+        { order_id: 'o1', receipt_id: 'r1', amount: 150000 }
+      ]
+    },
+    settings: { post_fee: 190000, snapp_multiplier: 1.15, rounding_step: 5000, telegram_paused: false },
+    isMahdi: true, isAdmin: true, role: 'admin', online: true, view: 'products',
+    profile: { role: 'admin' }, user: { id: 'u1', email: 'demo@delsana.local' }
+  };
+
+  /* no-op data layer so render-triggered async calls resolve quietly */
+  window.DB = new Proxy({}, { get: function () { return function () { return Promise.resolve(null); }; } });
+  window.CONFIG = { telegramBotUsername: 'diummanager_bot' };
+  window.App$ = { switchView: function () {}, refresh: function () { return Promise.resolve(); } };
+
+  var TITLES = { products: 'محصولات', neworder: 'سفارش جدید', orders: 'سفارش‌ها',
+                 accounts: 'حساب‌ها', reports: 'گزارش‌ها', settings: 'تنظیمات' };
+
+  function show(name) {
+    if (!TITLES[name]) name = 'products';
+    Object.keys(TITLES).forEach(function (v) {
+      var sec = document.getElementById('view-' + v);
+      if (sec) sec.hidden = v !== name;
+    });
+    document.querySelectorAll('#tabbar .tab').forEach(function (t) {
+      var on = t.dataset.view === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+    document.getElementById('view-title') && (document.getElementById('view-title').textContent = TITLES[name]);
+    try { Screens[name].render(); } catch (e) { console.error(e); }
+  }
+
+  document.querySelectorAll('#tabbar .tab').forEach(function (t) {
+    t.addEventListener('click', function () { location.hash = t.dataset.view; });
+  });
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+
+  var start = location.hash.slice(1) || 'products';
+  Object.keys(TITLES).forEach(function (v) {
+    var sec = document.getElementById('view-' + v);
+    if (sec) sec.hidden = true;
+  });
+  show(start);
+
+  if (q.get('debug')) {
+    setTimeout(function () {
+      var vw = window.innerWidth;
+      var out = [];
+      document.querySelectorAll('*').forEach(function (n) {
+        var r = n.getBoundingClientRect();
+        if (r.width && (r.right > vw + 1 || r.left < -1)) {
+          out.push(n.tagName + '.' + (typeof n.className === 'string' ? n.className : '') +
+                   ' L' + Math.round(r.left) + ' R' + Math.round(r.right) + ' W' + Math.round(r.width));
+        }
+      });
+      var d = document.createElement('pre');
+      d.id = 'debug-out';
+      d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#fff;color:#000;font-size:10px;overflow:auto;margin:0;padding:8px;direction:ltr;text-align:left;white-space:pre-wrap';
+      d.textContent = 'vw=' + vw + ' scrollW=' + document.documentElement.scrollWidth +
+                      ' bodyW=' + document.body.scrollWidth + '\n' + out.slice(0, 60).join('\n');
+      document.body.appendChild(d);
+    }, 800);
+  }
+})();
+</script>
+</body>
+</html>
