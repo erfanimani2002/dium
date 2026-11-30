@@ -309,7 +309,7 @@ var Screens = (function () {
             ? el('span', { class: 'pill muted archived-tag', text: 'بایگانی‌شده' })
             : (unavailable
                 ? el('span', { class: 'pill danger', text: 'ناموجود' })
-                : el('span', { class: 'pill brand', text: 'موجود' }))
+                : el('span', { class: 'pill brand', text: 'موجود' })),
         /* single-role model: bulk select always available */
         el('input', {
           type: 'checkbox',
@@ -323,7 +323,7 @@ var Screens = (function () {
           }
         })
       )
-    );
+    ));
 
     card.appendChild(head);
 
@@ -339,7 +339,7 @@ var Screens = (function () {
         el('span', { class: 'v', text: UI.fmtMoney(up.unit_sum) })),
       p.stock !== null ? el('div', { class: 'price-box' },
         el('span', { class: 'k', text: 'موجودی' }),
-        el('span', { class: 'v', text: UI.fmtMoney(p.stock) + ' عدد' })) : ''),
+        el('span', { class: 'v', text: UI.fmtMoney(p.stock) + ' عدد' })) : '',
       p.available === false ? el('div', { class: 'price-box dim' },
         el('span', { class: 'k', text: 'وضعیت' }),
         el('span', { class: 'v', text: 'ناموجود' })) : ''
@@ -908,7 +908,7 @@ var Screens = (function () {
     var method = radioValue('no-pay') || 'cash';
     var shipPay = radioValue('no-pay-ship') || (method === 'mixed' ? 'cash' : method);
     var shipping = radioValue('no-ship') || 'post';
-    var bearer = radioValue('no-bearer') || 'helia';
+    var bearer = radioValue('no-bearer') || 'owner';
     var mult = null;
     if (method === 'snapp' || method === 'mixed') {
       var raw = UI.parseFloat10($('#no-mult') ? $('#no-mult').value : '');
@@ -1188,7 +1188,7 @@ var Screens = (function () {
     var method = radioValue('no-pay') || 'cash';
     var shipPay = radioValue('no-pay-ship') || (method === 'mixed' ? 'cash' : method);
     var shipping = radioValue('no-ship') || 'post';
-    var bearer = radioValue('no-bearer') || 'helia';
+    var bearer = radioValue('no-bearer') || 'owner';
     var discount = UI.parseInt10($('#no-discount').value) || 0;
     var hasSnapp = method === 'snapp' || method === 'mixed' || shipPay === 'snapp';
     var status = hasSnapp ? null : ($('#no-status') || {}).value || 'new';
@@ -1712,7 +1712,8 @@ var Screens = (function () {
       { value: 'cash', label: 'نقدی / کارت' }, { value: 'snapp', label: 'اسنپ‌پی' }
     ], Calc.shippingPaymentMethod(o));
     var cBearer = adminSel('ae-bearer', [
-      { value: 'helia', label: 'پیج' }, { value: 'mahdi', label: 'مغازه' }, { value: 'split', label: 'نصف‌نصف' }
+      { value: 'owner', label: 'مالک' }, { value: 'helia', label: 'پیج' },
+      { value: 'mahdi', label: 'مغازه' }, { value: 'split', label: 'نصف‌نصف' }
     ], o.discount_bearer);
     var cStatus = adminSel('ae-status', ADMIN_ORDER_STATUSES.map(function (s) {
       return { value: s, label: UI.statusLabel(s) };

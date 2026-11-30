@@ -450,6 +450,10 @@
     return m === 'snapp' ? 'اسنپ‌پی' : 'نقدی/کارت';
   }
   function availableLabel(v) { return v ? 'موجود' : 'ناموجود'; }
+  /* who pays a discount: `owner` is the single-role model (migration 015);
+     the legacy bearers stay readable for old orders. */
+  var PARTY_LABEL = { owner: 'مالک', admin: 'ادمین', mahdi: 'مغازه', helia: 'پیج' };
+  function bearerLabel(b) { return PARTY_LABEL[b] || b || ''; }
 
   /* ------------------------------------------------------------------ CSV */
   function csvCell(v) {
@@ -601,6 +605,7 @@
     shippingLabel: shippingLabel, methodLabel: methodLabel,
     shippingPaymentLabel: shippingPaymentLabel,
     availableLabel: availableLabel,
+    PARTY_LABEL: PARTY_LABEL, bearerLabel: bearerLabel,
     downloadCSV: downloadCSV, errMessage: errMessage, debounce: debounce,
     isDeleteConfirm: isDeleteConfirm,
     theme: {

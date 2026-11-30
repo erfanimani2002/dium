@@ -107,8 +107,9 @@
     );
     App.profile = rows && rows[0] ? rows[0] : null;
     App.role = App.profile ? App.profile.role : null;
-    /* the admin inherits every shop power (migration 007) */
-    App.isAdmin = App.role === 'admin';
+    /* migration 015 collapses every login to the single `owner` role;
+       `admin`/`mahdi` stay accepted for databases not migrated yet. */
+    App.isAdmin = App.role === 'admin' || App.role === 'owner';
     App.isMahdi = App.role === 'mahdi' || App.isAdmin;
     return App.profile;
   };

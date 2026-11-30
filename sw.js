@@ -4,7 +4,7 @@
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'dium-v20';
+var CACHE = 'dium-v21';
 var SHELL = [
   './index.html',
   './track.html',
