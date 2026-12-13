@@ -1,0 +1,248 @@
+# AUDIT — masterprompt sections 3 and 5
+
+Date: 2026-12-13 (Batch A applied 2026-12-14)  
+Repository: `D:\projects\dium\app`  
+HEAD audited: `0f08067 fix 2: add real RPC behaviour tests and delete the fake section 8 suite`  
+Batch A base: same HEAD; the Batch A changes are uncommitted when this file is written.  
+Scope: `masterprompt.md` §3 (six tabs) and §5 (money, stock, profit) only.  
+Method: original audit read the current UI control, followed its `DB.*` call, and read
+the RPC/SQL that implements it (no code changes at that time). Batch A re-read each
+touched path after the fix and ran the full test suites plus a browser pass; evidence is
+in the rows and in “Verification actually run” at the end.
+
+
+Status legend:
+
+| Status | Meaning |
+|---|---|
+| `DONE` | The requirement is implemented and the path from the UI control to the RPC/SQL (or from the report RPC to its test) was traced. |
+| `PARTIAL` | Some of the requirement exists, but a named part is absent, bypassed, or only partly wired. |
+| `MISSING` | No real implementation was found. |
+
+Summary: **78 audited requirements — 69 `DONE`, 9 `PARTIAL`, 0 `MISSING`.**
+
+Batch A fixed the deep-link handler, PDF.js local sourcing, filtered orders CSV, and
+edit-order add/remove plus mixed switching, and corrected the navigation/segment
+evidence. The remaining partials are inventory row detail, movement-history filters,
+stocktake difference, customer sort, and the accounting KPI/chart/expense/CSV layer
+(rows 3.2.1, 3.2.5, 3.2.6, 3.5.4, 3.6.2, 3.6.3, 3.6.4, 3.6.7, 3.6.9), scheduled for
+Batch B and C, not Batch A.
+
+---
+
+## 3. Target product: six tabs
+
+### 3.0 Cross-cutting structure
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.0.1 | One owner, any number of logins, single role `admin`, no page/shop split | `DONE` | `setup.sql:62-64` constrains `profiles.role` to `admin`; `setup.sql:66-80` defines the member gate used by every write RPC. No page-owner role is left in the schema. |
+| 3.0.2 | No `hp`, `base_price`, `owe`, `h_share`, discount bearer, or page-claims ledger | `DONE` | The current `products` table is `setup.sql:143-156`, `orders` is `setup.sql:355-399`, and both use only `sale_price`/`purchase_price`, `items` jsonb, `discount`, and buyer money columns. The old columns/tables are absent from `setup.sql`. |
+| 3.0.3 | Navigation is six tabs: محصولات · انبار · سفارش جدید · سفارش‌ها · حسابداری · تنظیمات | `DONE` | `index.html:88-126` now renders the six-tab bar: محصولات, انبار, سفارش جدید, سفارش‌ها, حسابداری, تنظیمات. There is no `مشتری‌ها` tab; `screens.js:266-268` routes old `customers` links to the orders tab and `screens.js:1233-1236` renders «مشتری‌ها» as a segment *inside* سفارش‌ها. `app.js:80-108` wires every tab via `Screens.show`, which scrolls to top (`screens.js:263-288`). |
+
+### 3.1 محصولات (catalog)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.1.1 | Card list with photo, name, sale price, موجود/ناموجود pill, variant chips; search; filters all/available/unavailable/archived | `DONE` | `screens.js:288-338` builds the search and the four-option filter; `screens.js:340-388` renders the card with photo, name, sale price, availability pill (`productStatus`), stock, and active-variant chips. |
+| 3.1.2 | Add/edit product with name, photo, sale price, optional variants, manual «ناموجود» switch, archive | `DONE` | `screens.js:397-547`: the sheet has name, sale/cost, photo picker, manual-unavailable and archive checkboxes, an add-variant editor, and calls `DB.saveProduct` then `DB.saveVariant` (`screens.js:518-538`). |
+| 3.1.3 | Phone photo pick, browser compression (longest side 800 px, WebP/JPEG, target <150 KB), upload to public-read `product-photos`, store `photo_path` | `DONE` | `db.js:517-550` scales to 800 px, tries WebP then JPEG at decreasing quality until ≤150 KB; `db.js:552-562` uploads to the bucket and returns the path; `save_product` stores it at `setup.sql:1555-1562`; storage policies are created at `setup.sql:2411-2433`. |
+| 3.1.4 | Variant = name + optional sale override + optional purchase override + own stock + available flag; blank inherits; variant product must order by variant; product stock = sum of variants (trigger) | `DONE` | `setup.sql:159-171` defines the variant columns; `setup.sql:212-304` recomputes `product.stock`/`available` and `variant.available`; `setup.sql:753-774` resolves `coalesce(variant price, product price)` and rejects a variant product ordered without a variant; the editor is `screens.js:397-484`. |
+| 3.1.5 | Automatic status: available when stock > 0, or at least one active variant with stock > 0, unless manual-unavailable | `DONE` | `setup.sql:250-291` recomputes availability on product and variant writes; `setup.sql:212-247` recomputes it after stock changes. |
+
+### 3.2 انبار (inventory)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.2.1 | Rows: photo, name, purchase price, sale price, margin %, exact stock (variants expand to one row each), stock value at cost | `PARTIAL` | `screens.js:663-680` renders photo/name, stock, editable sale and cost, and actions; variant products do expand one row per variant (`screens.js:563-577`). It does **not** display margin % or per-row stock value at cost. `report_inventory` computes both (`setup.sql:2034-2039`), but the inventory screen never calls it (`screens.js:1919-1925` calls it only from accounting). |
+| 3.2.2 | Summary strip: total units, inventory value at cost, inventory value at sale price | `DONE` | `screens.js:593-620` sums units/cost/retail and renders the four stat boxes at `screens.js:615-619`. |
+| 3.2.3 | Inline purchase/sale price editing, including variant overrides; a price edit never changes existing orders | `DONE` | `screens.js:634-661` builds inline inputs and calls `DB.updatePrices`; `db.js:197-199` calls `update_prices`; `setup.sql:1660-1696` updates product or variant prices only. Order lines are snapshots written at `setup.sql:766-786`, so later price edits cannot change them. |
+| 3.2.4 | Stock actions in/out/adjust with a note; every change writes a `stock_movements` row with before/after | `DONE` | `screens.js:698-723` opens the action sheet with a note field and calls `DB.adjustStock`; `db.js:201-209` calls `adjust_stock`; `setup.sql:1699-1731` computes the delta and `setup.sql:307-351` writes `stock_before`/`stock_after` for every non-zero movement. |
+| 3.2.5 | Movement history per item and global, filterable by kind and date | `PARTIAL` | Per-item and global buttons exist (`screens.js:680`, `screens.js:689`) and both open `openHistory` (`screens.js:790-817`). The UI always requests `{ productId, variantId, limit: 300 }` (`screens.js:798`) and exposes no kind/date controls. `DB.movements` can filter kind/from/to (`db.js:215-227`), but that path is unused by the screen. |
+| 3.2.6 | Stocktake mode: type counted quantity for many items, see a difference column, apply all as `stocktake` movements in one transaction | `PARTIAL` | The mode exists (`screens.js:725-783`), collects counted quantities, highlights changed rows, and applies changed rows through one `stocktake_items` RPC (`screens.js:767-779`). There is no explicit difference column; the UI only shows current stock and a count of changed rows (`screens.js:748-759`). `setup.sql:1734-1777` writes each difference as `stocktake` inside the single RPC transaction. |
+| 3.2.7 | Low-stock list uses one global `low_stock_threshold` (default 3), editable in settings | `DONE` | Default seeded at `setup.sql:93-100`; the inventory filter uses it at `screens.js:584` and `screens.js:633`; the settings input saves it at `screens.js:2137` and `screens.js:2152`; `set_setting` validates it at `setup.sql:1789-1790`. |
+
+### 3.3 سفارش جدید
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.3.1 | Paste customer text to auto-fill name, phone, address, postal code | `DONE` | `screens.js:841-859` creates the paste box, calls `parseCustomerText`, and writes the four draft fields; `parse-customer.js` implements the parser and is covered by `tools/run-tests.mjs`. |
+| 3.3.2 | Add products with a variant picker and live stock check | `DONE` | `screens.js:871-926` builds the picker with an active-variant selector; `addToCart` at `screens.js:879-891` calls `Calc.canSell` before adding; cart quantity changes re-check stock at `screens.js:1053-1060`. |
+| 3.3.3 | Flat discount | `DONE` | `screens.js:935` and `screens.js:1028-1041` feed one flat amount to `Calc.calcOrder`; the server validates `discount > sub` at `setup.sql:796-798` and `setup.sql:491-496`. |
+| 3.3.4 | Shipping method post or courier with the `post_fee` setting | `DONE` | `screens.js:936` selects post/courier; the preview uses `S.settings.post_fee` at `screens.js:1034`; `create_order` reads the setting at `setup.sql:691` and sets `shipping_fee` only for post at `setup.sql:800`. |
+| 3.3.5 | Cash, Snapp, mixed payment with exact Snapp maths and split shipping payment | `DONE` | UI controls: `screens.js:936-1009`; submit passes method, shipping-payment method, cash/Snapp parts and multiplier at `screens.js:1124-1135`; the single SQL implementation is `order_amounts` at `setup.sql:450-590`, including the split at `setup.sql:504`, `548-550`, `568-578`. |
+| 3.3.6 | Order note | `DONE` | `screens.js:946-947` and `screens.js:1131` send the note; `create_order` stores it at `setup.sql:829-833`. |
+| 3.3.7 | Profit preview | `DONE` | `screens.js:1090-1102` renders `r.profit` and margin from `Calc.calcOrder` in the summary grid. |
+| 3.3.8 | Server recomputes everything and rejects a mismatch with a clear Persian error | `DONE` | The client sends only items, method, discount, split inputs and multiplier (`screens.js:1121-1135`); `create_order` resolves prices/stock and calls `order_amounts` itself (`setup.sql:736-808`). Persian validation includes discount (`setup.sql:796-798`) and mixed-part mismatch (`setup.sql:512-545`). |
+
+### 3.4 سفارش‌ها
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.4.1 | Filters | `DONE` | `screens.js:1195-1204` builds search, status, payment, from/to and pinned filters; `filtered()` applies them at `screens.js:1210-1224`. |
+| 3.4.2 | Status state machine | `DONE` | `setup.sql:850-896` validates each transition and routes cancellation through `cancel_order`; UI actions come from `UI.nextActions` at `screens.js:1320-1324`. |
+| 3.4.3 | Tracking codes, including later-arriving codes | `DONE` | Status-change prompt and save: `screens.js:1353-1355`, `screens.js:1454-1462`; RPC `set_tracking` at `setup.sql:965-979`; bulk later-arriving codes at `setup.sql:1027-1065` and UI at `screens.js:1800-1812`. |
+| 3.4.4 | Pinning | `DONE` | `screens.js:1326-1329` calls `DB.setPin`; `setup.sql:1013-1025` stores pin state/note/time; the pinned filter is `screens.js:1205`/`1278`. |
+| 3.4.5 | Bulk status | `DONE` | `screens.js:1242-1267` selects orders and calls `DB.bulkStatus`; `setup.sql:935-963` applies only legal source statuses. |
+| 3.4.6 | Post-office PDF import | `DONE` | `screens.js:1896-1906` loads `lib/pdfjs/pdf.min.js` and sets the worker to `lib/pdfjs/pdf.worker.min.js` (the vendored copy, no CDN); `screens.js` then reads the PDF, calls `PostImport.parseItems`/`matchRows`, and applies `DB.bulkSetTracking`; matching/parsing are covered by `tools/run-tests.mjs`. `tools/batch-a-browser.mjs` asserts the local file returns HTTP 200. |
+| 3.4.7 | Edit | `DONE` | `screens.js:1514-1733` edits customer, address, note, discount, method, shipping and item quantities; `screens.js:1611-1669` adds a product/variant line and removes a line with a delete button; switching method to `mixed` auto-fills the cash/Snapp split (`screens.js:1594-1609`). It calls `DB.adminUpdateOrder`; `setup.sql:1283-1438` restores old stock and applies the new lines/money. Submitted line order is now preserved (`setup.sql:719-742`, `setup.sql:1343-1350`) instead of being re-sorted by random UUID. `tests/behaviour.sql` section J proves add/remove, line order and cash↔mixed edits with hand-calculated stock and money; `tools/batch-a-browser.mjs` drives the same flow in a real browser. |
+| 3.4.8 | Delete and restore with audit log | `DONE` | `screens.js:1362-1372` calls `DB.adminDeleteOrder`; `setup.sql:1441-1462` restores stock and writes a delete audit row; the settings viewer at `screens.js:2296-2322` calls `DB.restoreOrder`; `setup.sql:1464-1513` re-applies stock and fails if it is insufficient. |
+| 3.4.9 | Deep links | `DONE` | `app.js:51-81` reads `?view=`/`?order=` before `Screens.init`, clears it after applying, keeps `hashchange` routing at `app.js:236-240`, and `sw.js:135-158` sends `{type:'dium:deep-link', url}` from notification click so an already-open app reroutes without a reload. `Screens.show` uses `keepScroll` and `screens.js:293-315` scrolls the order into view and flashes it for 3 s. Browser evidence: cold start opens orders and flashes `o2`; notification message re-routes settings→orders and flashes `o1`; all checks passed. |
+| 3.4.10 | Returns: full/partial, per-line quantity and restock, editable default refund, cannot exceed sold minus earlier returns, voidable | `DONE` | UI: `screens.js:1586-1660`; default refund is computed in SQL as `qty·sale − discount share` at `setup.sql:1140-1144`; over-return is rejected at `setup.sql:1130-1138`; restock movements are written at `setup.sql:1158-1167`; voiding reverses restock at `setup.sql:1173-1200`. |
+| 3.4.11 | CSV export of the **filtered** list, UTF-8 with BOM | `DONE` | `screens.js:1226` calls `exportOrdersCSV(filtered())`, so status/date/search/payment filters are respected; `UI.downloadCSV` writes BOM at `ui.js:388-390`; `screens.js:1997-2008` exports only the rows it is given. Browser evidence: CSV contains the header + only `مشتری یک`. |
+| 3.4.12 | Segment switch: «سفارش‌ها» \| «مشتری‌ها» at the top | `DONE` | `screens.js:1230-1234` renders the segmented control (as `<button>`, now styled with `.active` in `style.css`) and delegates to `renderCustomersInside` for the customers segment at `screens.js:1236-1239`. Browser evidence: the active segment has a non-transparent background and three customer rows render. |
+
+### 3.5 مشتری‌ها
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.5.1 | Derived, read-only, grouped by the last 10 digits of the normalized phone | `DONE` | `list_customers` groups on `right(regexp_replace(normalize_digits(phone),'[^0-9]','','g'),10)` at `setup.sql:2064`; `DB.customers` calls that RPC at `db.js:346-348`; the UI has no write controls. |
+| 3.5.2 | Columns: name, phone, order count, total spent net of returns, average order, last order date | `DONE` | SQL returns exactly those fields at `setup.sql:2056-2062`, with `spent = sum(net − refunds)` at `setup.sql:2067-2068`; UI renders name, phone, order count, spent, average and last date at `screens.js:1696-1703`. |
+| 3.5.3 | Search | `DONE` | `screens.js:1682-1685` creates the search input; `screens.js:1690-1693` filters name/phone. |
+| 3.5.4 | Sort | `PARTIAL` | The RPC always sorts by `last_at desc` (`setup.sql:2062`). There is no user-visible sort control in `renderCustomersInside` (`screens.js:1679-1713`). |
+| 3.5.5 | CSV export | `DONE` | `screens.js:1668-1674` exports all customer rows through `UI.downloadCSV`; BOM at `ui.js:388-390`. |
+| 3.5.6 | Tapping a customer filters the orders list to that phone | `DONE` | `screens.js:1704-1708` switches to the orders segment and sets `S.ordersFilter.q` to the last 10 phone digits. |
+
+### 3.6 حسابداری
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.6.1 | Period picker: today, 7 days, 30 days, this Jalali month, custom | `DONE` | `screens.js:1856-1867` computes the ranges, including the Jalali month start at `screens.js:1840-1854`; chips and custom date inputs are at `screens.js:1880-1907`. |
+| 3.6.2 | Everything is computed by server RPCs; the client only renders | `PARTIAL` | All period KPIs/series/products/receivables/inventory come from report RPCs (`screens.js:1919-1929`, `db.js:386-400`, `setup.sql:1810-2081`). However, the expense total and category split are aggregated on the client at `screens.js:2056-2067`, not by a report RPC. |
+| 3.6.3 | KPI tiles: net sales, cost of goods, gross profit, margin %, expenses, net profit, order count, average order value, returns total | `PARTIAL` | `screens.js:1949-1958` renders net sales, gross profit+margin, expenses, net profit, order count+average, returns, receivables and inventory value. The **cost of goods** tile is missing even though `report_summary` returns `cogs` (`setup.sql:1860`). |
+| 3.6.4 | Charts drawn as plain inline SVG (no library): sales/profit over time, profit by product top 10, payment-method split, expenses by category | `PARTIAL` | `screens.js:2019-2043` draws the time series with styled `<div>` bars, not inline SVG. Profit by product is a table (`screens.js:1967-1973`), not a chart, and is not limited to 10. Expenses by category is a `<div>` bar list (`screens.js:2063-2067`). No payment-method split exists in `paintAccounting` (`screens.js:1937-2008`). |
+| 3.6.5 | Snapp receivables: amount, order count, oldest age; cash-flow buckets پول هنوز نرسیده · در انتظار تسویه اسنپ‌پی · آماده ارسال · منتظر کد رهگیری | `DONE` | Summary tile at `screens.js:1956-1957`; bucket cards at `screens.js:1981-1985`; SQL buckets at `setup.sql:1988-2008` and receivable aggregate at `setup.sql:1832-1837`. |
+| 3.6.6 | Inventory value at cost and at sale price | `DONE` | KPI at `screens.js:1958`; mini-card at `screens.js:1991-1992`; values computed with variant overrides at `setup.sql:2012-2047` and `setup.sql:1838-1854`. |
+| 3.6.7 | Products: top sellers by quantity and by profit, slow movers (>0 stock, no sale in 30 days), low-stock list, out-of-stock list | `PARTIAL` | Slow/low/out are rendered at `screens.js:1993-2005` and computed at `setup.sql:1961-1982`. The top list is one table containing qty/sales/profit (`screens.js:1967-1973`), sorted by quantity and capped at 20 (`setup.sql:1926`, `1958`); there is no separate top-by-profit view and no top-10 limit. |
+| 3.6.8 | Expenses CRUD: date, amount, category (presets plus custom), note | `DONE` | List/add/edit/delete UI at `screens.js:1909-1910` and `screens.js:2056-2117`; `DB.expenses/addExpense/updateExpense/deleteExpense` at `db.js:352-382`; SQL CRUD at `setup.sql:1220-1258`; presets seeded at `db.js:19-27` and editable at `screens.js:2160-2175`. |
+| 3.6.9 | CSV export for each table | `PARTIAL` | Exports exist for orders (`screens.js:1820-1829`), top products (`screens.js:1970`, `screens.js:2120-2125`) and customers (`screens.js:1668-1674`). There is no CSV for expenses, receivables, inventory, slow movers, low stock or out of stock. |
+
+### 3.7 تنظیمات
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.7.1 | Post fee, Snapp multiplier, rounding step, allow-negative-stock, low-stock threshold | `DONE` | Inputs and save handlers at `screens.js:2133-2158`; `DB.setSetting` at `db.js:147-149`; validation/storage at `setup.sql:1780-1807`; defaults seeded at `setup.sql:93-100`. |
+| 3.7.2 | Expense categories | `DONE` | Textarea/save at `screens.js:2160-2175`; stored as JSON through `set_setting` and reloaded by `DB.loadSettings` at `db.js:136-140`. |
+| 3.7.3 | Telegram connect, disconnect, test notification, pause | `DONE` | Connect/status/disconnect/test/pause controls at `screens.js:2177-2224`; RPCs at `setup.sql:2136-2166`; edge function call at `db.js:423-425`; pause is the `telegram_paused` setting (`setup.sql:1795-1797`). The UI label is «توقف اعلان‌های تلگرام»، which is the test-mode switch. |
+| 3.7.4 | Push notifications | `DONE` | Enable/disable UI at `screens.js:2240-2259`; subscription/unsubscription at `db.js:454-497`; status shown from `my_notification_status`. |
+| 3.7.5 | Theme | `DONE` | Three theme buttons at `screens.js:2261-2294`; storage/application at `ui.js:445-530`; shell boot applies the saved theme at `index.html:19-30`. |
+| 3.7.6 | Customer tracking link | `DONE` | `trackingLinkBox` at `screens.js:2358-2365` builds and copies `track.html`; shown in settings at `screens.js:2289-2294`. |
+| 3.7.7 | Audit log viewer with restore | `DONE` | `screens.js:2296-2322` loads `DB.audit(100)` and shows a restore button for order-delete rows; `admin_list_audit` at `setup.sql:1515-1525`; `admin_restore_order` at `setup.sql:1464-1513`. Restore is intentionally limited to deleted orders. |
+
+---
+
+## 5. Money, stock and profit rules
+
+The UI path for the order rows is `screens.js:1121-1135` → `DB.createOrder`
+(`db.js:251-268`) → `create_order` (`setup.sql:606-848`). The accounting rows use
+`screens.js:1919-1929` → `DB.report*` (`db.js:386-400`) → the report RPCs
+(`setup.sql:1810-2081`).
+
+### 5.1 Order maths
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 5.1.1 | Line `sale` = variant override else product; `cost` = variant override else product; both copied into the order item at creation so later edits do not touch old orders | `DONE` | `setup.sql:753-786` resolves with `coalesce` and writes `sale`/`cost` into `v_items`; the item snapshot is stored in `orders.items` (`setup.sql:362-363`); price edits only change product/variant rows (`setup.sql:1660-1696`). |
+| 5.1.2 | `sub = Σ qty·sale`, `cogs = Σ qty·cost`, `net = sub − discount`; reject discount > sub; flat discount reduces revenue and profit | `DONE` | `setup.sql:789-798` accumulates and rejects; `setup.sql:499-503` sets `net` and `profit`; the same rule is in `calc.js:338-339`. |
+| 5.1.3 | `shipping_fee = post_fee` for post, 0 otherwise, never multiplied, paid on the chosen shipping-payment channel | `DONE` | `setup.sql:800` sets the fee once; `setup.sql:504` splits the shipping channel; `setup.sql:548-550`, `568-578` add the shipping fee to the chosen channel exactly once. |
+| 5.1.4 | Cash `total = payout = net + shipping`; Snapp `total = roundToStep(net·mult, step) + shipping`, `payout = net + shipping`; mixed `P = round1000((net − C)·mult)` within ±5000 with fee inside P | `DONE` | Cash at `setup.sql:575-578`; Snapp at `setup.sql:552-570`; mixed at `setup.sql:512-550`, including the ±5000 check at `setup.sql:537-540`. Browser parity is in `calc.js:301-446`. |
+| 5.1.5 | `profit = net − cogs` | `DONE` | `setup.sql:503`; mirrored in `calc.js` and asserted before return. |
+| 5.1.6 | Four invariants asserted in `calc.js`, in SQL (check constraint), and in tests for every order | `DONE` | `calc.js:433-446`; SQL function checks at `setup.sql:582-589`; table constraint at `setup.sql:413-435`; SQL sweep over 6000 cases at `tests/invariants.sql:22-74`; JS 7177-case sweep in `tools/run-tests.mjs` (§4 output). |
+
+### 5.2 Stock rules
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 5.2.1 | Creating an order decrements stock per variant/simple product in the same transaction and writes a `sale` movement per line | `DONE` | `setup.sql:836-844` loops the resolved items and calls `apply_stock_delta(...,'sale',...)`; the movement writer is `setup.sql:307-351`. |
+| 5.2.2 | Insufficient stock fails with a Persian message naming the item and available quantity, unless `allow_negative_stock = '1'` | `DONE` | Order-level checks at `setup.sql:760-762` and `777-779`; the shared writer repeats the guard at `setup.sql:329-340`; the setting gate is `setup.sql:321`/`656`. |
+| 5.2.3 | Cancelling restores once, guarded by `stock_restored`; cancelling twice restores once | `DONE` | `setup.sql:913-928` restores only when `not o.stock_restored`, then sets it true; a second call returns at `setup.sql:908`. |
+| 5.2.4 | Admin edit restores old quantities and applies new quantities in one transaction | `DONE` | `setup.sql:1314-1325` restores the old lines, `setup.sql:1428-1434` applies the new lines, and both run inside `admin_update_order` (`setup.sql:1283-1438`). |
+| 5.2.5 | Admin delete restores stock if not already restored; restore from audit re-applies stock and fails clearly if stock is insufficient | `DONE` | Delete at `setup.sql:1448-1459`; restore at `setup.sql:1478-1484` calls the guarded `apply_stock_delta`, whose Persian insufficient-stock error is `setup.sql:329-340`. |
+| 5.2.6 | A restocked return adds the quantity back; a non-restocked return does not | `DONE` | `setup.sql:1145-1148` records restock COGS only for restock lines; `setup.sql:1158-1167` writes `return_restock` movements only for restock lines. |
+| 5.2.7 | Product stock equals the sum of its active variants; `available` is recomputed by trigger on every change | `DONE` | `setup.sql:212-247` sums non-archived variant stock and recomputes product availability; `setup.sql:277-304` sets variant availability and triggers the product refresh on insert/update/delete. |
+
+### 5.3 Accounting definitions
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| 5.3.1 | Period filter uses order creation date in Asia/Tehran; expenses use `spent_on`; dates display in Jalali | `DONE` | Orders use `(created_at at time zone 'Asia/Tehran')::date` at `setup.sql:1823`, `1828`, `1897`, `1905`; expenses use `spent_on between p_from and p_to` at `setup.sql:1831`; Jalali formatting is `ui.js:118-143`. |
+| 5.3.2 | Net sales = Σ net of non-cancelled orders minus refund value of returns dated in the period | `DONE` | `setup.sql:1819-1828` sums order `net` excluding `cancelled` and subtracts non-voided `refund_amount` in the period; subtraction at `setup.sql:1856`. |
+| 5.3.3 | Cost of goods = Σ cogs of those orders minus cost of restocked returned lines; a non-restocked return keeps its cost | `DONE` | `setup.sql:1824-1825` sums `restock_cogs` only; `setup.sql:1857` subtracts it. Non-restock returns therefore contribute 0 to the COGS reduction, keeping the original cost as a loss. |
+| 5.3.4 | Gross profit = net sales − cost of goods; net profit = gross profit − expenses; margin = gross profit ÷ net sales | `DONE` | `setup.sql:1861-1864`; margin is rounded to one decimal and returns 0 when net sales are 0. |
+| 5.3.5 | Shipping fees and the Snapp surcharge are pass-through: excluded from net sales/profit, included in cash-flow buckets and receivables | `DONE` | Revenue/profit use only `net`/`cogs` (`setup.sql:1856-1864`); buckets and receivables use `total`/`snapp_deposit` at `setup.sql:1832-1837` and `setup.sql:1988-2008`. |
+| 5.3.6 | Snapp receivable = money Snapp still owes (`snapp_deposit`) on Snapp/mixed orders not yet settled, reusing existing status semantics | `DONE` | `setup.sql:1832-1837` sums `snapp_deposit` for `status = 'awaiting_snapp'`; the same filter is used by the receivables bucket at `setup.sql:1996-2000`. |
+| 5.3.7 | Inventory value = Σ stock × purchase price (cost) and Σ stock × sale price (retail), using variant overrides | `DONE` | Summary at `setup.sql:1838-1854`; row-level report at `setup.sql:2017-2043` uses `coalesce(variant price, product price)`. |
+| 5.3.8 | Every report figure is produced by a server RPC (`report_summary`, `report_series`, `report_products`, `report_receivables`, `report_inventory`) and covered by a SQL test against hand-calculated numbers | `DONE` | RPCs at `setup.sql:1810-2048`; UI calls them at `screens.js:1919-1925`; hand-calculated assertions in `tests/reports.sql:17-159` cover orders, a restocked return, an expense, receivables, inventory overrides, cancellation, series and product reports. |
+
+---
+
+## Findings to fix in the next task
+
+Fixed during Batch A (see the corrected rows above): filtered orders CSV now exports
+`filtered()` (3.4.11), PDF.js is loaded from the vendored `lib/pdfjs/` (3.4.6),
+edit-order can add/remove lines and switch cash↔mixed (3.4.7), deep links route
+`?view=`/`?order=` on cold start, hash change and notification click (3.4.9), and the
+six-tab navigation/customers segment evidence was corrected (3.0.3, 3.4.12).
+
+Still open, for Batch B and C:
+
+1. **Inventory row information** — add margin % and per-row stock value at cost, or render
+   the existing `report_inventory` rows (`screens.js:663-680`, `setup.sql:2034-2039`).
+2. **Movement history filters** — expose the kind/date filters already supported by
+   `DB.movements`; remove the hard-coded 300-row cap or make it a paging control
+   (`screens.js:790-817`, `db.js:215-227`).
+3. **Stocktake difference column** — show `counted − current` per row in addition to the
+   changed-row highlight (`screens.js:725-783`).
+4. **Customer sort** — add a visible sort control; the RPC currently only sorts by
+   `last_at desc` (`screens.js:1679-1713`, `setup.sql:2062`).
+5. **Accounting KPI** — add the cost-of-goods tile using `sm.cogs`
+   (`screens.js:1949-1958`, `setup.sql:1860`).
+6. **Accounting charts** — render the four requested charts as inline SVG, add the
+   payment-method split, make profit-by-product a top-10 chart, and move the expense
+   category aggregation to a server RPC (`screens.js:1937-2067`).
+7. **Product top list** — provide top-by-quantity and top-by-profit views with the top-10
+   limit (`screens.js:1967-2005`, `setup.sql:1921-1959`).
+8. **Per-table CSV** — add exports for expenses, receivables, inventory, slow movers, low
+   stock and out of stock (`screens.js:1820-1829`, `1970`, `2120-2125`).
+
+## Verification actually run
+
+Original audit baseline: `node tools/run-tests.mjs` → `ALL PASSED — 211 checks` and
+`node tools/run-sql-tests.mjs` → `17/17 checks passed` (no code was changed at that time).
+
+Batch A verification (code changed; re-run in full):
+
+```text
+node tools/run-tests.mjs
+ALL PASSED — 211 checks
+
+node tools/run-sql-tests.mjs
+17/17 checks passed            (run 4× in total; all green)
+
+deno test supabase/functions/_shared/
+ok | 12 passed | 0 failed
+
+node tools/batch-a-browser.mjs      (Chrome CDP, 390×844, mocked DB)
+16/16 checks passed; consoleErrors=[] consoleWarnings=[] exceptions=[] logErrors=[]
+```
+
+A first SQL run exposed a flaky `tests/behaviour.sql` section J: line order was being
+asserted by array index while `create_order`/`admin_update_order` merged duplicates with
+`order by pid, vid`, i.e. by random UUID. Both were fixed: the RPCs now keep the order in
+which each line first appears (`setup.sql:719-742`, `setup.sql:1343-1350`), and the test
+looks each product up by id and additionally asserts order preservation. The SQL suite was
+then run repeatedly (4/4 green) to prove the flake is gone.
+
+Screenshots: `C:\Users\EXO\AppData\Local\Temp\dium-batch-a\01-orders-deeplink.png`
+… `06-message-deeplink.png`, plus `03b-settings-light.png`. The browser run proves the
+cold-start deep link (`?view=orders&order=o2`), the already-open notification re-route,
+the six exact tab labels, the active customers segment, light theme, edit add/remove,
+cash→mixed and mixed→cash switching, filtered orders CSV, and the local `lib/pdfjs/`
+file returning HTTP 200.
+
+Not executed (therefore **UNVERIFIED** here):
+
+- Real PDF import against a post-office PDF file.
+- A real Supabase backend, real push delivery, or a real notification click on a phone.
+- A true concurrent two-connection race for the last unit; the SQL suite proves the
+  sequential case only.

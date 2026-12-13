@@ -716,17 +716,18 @@ begin
     raise exception 'اطلاعات کالاهای سفارش نامعتبر است';
   end if;
 
-  -- merge duplicates, stable order
+  -- merge duplicates, keeping the order in which each line first appears
   select coalesce(jsonb_agg(jsonb_build_object(
            'product_id', pid,
            'variant_id', vid,
-           'qty', qty) order by pid, vid nulls first), '[]'::jsonb)
+           'qty', qty) order by ord), '[]'::jsonb)
     into v_lines
     from (
       select (e->>'product_id')::uuid as pid,
              nullif(e->>'variant_id', '')::uuid as vid,
-             sum(public.normalize_digits(e->>'qty')::integer) as qty
-        from jsonb_array_elements(p_items) as e
+             sum(public.normalize_digits(e->>'qty')::integer) as qty,
+             min(ord) as ord
+        from jsonb_array_elements(p_items) with ordinality as t(e, ord)
        group by 1, 2
     ) t;
 
@@ -738,7 +739,6 @@ begin
            nullif(e->>'variant_id', '')::uuid as vid,
            (e->>'qty')::integer as qty
       from jsonb_array_elements(v_lines) as e
-     order by 1, 2 nulls first
      for update
   loop
     v_seen := v_seen + 1;
@@ -1344,9 +1344,9 @@ begin
     select (e->>'product_id')::uuid as pid,
            nullif(e->>'variant_id', '')::uuid as vid,
            sum((e->>'qty')::integer) as qty
-      from jsonb_array_elements(v_lines) as e
+      from jsonb_array_elements(v_lines) with ordinality as t(e, ord)
      group by 1, 2
-     order by 1, 2 nulls first
+     order by min(ord)
   loop
     v_qty := rec.qty;
     if v_qty is null or v_qty < 1 then raise exception 'تعداد کالا نامعتبر است'; end if;

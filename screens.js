@@ -29,6 +29,10 @@
     settingsStatus: null
   };
 
+  /* Invalidates a pending next-frame scroll-to-top when a deep link takes
+     over the scroll position. */
+  var scrollSeq = 0;
+
   var SVG = {
     plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     edit: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
@@ -256,7 +260,12 @@
 
   var RENDER = {};
 
-  function show(view) {
+  function show(view, opts) {
+    /* Any pending next-frame scroll belongs to the previous view. */
+    var seq = ++scrollSeq;
+    /* Customers are a segment of the orders tab, not a seventh tab. Keep
+       old #customers links working by routing them to that segment. */
+    if (view === 'customers') { S.ordersTab = 'customers'; view = 'orders'; }
     if (!RENDER[view]) view = 'products';
     S.view = view;
     UI.qsa('.view').forEach(function (node) { node.hidden = true; });
@@ -269,7 +278,44 @@
     host.hidden = false;
     RENDER[view](host);
     try { history.replaceState(null, '', '#' + view); } catch (e) { /* file:// */ }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (!opts || !opts.keepScroll) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      /* Replacing a long view with a short one can make scroll anchoring
+         move the page a few pixels after the first scroll. Settle it next
+         frame without cancelling a deep-link scrollIntoView. */
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(function () {
+          if (seq === scrollSeq) window.scrollTo(0, 0);
+        });
+      }
+    }
+  }
+
+  /* A push notification deep link (?view=orders&order=<id>) must find the
+     order even when the current filters hide it. The caller (app.js) has
+     already loaded the data; retry while a realtime refresh settles. */
+  function revealOrder(id) {
+    if (!id) return;
+    S.ordersTab = 'orders';
+    var known = S.orders.some(function (o) { return o.id === id; });
+    if (known) {
+      S.ordersFilter = { q: '', status: '', method: '', from: '', to: '', pinned: false };
+    }
+    show('orders', { keepScroll: true });
+    var attempt = 0;
+    (function tick() {
+      var card = document.querySelector('.order-card[data-order-id="' + id + '"]');
+      if (card) {
+        /* Instant, not smooth: a notification must land on the order even in
+           a background tab or a browser that suppresses smooth scrolling. */
+        try { card.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { /* noop */ }
+        card.classList.add('flash');
+        setTimeout(function () { card.classList.remove('flash'); }, 3000);
+        return;
+      }
+      if (++attempt > 40) return;   /* ~10 s */
+      setTimeout(tick, 250);
+    })();
   }
 
   async function refresh(opts) {
@@ -1177,7 +1223,7 @@
     var f = S.ordersFilter;
 
     host.appendChild(viewHead('سفارش‌ها', 'پیگیری وضعیت، مرجوعی و تحویل پست', [
-      addBtn('خروجی CSV', SVG.download, 'ghost small', exportOrdersCSV),
+      addBtn('خروجی CSV', SVG.download, 'ghost small', function () { exportOrdersCSV(filtered()); }),
       addBtn('ورود بارکد پست', SVG.truck, 'ghost small', function () { openPostImport(); })
     ]));
 
@@ -1293,7 +1339,8 @@
     var net = orderNet(o);
     var profit = orderProfit(o);
     var rets = returnsFor(o.id);
-    var card = E('article', { class: 'order-card' + (o.pinned ? ' pinned' : '') + (o.status === 'cancelled' ? ' dim' : '') },
+    var card = E('article', { 'data-order-id': o.id,
+      class: 'order-card' + (o.pinned ? ' pinned' : '') + (o.status === 'cancelled' ? ' dim' : '') },
       E('div', { class: 'order-head' },
         E('label', { class: 'check bulk-check' },
           E('input', { type: 'checkbox', checked: !!S.selected[o.id], onchange: function (e) {
@@ -1478,7 +1525,8 @@
     };
     var items = (o.items || []).map(function (i) {
       return { product_id: i.product_id, variant_id: i.variant_id || null,
-        name: i.name, variant_name: i.variant_name, qty: Number(i.qty) || 1 };
+        name: i.name, variant_name: i.variant_name, qty: Number(i.qty) || 1,
+        sale: Number(i.sale) || 0, cost: Number(i.cost) || 0 };
     });
     var customer = input({ value: d.customer });
     var phone = input({ value: d.phone, dir: 'ltr' });
@@ -1496,22 +1544,75 @@
     var mixedFields = E('div', { class: 'mixed-box' },
       field('نقدی C', cash), field('اسنپ P', snapp),
       E('p', { class: 'hint', text: 'برای پرداخت ترکیبی، مبلغ نقدی و اسنپ‌پی را وارد کنید.' }));
+
+    /* Add/remove lines: the server restores the old stock and applies the
+       edited lines in one transaction, so this picker only needs the catalog. */
+    var pickProducts = S.catalog.filter(function (p) {
+      return !p.archived && (!productHasVariants(p) || activeVariants(p).length > 0);
+    });
+    var pickProduct = select(pickProducts.map(function (p) { return { value: p.id, label: p.name }; }),
+      pickProducts.length ? pickProducts[0].id : '');
+    var pickVariant = E('select');
+    var pickQty = input({ type: 'number', min: '1', step: '1', value: '1', dir: 'ltr', class: 'qty-input' });
+
+    function fillVariantPicker() {
+      clear(pickVariant);
+      var p = productById(pickProduct.value);
+      var active = p ? activeVariants(p) : [];
+      if (active.length) {
+        active.forEach(function (v) {
+          pickVariant.appendChild(E('option', { value: v.id,
+            text: v.name + ' — ' + plain(Calc.resolvePrice(p, v).sale) + ' تومان · ' + fa(v.stock) + ' عدد' }));
+        });
+        pickVariant.disabled = false;
+      } else {
+        pickVariant.appendChild(E('option', { value: '', text: p ? 'محصول ساده' : 'کالایی نیست' }));
+        pickVariant.disabled = true;
+      }
+    }
+    pickProduct.addEventListener('change', fillVariantPicker);
+    fillVariantPicker();
+
+    function itemsNet() {
+      var sub = items.reduce(function (sum, it) {
+        var p = productById(it.product_id);
+        var sale = it.sale;
+        if (p) {
+          try { sale = Calc.resolveLine(p, p.variants, it.variant_id, it.qty).sale; }
+          catch (e) { sale = it.sale; }
+        }
+        return sum + (Number(it.qty) || 0) * (Number(sale) || 0);
+      }, 0);
+      return Math.max(0, sub - (UI.parseInt10(discount.value) || 0));
+    }
+
     function toggleMixedEdit() { mixedFields.hidden = method.value !== 'mixed'; }
-    method.addEventListener('change', function () {
-      if (method.value === 'mixed' && !cash.value) {
-        var net = Math.max(0, Number(o.net) || 0);
-        var sn = Number(o.snapp_part) || 0;
-        var c = Math.max(1, Math.min(net - 1, net - sn + (Number(o.snapp_fee) || 0)));
-        if (net > 1) { cash.value = String(c); snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15)); }
+
+    /* Keep the Snapp part valid whenever the editable net changes. When the
+       order switches into mixed, start from half the goods if the old cash
+       value is absent or no longer below the net. */
+    function syncMixed(force) {
+      if (method.value !== 'mixed') { toggleMixedEdit(); return; }
+      var net = itemsNet();
+      var c = UI.parseInt10(cash.value);
+      if (force || c == null || c <= 0 || c >= net || net <= 1) {
+        c = net > 1 ? Math.max(1, Math.min(net - 1, Math.floor(net / 2))) : 0;
+      }
+      cash.value = String(c);
+      if (c > 0 && c < net) {
+        try { snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15)); }
+        catch (e) { snapp.value = ''; }
+      } else {
+        snapp.value = '';
       }
       toggleMixedEdit();
-    });
+    }
 
     function paintItems() {
       clear(itemsBox);
       if (!items.length) { itemsBox.appendChild(E('p', { class: 'muted', text: 'کالایی ندارد' })); return; }
       var tbl = E('table', { class: 'data-table' });
-      tbl.appendChild(E('thead', {}, E('tr', {}, ['کالا', 'تعداد'].map(function (h) { return E('th', { text: h }); }))));
+      tbl.appendChild(E('thead', {}, E('tr', {}, ['کالا', 'تعداد', 'جمع', ''].map(function (h) { return E('th', { text: h }); }))));
       var tb = E('tbody');
       items.forEach(function (it, idx) {
         var q = input({ type: 'number', min: '1', step: '1', value: String(it.qty), dir: 'ltr', class: 'qty-input' });
@@ -1519,33 +1620,99 @@
           var n = UI.parseInt10(q.value);
           if (n == null || n < 1) { q.value = String(it.qty); return; }
           it.qty = n;
+          paintItems();
+          syncMixed(false);
         });
         tb.appendChild(E('tr', {},
           E('td', { text: (it.name || '') + (it.variant_name ? ' / ' + it.variant_name : '') }),
-          E('td', {}, q)));
+          E('td', {}, q),
+          E('td', { text: money((Number(it.qty) || 0) * (Number(it.sale) || 0)) }),
+          E('td', {}, iconBtn(SVG.close, 'حذف کالا', 'danger', function () {
+            items.splice(idx, 1);
+            paintItems();
+            syncMixed(false);
+          }))));
       });
       tbl.appendChild(tb);
       itemsBox.appendChild(tbl);
     }
+
+    function addEditItem() {
+      var p = productById(pickProduct.value);
+      if (!p) throw new Error('کالایی انتخاب نشده است');
+      var active = activeVariants(p);
+      var vid = active.length ? pickVariant.value : null;
+      if (active.length && !vid) throw new Error('نوع کالا را انتخاب کنید');
+      var v = variantById(p, vid);
+      var qty = Math.max(1, UI.parseInt10(pickQty.value) || 1);
+      var existing = items.filter(function (it) {
+        return it.product_id === p.id && (it.variant_id || null) === (v ? v.id : null);
+      })[0];
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        var price = Calc.resolvePrice(p, v);
+        items.push({ product_id: p.id, variant_id: v ? v.id : null,
+          name: p.name, variant_name: v ? v.name : null, qty: qty,
+          sale: price.sale, cost: price.cost });
+      }
+      paintItems();
+      syncMixed(false);
+    }
+
+    var addBox = E('div', { class: 'edit-add' },
+      E('div', { class: 'grid three' },
+        field('افزودن کالا', pickProduct),
+        field('نوع', pickVariant),
+        E('div', { class: 'field' }, E('label', { text: 'تعداد' }),
+          E('div', { class: 'row' }, pickQty,
+            addBtn('افزودن', SVG.plus, 'small primary', addEditItem)))));
+
+    method.addEventListener('change', function () {
+      if (method.value === 'mixed') syncMixed(true);
+      else toggleMixedEdit();
+    });
+    cash.addEventListener('input', function () {
+      if (method.value !== 'mixed') return;
+      var net = itemsNet();
+      var c = UI.parseInt10(cash.value);
+      if (c != null && c > 0 && c < net) {
+        try { snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15)); }
+        catch (e) { /* keep the typed value; the server will explain */ }
+      }
+    });
+    mult.addEventListener('input', function () {
+      if (method.value !== 'mixed') return;
+      var net = itemsNet();
+      var c = UI.parseInt10(cash.value);
+      if (c != null && c > 0 && c < net) {
+        try { snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15)); }
+        catch (e) { /* keep */ }
+      }
+    });
+    discount.addEventListener('input', function () {
+      if (method.value === 'mixed') syncMixed(false);
+    });
+
     paintItems();
+    syncMixed(false);
 
     var body = E('div', { class: 'modal-body' },
       E('p', { class: 'hint', text: 'ویرایش سفارش موجودی را اصلاح و مبلغ را با قیمت‌های فعلی کالا دوباره حساب می‌کند.' }),
       E('div', { class: 'grid two' }, field('نام مشتری', customer), field('تلفن', phone)),
       field('نشانی', address), field('کد پستی', postal),
-      E('h4', { text: 'کالاها' }), itemsBox,
+      E('h4', { text: 'کالاها' }), itemsBox, addBox,
       E('div', { class: 'grid three' }, field('تخفیف', discount), field('روش پرداخت', method), field('روش ارسال', ship)),
       E('div', { class: 'grid three' }, field('پرداخت ارسال', shipPay), field('ضریب اسنپ', mult),
         E('div', { class: 'field' }, E('label', { text: ' ' }),
           addBtn('محاسبه اسنپ', '', 'tiny ghost', function () {
-            var net = Math.max(0, Number(o.net) || 0);
+            var net = itemsNet();
             var c = UI.parseInt10(cash.value);
             if (c == null || c <= 0 || c >= net) { UI.toast('مبلغ نقدی معتبر نیست', 'warn'); return; }
             snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15));
           }))),
       mixedFields,
       field('یادداشت', note));
-    toggleMixedEdit();
 
     sheet({
       title: 'ویرایش سفارش', cls: 'wide', body: body,
@@ -1555,6 +1722,7 @@
           return UI.withBusy(btn, async function () {
             if (!customer.value.trim()) throw new Error('نام مشتری الزامی است');
             if (!address.value.trim()) throw new Error('نشانی الزامی است');
+            if (!items.length) throw new Error('حداقل یک کالا لازم است');
             var rawItems = items.map(function (it) {
               return { product_id: it.product_id, variant_id: it.variant_id || null, qty: it.qty };
             });
@@ -1569,8 +1737,18 @@
               tracking: o.tracking
             };
             if (method.value === 'mixed') {
-              data.cash_part = UI.parseInt10(cash.value);
-              data.snapp_part = UI.parseInt10(snapp.value);
+              var net = itemsNet();
+              var cashN = UI.parseInt10(cash.value);
+              var snappN = UI.parseInt10(snapp.value);
+              if (cashN == null || cashN <= 0 || cashN >= net) {
+                throw new Error('مبلغ نقدی باید بین ۱ و مبلغ کالاها پس از تخفیف باشد');
+              }
+              var expected = Calc.expectedSnappPart(net, cashN, Number(mult.value) || 1.15);
+              if (snappN == null || Math.abs(snappN - expected) > 5000) {
+                throw new Error('مبلغ اسنپ‌پی با مبلغ نقدی هم‌خوانی ندارد؛ دوباره محاسبه کنید');
+              }
+              data.cash_part = cashN;
+              data.snapp_part = snappN;
             }
             await DB.adminUpdateOrder(o.id, data);
             close(true);
@@ -1718,14 +1896,13 @@
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+      s.src = 'lib/pdfjs/pdf.min.js';
       s.onload = function () {
         if (!window.pdfjsLib) { reject(new Error('کتابخانه PDF بارگذاری نشد')); return; }
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdfjs/pdf.worker.min.js';
         resolve(window.pdfjsLib);
       };
-      s.onerror = function () { reject(new Error('کتابخانه PDF بارگذاری نشد؛ اینترنت را بررسی کنید')); };
+      s.onerror = function () { reject(new Error('کتابخانه PDF بارگذاری نشد؛ فایل‌های lib/pdfjs را بررسی کنید')); };
       document.head.appendChild(s);
     });
   }
@@ -1817,16 +1994,17 @@
     });
   }
 
-  function exportOrdersCSV() {
-    var rows = [['تاریخ', 'مشتری', 'تلفن', 'وضعیت', 'روش پرداخت', 'ارسال', 'بارکد',
+  function exportOrdersCSV(rows) {
+    rows = rows || S.orders;
+    var csv = [['تاریخ', 'مشتری', 'تلفن', 'وضعیت', 'روش پرداخت', 'ارسال', 'بارکد',
       'جمع کالا', 'تخفیف', 'خالص', 'ارسال', 'کل', 'سود', 'اسنپ', 'نقدی', 'واریز اسنپ', 'یادداشت']];
-    S.orders.forEach(function (o) {
-      rows.push([dateTime(o.created_at), o.customer, o.phone, UI.statusLabel(o.status),
+    rows.forEach(function (o) {
+      csv.push([dateTime(o.created_at), o.customer, o.phone, UI.statusLabel(o.status),
         UI.methodLabel(o.method), UI.shippingLabel(o.shipping_method), o.tracking,
         o.sub, o.discount, o.net, o.shipping_fee, o.total, orderProfit(o),
         o.snapp_charge, o.cash_charge, o.snapp_deposit, o.note]);
     });
-    UI.downloadCSV('dium-orders-' + UI.toLocalInputDate(new Date()) + '.csv', rows);
+    UI.downloadCSV('dium-orders-' + UI.toLocalInputDate(new Date()) + '.csv', csv);
   }
 
   /* ----------------------------------------------------------- accounting */
@@ -2126,7 +2304,7 @@
 
   /* ------------------------------------------------------------- settings */
 
-  function openSettings() {
+  function buildSettingsBody() {
     var body = E('div', { class: 'modal-body settings-body' });
     var s = S.settings || App.settings || DB.DEFAULTS;
 
@@ -2341,13 +2519,25 @@
     body.appendChild(auditBox);
     body.appendChild(account);
 
-    sheet({
-      title: 'تنظیمات', cls: 'wide', body: body,
-      actions: [{ label: 'بستن', value: null }],
-      onClose: function () { /* no poll timer to clear */ }
-    });
+    return { body: body, refresh: loadNotifyStatus };
+  }
 
-    loadNotifyStatus();
+  RENDER.settings = function (host) {
+    clear(host);
+    host.appendChild(viewHead('تنظیمات', 'قیمت‌ها، اعلان‌ها، ظاهر و سابقه تغییرات'));
+    var built = buildSettingsBody();
+    built.body.classList.remove('modal-body');
+    host.appendChild(built.body);
+    built.refresh();
+  };
+
+  function openSettings() {
+    var built = buildSettingsBody();
+    sheet({
+      title: 'تنظیمات', cls: 'wide', body: built.body,
+      actions: [{ label: 'بستن', value: null }]
+    });
+    built.refresh();
   }
 
   function miniSection(title, children) {
@@ -2385,6 +2575,7 @@
     refresh: refresh,
     reloadCatalog: reloadCatalog,
     reloadOrders: reloadOrders,
+    revealOrder: revealOrder,
     openSettings: function () { openSettings(); },
     resetDraft: function () { resetDraft(); }
   };

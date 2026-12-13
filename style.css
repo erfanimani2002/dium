@@ -557,7 +557,8 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mute
   border: 1px solid var(--border);
   position: relative;
 }
-.segmented label {
+.segmented label,
+.segmented button {
   flex: 1 1 0;
   text-align: center;
   padding: 8px 6px;
@@ -565,7 +566,9 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mute
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: 0;
   border-radius: 9px;
+  background: transparent;
   font-family: var(--font);
   font-size: .86rem;
   font-weight: 600;
@@ -576,7 +579,8 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--mute
 }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
 .segmented label:has(input:checked),
-.segmented label.on {
+.segmented label.on,
+.segmented button.active {
   background: var(--field);
   color: var(--brand-text);
   box-shadow: var(--shadow);
@@ -1349,8 +1353,8 @@ table.data tr:last-child td { border-bottom: 0; }
   color: var(--brand-text, var(--text)); display: flex; align-items: center; justify-content: center;
   font-family: var(--font-display); font-size: 1.15rem; flex: 0 0 auto; }
 .customer-row .grow { display: flex; flex-direction: column; min-width: 0; }
-.customer-money { text-align: end; display: flex; flex-direction: column; }
-.customer-money strong { font-family: var(--font-mono); font-size: .85rem; }
+.customer-money { text-align: end; display: flex; flex-direction: column; flex: 0 0 auto; }
+.customer-money strong { font-family: var(--font-mono); font-size: .85rem; white-space: nowrap; }
 
 /* accounting */
 .accounting-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
@@ -1415,7 +1419,7 @@ table.data tr:last-child td { border-bottom: 0; }
 
 /* six tabs on small phones */
 .tabbar .tab { min-width: 0; padding-inline: 4px; }
-.tabbar .tab span { font-size: .66rem; white-space: nowrap; }
+.tabbar .tab span { font-size: .66rem; white-space: normal; line-height: 1.15; }
 .tabbar .tab .badge { position: absolute; margin-inline-start: 14px; margin-top: -18px; }
 .topbar-actions { gap: 4px; }
 .topbar-brand strong { font-family: var(--font-display); font-size: 1.15rem; }

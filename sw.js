@@ -4,7 +4,7 @@
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'dium-v1';
+var CACHE = 'dium-v2';
 var VAPID_PUBLIC_KEY = 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0';
 var SHELL = [
   './index.html',
@@ -141,7 +141,13 @@ self.addEventListener('notificationclick', function (event) {
         var c = list[i];
         if (c.url && 'focus' in c) {
           c.focus();
-          if ('navigate' in c) c.navigate(url);   /* reuse the open app tab */
+          /* Reuse the open app without a full reload: app.js applies the
+             ?view=&order= route from this message. */
+          if (c.postMessage) {
+            c.postMessage({ type: 'dium:deep-link', url: url });
+            return undefined;
+          }
+          if ('navigate' in c) c.navigate(url);
           return undefined;
         }
       }

@@ -24,6 +24,7 @@ const CONFIG = {
   var started = false;
   var hiddenAt = Date.now();
   var realtimeTimer = null;
+  var pendingDeepLink = null;
 
   function showLogin(message) {
     boot.hidden = true;
@@ -41,6 +42,42 @@ const CONFIG = {
     boot.hidden = true;
     login.hidden = true;
     main.hidden = false;
+  }
+
+  /* ----------------------------------------------------------- deep links */
+  /* Push notifications carry ?view=<view>&order=<id>. The same route is
+     used on a cold start, from a hash change, and from a notification click
+     while the app is already open (the service worker sends a message). */
+  function readDeepLink(source) {
+    try {
+      var url = source ? new URL(source, location.href) : new URL(location.href);
+      return { view: url.searchParams.get('view'), order: url.searchParams.get('order') };
+    } catch (e) {
+      return { view: null, order: null };
+    }
+  }
+
+  function clearDeepLink() {
+    try {
+      if (!location.search) return;
+      history.replaceState(null, '', location.pathname + location.hash);
+    } catch (e) { /* private mode */ }
+  }
+
+  function applyDeepLink(link) {
+    link = link || readDeepLink();
+    if (!link.view && !link.order) { pendingDeepLink = null; return; }
+    if (!App.user || !started || !window.Screens) { pendingDeepLink = link; return; }
+    var view = link.view || 'orders';
+    if (['products', 'inventory', 'neworder', 'orders', 'customers', 'accounting', 'settings'].indexOf(view) === -1) {
+      view = link.order ? 'orders' : 'products';
+    }
+    /* revealOrder scrolls to the card; don't let show() schedule a second
+       scroll-to-top that would cancel it on the next frame. */
+    Screens.show(view, { keepScroll: !!link.order });
+    clearDeepLink();
+    pendingDeepLink = null;
+    if (link.order && Screens.revealOrder) Screens.revealOrder(link.order);
   }
 
   function setBusy(btn, busy) {
@@ -84,11 +121,14 @@ const CONFIG = {
       }
       App.settings = await DB.loadSettings();
       Screens.state.settings = App.settings;
+      /* Capture the query before Screens.init rewrites the URL to #view. */
+      if (!pendingDeepLink) pendingDeepLink = readDeepLink();
       await Screens.init();
       showMain();
       wireShell();
       wireRealtime();
       syncPush();
+      applyDeepLink(pendingDeepLink);
     } catch (err) {
       started = false;
       console.error(err);
@@ -101,7 +141,7 @@ const CONFIG = {
       tab.addEventListener('click', function () { Screens.show(tab.dataset.view); });
     });
     var settings = document.getElementById('btn-settings');
-    if (settings) settings.addEventListener('click', function () { Screens.openSettings(); });
+    if (settings) settings.addEventListener('click', function () { Screens.show('settings'); });
     var refresh = document.getElementById('btn-refresh');
     if (refresh) {
       refresh.addEventListener('click', function () {
@@ -180,12 +220,24 @@ const CONFIG = {
   });
 
   if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (event) {
+      var data = event.data || {};
+      if (data.type === 'dium:deep-link' && data.url) {
+        applyDeepLink(readDeepLink(data.url));
+      }
+    });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').catch(function (err) {
         console.warn('service worker', err);
       });
     });
   }
+
+  window.addEventListener('hashchange', function () {
+    if (!App.user || !started || !window.Screens) return;
+    var view = (location.hash || '').replace(/^#/, '');
+    if (view) Screens.show(view);
+  });
 
   /* ---------------------------------------------------------------- boot */
 

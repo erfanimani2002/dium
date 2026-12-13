@@ -19,6 +19,8 @@ declare
   p5 uuid;
   p6 uuid;
   p7 uuid;
+  p8 uuid;
+  p9 uuid;
   o record;
   v_order uuid;
   v_order2 uuid;
@@ -621,4 +623,98 @@ begin
     if position('هزینه پیدا نشد' in v_err) > 0 then v_ok := true; end if;
   end;
   if not v_ok then raise exception 'deleting a voided expense was not rejected: %', v_err; end if;
+
+  -- =====================================================================
+  -- J. admin edit can add and remove lines and switch mixed on/off
+  -- =====================================================================
+  insert into public.products (name, sale_price, purchase_price, stock)
+  values ('ویرایش خط اول', 100000, 60000, 10) returning id into p8;
+  insert into public.products (name, sale_price, purchase_price, stock)
+  values ('ویرایش خط دوم', 200000, 150000, 5) returning id into p9;
+
+  v_order := public.create_order(
+    jsonb_build_array(jsonb_build_object('product_id', p8, 'qty', 1)),
+    'افزودن و حذف خط', '09120000060', 'تهران', '1234567890', 'courier', 'cash');
+
+  -- add a second product: p8 is restored then re-applied (unchanged), p9 -2
+  perform public.admin_update_order(v_order, jsonb_build_object(
+    'items', jsonb_build_array(
+      jsonb_build_object('product_id', p8, 'qty', 1),
+      jsonb_build_object('product_id', p9, 'qty', 2)),
+    'method', 'cash', 'discount', 0));
+  select * into o from public.orders where id = v_order;
+  -- line order is not part of the contract: look each product up by id
+  if jsonb_array_length(o.items) <> 2 then
+    raise exception 'edit add-line count wrong: %', o.items;
+  end if;
+  -- submitted order is preserved (not re-sorted by uuid)
+  if (o.items->0->>'product_id')::uuid <> p8
+     or (o.items->1->>'product_id')::uuid <> p9 then
+    raise exception 'edited line order not preserved: %', o.items;
+  end if;
+  if (select (it.item->>'qty')::int from jsonb_array_elements(o.items) as it(item)
+       where (it.item->>'product_id')::uuid = p9) <> 2 then
+    raise exception 'edit added p9 with the wrong quantity: %', o.items;
+  end if;
+  if (select (it.item->>'qty')::int from jsonb_array_elements(o.items) as it(item)
+       where (it.item->>'product_id')::uuid = p8) <> 1 then
+    raise exception 'edit changed p8 quantity: %', o.items;
+  end if;
+  if o.sub <> 500000 or o.cogs <> 360000 or o.profit <> 140000 then
+    raise exception 'edit add-line money: sub=% cogs=% profit=%', o.sub, o.cogs, o.profit;
+  end if;
+  if (select stock from public.products where id = p8) <> 9
+     or (select stock from public.products where id = p9) <> 3 then
+    raise exception 'edit add-line stock: p8=% p9=%',
+      (select stock from public.products where id = p8),
+      (select stock from public.products where id = p9);
+  end if;
+
+  -- remove p9: its quantity returns to stock, p8 stays unchanged
+  perform public.admin_update_order(v_order, jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('product_id', p8, 'qty', 1)),
+    'method', 'cash', 'discount', 0));
+  select * into o from public.orders where id = v_order;
+  if jsonb_array_length(o.items) <> 1 or (o.items->0->>'product_id')::uuid <> p8 then
+    raise exception 'edit remove-line snapshot wrong: %', o.items;
+  end if;
+  if o.sub <> 100000 or o.cogs <> 60000 or o.profit <> 40000 then
+    raise exception 'edit remove-line money: sub=% cogs=% profit=%', o.sub, o.cogs, o.profit;
+  end if;
+  if (select stock from public.products where id = p9) <> 5 then
+    raise exception 'removed line must restore p9 stock, got %',
+      (select stock from public.products where id = p9);
+  end if;
+
+  -- cash -> mixed: cash 40,000 + Snapp 69,000, fee 9,000
+  perform public.admin_update_order(v_order, jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('product_id', p8, 'qty', 1)),
+    'method', 'mixed', 'cash_part', 40000, 'snapp_part', 69000,
+    'snapp_multiplier', 1.15, 'discount', 0));
+  select * into o from public.orders where id = v_order;
+  if o.method <> 'mixed' or o.snapp_part <> 69000 or o.snapp_charge <> 69000
+     or o.cash_charge <> 40000 or o.snapp_deposit <> 60000
+     or o.snapp_fee <> 9000 or o.total <> 109000 or o.payout <> 100000
+     or o.profit <> 40000 then
+    raise exception 'cash -> mixed money: method=% part=% charge=% cash=% deposit=% fee=% total=% payout=% profit=%',
+      o.method, o.snapp_part, o.snapp_charge, o.cash_charge, o.snapp_deposit,
+      o.snapp_fee, o.total, o.payout, o.profit;
+  end if;
+
+  -- mixed -> cash: the Snapp columns must collapse to zero
+  perform public.admin_update_order(v_order, jsonb_build_object(
+    'items', jsonb_build_array(jsonb_build_object('product_id', p8, 'qty', 1)),
+    'method', 'cash', 'discount', 0));
+  select * into o from public.orders where id = v_order;
+  if o.method <> 'cash' or o.snapp_part <> 0 or o.snapp_charge <> 0
+     or o.cash_charge <> 100000 or o.snapp_deposit <> 0
+     or o.snapp_fee <> 0 or o.total <> 100000 or o.payout <> 100000 then
+    raise exception 'mixed -> cash money: method=% part=% charge=% cash=% deposit=% fee=% total=% payout=%',
+      o.method, o.snapp_part, o.snapp_charge, o.cash_charge, o.snapp_deposit,
+      o.snapp_fee, o.total, o.payout;
+  end if;
+  if (select stock from public.products where id = p8) <> 9 then
+    raise exception 'mixed switch changed p8 stock: %',
+      (select stock from public.products where id = p8);
+  end if;
 end $$;
