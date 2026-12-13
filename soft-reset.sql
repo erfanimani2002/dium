@@ -16,21 +16,39 @@
 
 begin;
 
+-- self-contained safety gate: only wipe rows when confirm_data_loss is true
+-- (this file is run on databases that predate public.assert_soft_reset_allowed)
 do $$
 declare
   -- change this to true only when you have exported the data you need
   confirm_data_loss boolean := false;
+  v_orders bigint := 0;
+  v_products bigint := 0;
+  v_audit bigint := 0;
 begin
-  perform public.assert_soft_reset_allowed(confirm_data_loss);
+  begin
+    select count(*) into v_orders from public.orders;
+  exception when undefined_table then v_orders := 0; end;
+  begin
+    select count(*) into v_products from public.products;
+  exception when undefined_table then v_products := 0; end;
+  begin
+    select count(*) into v_audit from public.audit_log;
+  exception when undefined_table then v_audit := 0; end;
+  if not confirm_data_loss and (v_orders + v_products + v_audit) > 0 then
+    raise exception 'soft reset refused: business rows exist (orders=%, products=%, audit=%). Export CSV first, then set confirm_data_loss = true.',
+      v_orders, v_products, v_audit;
+  end if;
 end $$;
 
--- the old cron job is replaced by setup.sql
+-- the old cron jobs are replaced by setup.sql
 do $$
 declare r record;
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     for r in select jobid from cron.job
-              where jobname in ('delsana-notify', 'dium-notify', 'dium-reminder') loop
+              where jobname in ('delsana-notify', 'delsana-tracking-reminder',
+                                'dium-notify', 'dium-reminder') loop
       perform cron.unschedule(r.jobid);
     end loop;
   end if;
@@ -77,7 +95,10 @@ exception when others then
   raise warning 'photo cleanup skipped: %', sqlerrm;
 end $$;
 
--- the single owner keeps the only role, and stays logged in
+-- the single owner keeps the only role, and stays logged in.
+-- migration 015 may have left a profiles_role_check that only allows 'owner',
+-- so drop it before rewriting the role; setup.sql re-adds the 'admin' check.
+alter table public.profiles drop constraint if exists profiles_role_check;
 update public.profiles set role = 'admin' where role is distinct from 'admin';
 
 commit;

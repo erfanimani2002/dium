@@ -2515,8 +2515,12 @@ end $$;
 -- ------------------------------------------------------------- 10. grants
 -- table reads are granted to `authenticated`; RLS decides which rows.
 grant usage on schema public to anon, authenticated, service_role;
--- nothing in public is executable by default; each RPC is granted below
-revoke all on all functions in schema public from public, anon;
+-- Supabase grants EXECUTE on every new function to anon, authenticated and
+-- service_role by default. Revoke all three (and PUBLIC) first, then grant back
+-- only the intended RPCs below, so a signed-in non-member can never reach an
+-- internal writer such as apply_stock_delta, claim_outbox or
+-- queue_tracking_missing.
+revoke all on all functions in schema public from public, anon, authenticated, service_role;
 
 grant select on public.profiles to authenticated;
 grant select on public.settings to authenticated;
@@ -2550,6 +2554,11 @@ begin
   end if;
 end;
 $$;
+
+-- created after the revoke above, so it needs its own revoke: only soft-reset.sql
+-- (run as the database owner) may call it
+revoke all on function public.assert_soft_reset_allowed(boolean)
+  from public, anon, authenticated, service_role;
 
 do $$ begin
   execute 'revoke all on function public.is_member() from public';
@@ -2596,8 +2605,6 @@ do $$ begin
   execute 'grant execute on function public.claim_outbox(integer) to service_role';
   execute 'grant execute on function public.wake_notifier() to service_role';
   execute 'grant execute on function public.queue_tracking_missing() to service_role';
-  execute 'grant execute on function public.apply_stock_delta(uuid, uuid, integer, text, uuid, uuid, text) to authenticated, service_role';
-  execute 'grant execute on function public.refresh_product_availability(uuid) to authenticated, service_role';
 exception when others then
   -- report, never hide: a missing function means a broken deployment
   raise warning 'grant block failed: %', sqlerrm;

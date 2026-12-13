@@ -12,6 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const require = createRequire(import.meta.url);
 const Calc = require('../calc.js');
@@ -21,10 +22,14 @@ const verbose = process.argv.includes('--verbose');
 const ADMIN = '11111111-1111-1111-1111-111111111111';
 const OUTSIDER = '22222222-2222-2222-2222-222222222222';
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pgcrypto } });
 
+// Mirrors Supabase: pgcrypto lives in the `extensions` schema and the
+// anon/authenticated/service_role roles get EXECUTE on new functions by
+// default. setup.sql must revoke that again before granting its RPCs.
 const BOOTSTRAP = `
 create schema if not exists auth;
+create schema if not exists extensions;
 create table if not exists auth.users (id uuid primary key, email text);
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
@@ -41,6 +46,9 @@ create table if not exists storage.buckets (
 create table if not exists storage.objects (
   id uuid primary key default gen_random_uuid(), bucket_id text, name text);
 alter table storage.objects enable row level security;
+create extension if not exists pgcrypto with schema extensions;
+alter default privileges in schema public
+  grant execute on functions to anon, authenticated, service_role;
 insert into auth.users (id, email) values ('${ADMIN}', 'owner@example.com')
   on conflict (id) do nothing;
 insert into auth.users (id, email) values ('${OUTSIDER}', 'outsider@example.com')

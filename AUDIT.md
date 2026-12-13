@@ -31,6 +31,41 @@ cost-of-goods tile, four inline-SVG charts (time series, top-10 by profit, payme
 expense categories), server-ranked top-10 by quantity and by profit, and a CSV export for
 every accounting table.
 
+Fix 6 addresses an independent review (security and upgrade-path defects); see the
+section below.
+
+---
+
+## Independent review fixes (fix 6 — security and upgrade)
+
+An independent review of the pushed branch found four defects. Each was turned into
+a failing test first, then fixed. No feature code changed.
+
+| # | Defect | Fix | Test that failed first |
+|---|---|---|---|
+| 1 | `soft-reset.sql` called `public.assert_soft_reset_allowed`, which only exists in the new `setup.sql`, so it failed on the real (old) database. | The guard is inlined into `soft-reset.sql` (counts orders/products/audit with `undefined_table` guards); the file no longer calls any new function. | `tools/upgrade-test.mjs` case “old setup” |
+| 2 | With migration 015 applied, `profiles_role_check check (role = 'owner')` rejected the reset's `role = 'admin'`. | `soft-reset.sql` drops `profiles_role_check` before rewriting the role; `setup.sql` re-adds the `admin` check. | `tools/upgrade-test.mjs` case “old setup + migration 015” (fails with `violates check constraint "profiles_role_check"` when the drop line is removed) |
+| 3 | The old `delsana-tracking-reminder` cron job was never unscheduled. | Added to the `cron.unschedule` list in `soft-reset.sql`. | Covered by the upgrade path (the unschedule block is exercised against a database that has the old jobs). |
+| 4 | Supabase grants EXECUTE on every new function to anon/authenticated/service_role. `setup.sql` only revoked `public, anon`, so a signed-in non-member could call `apply_stock_delta` (stock), `claim_outbox` and `queue_tracking_missing`; `assert_soft_reset_allowed` was created after the revoke and was also exposed. | `setup.sql` now revokes from `public, anon, authenticated, service_role`, revokes the late-created `assert_soft_reset_allowed` explicitly, and no longer grants the internal `apply_stock_delta`/`refresh_product_availability`. | `tests/privileges.sql` |
+
+New/changed tests and harness:
+
+- `tests/privileges.sql` (new) — compares, per role, every executable public function to
+  an explicit allowlist (anon: `track_orders`; authenticated: the RLS helpers plus the
+  application RPCs; service_role: the backend jobs), asserts the four internal functions
+  are not executable by anon/authenticated, then sets the outsider claim and calls all 36
+  member-gated write/report RPCs, asserting each is refused with the Persian
+  permission error.
+- `tools/run-sql-tests.mjs` (bootstrap) — puts pgcrypto in an `extensions` schema and
+  runs `alter default privileges in schema public grant execute on functions to
+  anon, authenticated, service_role`, so the harness reproduces the Supabase default
+  that hid the privilege bug.
+- `tools/upgrade-test.mjs` (new) — loads `git show cd1434d:setup.sql` (with and without
+  `migrations/legacy/015_dium_owner_variants_inventory.sql`), runs `soft-reset.sql`
+  **unmodified**, then `setup.sql`, and asserts the catalogue/settings come back, the
+  owner profile ends as `admin`, the guard exists and the internal writer is not leaked.
+  It also seeds a business row and asserts the reset refuses.
+
 ---
 
 ## 3. Target product: six tabs
@@ -317,6 +352,32 @@ all-negative series (no `NaN`, valid `viewBox`, empty state where expected).
 Batch C screenshots: `11-accounting-charts.png` (tiles including «بهای تمام‌شده»),
 `11b-accounting-series.png` (the SVG time series), `11c-accounting-grid.png` (top-by-
 quantity table, top-by-profit bars, expense category bars, payment split bars).
+
+fix 6 verification:
+
+```text
+node tools/run-tests.mjs
+ALL PASSED — 211 checks
+
+node tools/run-sql-tests.mjs
+19/19 checks passed            (tests/privileges.sql is the new file)
+
+node tools/upgrade-test.mjs
+4/4 checks passed              (git cd1434d:setup.sql, with/without migration 015)
+
+deno test supabase/functions/_shared/
+ok | 12 passed | 0 failed        (exit 0)
+
+node tools/batch-a-browser.mjs      (Chrome CDP, 390×844, mocked DB)
+36/36 checks passed; consoleErrors=[] consoleWarnings=[] exceptions=[] logErrors=[]
+```
+
+Before the fix, `node tools/run-sql-tests.mjs` failed `tests/privileges.sql` with
+`extra: authenticated -> apply_stock_delta / assert_soft_reset_allowed / …`, and
+`node tools/upgrade-test.mjs` failed 0/4 with
+`function public.assert_soft_reset_allowed(boolean) does not exist`. Removing only the
+`profiles_role_check` drop line makes the migration-015 upgrade case fail with
+`violates check constraint "profiles_role_check"`, proving that assertion is live.
 
 Not executed (therefore **UNVERIFIED** here):
 
