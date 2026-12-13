@@ -107,6 +107,89 @@ Task 4**: the channel post omits the profit line, the invoice DM keeps it.
 
 ---
 
+## Task 5 — verification and handover (masterprompt §8)
+
+Full ordered run (real output):
+
+```text
+1) node tools/run-tests.mjs
+   ALL PASSED — 211 checks
+
+2) deno test supabase/functions/_shared/
+   ok | 12 passed | 0 failed
+
+3) node tools/run-sql-tests.mjs
+   19/19 checks passed
+
+4) tests.html in a browser (Chrome CDP, 390×844)
+   164/164 rows PASS — «همه ۱۶۴ بررسی موفق»
+
+5) node tools/telegram-smoke.mjs --mock
+   15/15 checks passed
+
+6) six tabs × dark/light at phone width (browser pass)
+   12/12 tabs render, no undefined/NaN, no console errors
+
+   node tools/batch-a-browser.mjs   (runs steps 4 and 6 plus the regression set)
+   49/49 checks passed; consoleErrors=[] exceptions=[] logErrors=[]
+```
+
+Extra guards re-run in the same session: `node tools/upgrade-test.mjs` → `4/4`, and
+`node tools/function-contract.mjs` → `ALL PASSED` (7 tables, 27 columns, 1 RPC).
+
+SQL scenarios (§8) and where they live:
+
+| Scenario | Test |
+|---|---|
+| Two orders for the last unit: exactly one succeeds | `tests/stock.sql` (sequential: first wins, second rejected) |
+| Cancel twice restores once; admin edit applies only the difference; admin delete/restore keep stock | `tests/stock.sql`, `tests/behaviour.sql`, `tests/orders.sql` |
+| Over-return rejected; restocked/non-restocked returns give the right profit and stock | `tests/orders.sql` |
+| Variant price inheritance and snapshot immutability | `tests/orders.sql`, `tests/products.sql` |
+| Four invariants over ≥5,000 combos + rounding parity | `tests/invariants.sql` + PGlite parity (8,000 + 18,000 points) in `tools/run-sql-tests.mjs` |
+| Report RPCs, hand-calculated, incl. expenses/returns/Snapp receivables | `tests/reports.sql`, `tests/report_split.sql` |
+| RLS: anon reads nothing; `track_orders` whitelist + rate limit | `tests/rls.sql` |
+| Soft-reset refuses while business rows exist | `tests/reset_guard.sql` + `tools/upgrade-test.mjs` |
+
+Fix made for step 4: `tests.html` had two stale rows in section «ترکیبی» — the
+«ترکیبی + پیک» case called the default (post) shipping but asserted the courier
+numbers. The `mixed()` helper now takes `shipping` and the case is genuinely courier
+(`tests.html`), so all rows pass. Also added `<link rel="icon" href="icon.svg">` to
+`tests.html` so the browser does not 404 on `/favicon.ico`. `tools/batch-a-browser.mjs`
+now runs `tests.html` and the six-tab × two-theme pass and screenshots them
+(`12-<theme>-<tab>.png`, `13-tests-html.png`).
+
+### Owner run order
+
+```text
+-- 1) reset the business data and rebuild the schema (Supabase SQL editor)
+soft-reset.sql          -- set confirm_data_loss = true only after CSV export
+setup.sql
+
+-- 2) deploy the Edge Functions
+supabase functions deploy notify --no-verify-jwt
+supabase functions deploy telegram-webhook --no-verify-jwt
+supabase functions deploy send-invoice
+supabase functions deploy test-notify
+
+-- 3) deploy the frontend (index.html, *.js, style.css, assets/, sw.js, manifest.json)
+```
+
+### Owner assumptions (§5.3) — to confirm
+
+1. Shipping fees and the Snapp surcharge (`total − payout`) stay excluded from net sales
+   and profit (pass-through only). Kept as-is.
+2. The private Telegram channel post shows profit → **Task 4 overrides this**: the channel
+   post omits the profit line; the invoice DM keeps it.
+
+### Not possible as written (§8)
+
+- «Two orders racing for the last unit» is proven **sequentially** only; PGlite has a
+  single connection, so a true two-connection race is UNVERIFIED.
+- `tests.html` step: run headlessly through Chrome DevTools Protocol (no interactive
+  browser here); the screenshots are the recorded evidence.
+
+---
+
 ## 3. Target product: six tabs
 
 ### 3.0 Cross-cutting structure

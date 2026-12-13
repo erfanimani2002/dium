@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>تست‌های دیوم</title>
+<link rel="icon" href="icon.svg">
 <style>
   :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e;
           --ok:#3fb950; --bad:#f85149; --accent:#d2a8ff; }
@@ -136,12 +137,14 @@
     }
     function mixed(C, opts) {
       opts = opts || {};
-      return calc({
+      var over = {
         payment_method: 'mixed',
         shipping_payment_method: opts.shipPay || 'cash',
         cash_part: C, snapp_part: opts.P,
         fee_in_snapp: true
-      });
+      };
+      if (opts.shipping) over.shipping_method = opts.shipping;
+      return calc(over);
     }
 
     /* 1 — money */
@@ -233,7 +236,7 @@
     (function () {
       var P = Calc.snappRound(650000 - 325000, 1.15, 1000);
       eq('ترکیبی — مبلغ مورد انتظار اسنپ', P, 374000);
-      var r = mixed(325000, { P: P });
+      var r = mixed(325000, { P: P, shipping: 'courier' });
       eq('ترکیبی + پیک — سهم اسنپ', r.snapp_charge, 374000);
       eq('ترکیبی + پیک — سهم نقدی', r.cash_charge, 325000);
       eq('ترکیبی + پیک — کل', r.total, 699000);

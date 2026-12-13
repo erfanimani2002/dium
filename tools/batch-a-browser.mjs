@@ -835,6 +835,50 @@ try {
 
   var pdf = await evalJS(`fetch('lib/pdfjs/pdf.min.js').then(function (r) { return r.status; })`);
   results.push(check('vendored PDF.js is served locally', pdf === 200, pdf));
+
+  /* ------------------------------- final pass: six tabs in both themes ------ */
+  var TAB_VIEWS = ['products', 'inventory', 'neworder', 'orders', 'accounting', 'settings'];
+  var THEMES = ['dark', 'light'];
+  for (const theme of THEMES) {
+    await evalJS(`UI.theme.set(${JSON.stringify(theme)})`);
+    await delay(200);
+    for (const view of TAB_VIEWS) {
+      await evalJS(`document.querySelector('.tab[data-view="${view}"]').click()`);
+      await waitFor(`!document.getElementById('view-${view}').hidden`);
+      await delay(700);
+      var tabState = await evalJS(`(function () {
+        var el = document.getElementById('view-${view}');
+        return {
+          hidden: el.hidden,
+          height: el.scrollHeight,
+          bad: ['undefined', 'NaN'].filter(function (s) { return el.innerText.indexOf(s) !== -1; })
+        };
+      })()`);
+      results.push(check(`final pass: ${view} renders in the ${theme} theme`,
+        !tabState.hidden && tabState.height > 40 && tabState.bad.length === 0,
+        JSON.stringify(tabState)));
+      screenshots.push(await screenshot(`12-${theme}-${view}.png`));
+    }
+  }
+  await evalJS(`UI.theme.set('dark')`);
+
+  /* ----------------------------------- tests.html in a real browser --------- */
+  await send('Page.navigate', { url: base + '/tests.html' });
+  await waitFor("document.querySelectorAll('#out .row').length > 0", 15000);
+  var testsHtml = await evalJS(`(function () {
+    var s = document.getElementById('summary');
+    return {
+      summary: s ? s.textContent.trim() : '',
+      pass: document.querySelectorAll('#out .row.pass').length,
+      fail: document.querySelectorAll('#out .row.fail').length,
+      failing: Array.prototype.slice.call(document.querySelectorAll('#out .row.fail'))
+        .map(function (r) { return r.textContent.trim(); })
+    };
+  })()`);
+  results.push(check('tests.html: every row PASS in a browser',
+    testsHtml.fail === 0 && testsHtml.pass > 0,
+    JSON.stringify(testsHtml)));
+  screenshots.push(await screenshot('13-tests-html.png'));
 } catch (e) {
   results.push({ name: 'browser run', pass: false, detail: e.message });
 } finally {
