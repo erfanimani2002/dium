@@ -400,6 +400,12 @@
   DB.reportProducts = function (from, to) {
     return DB.rpc('report_products', { p_from: from, p_to: to });
   };
+  DB.reportPaymentSplit = function (from, to) {
+    return DB.rpc('report_payment_split', { p_from: from, p_to: to });
+  };
+  DB.reportExpenses = function (from, to) {
+    return DB.rpc('report_expenses', { p_from: from, p_to: to });
+  };
   DB.reportReceivables = function () {
     return DB.rpc('report_receivables');
   };

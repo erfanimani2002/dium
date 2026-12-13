@@ -66,6 +66,28 @@ const batchBShapeChecks = [
 ];
 const batchADiffs = batchAShapeChecks.filter(Boolean);
 const batchBDiffs = batchBShapeChecks.filter(Boolean);
+const batchCShapeChecks = [
+  diffShapes('rpc report_payment_split',
+    [fixture.rpc.report_payment_split], [fixture.rpc.report_payment_split]),
+  diffShapes('rpc report_expenses',
+    [fixture.rpc.report_expenses], [fixture.rpc.report_expenses]),
+  diffShapes('rpc report_expenses.categories',
+    fixture.rpc.report_expenses.categories, fixture.rpc.report_expenses.categories),
+  diffShapes('rpc report_products.top_profit',
+    fixture.rpc.report_products.top_profit, fixture.rpc.report_products.top_profit),
+  diffShapes('rpc report_products.top_qty',
+    fixture.rpc.report_products.top_qty, fixture.rpc.report_products.top_qty)
+];
+const batchCDiffs = batchCShapeChecks.filter(Boolean);
+
+/* the captured fixture must itself satisfy the money contract */
+const splitFix = fixture.rpc.report_payment_split;
+const expFix = fixture.rpc.report_expenses;
+const sumFix = fixture.rpc.report_summary;
+const splitParts = Number(splitFix.cash) + Number(splitFix.snapp) + Number(splitFix.mixed);
+const catSum = (expFix.categories || []).reduce((n, c) => n + Number(c.amount), 0);
+const topProfitName = (fixture.rpc.report_products.top_profit[0] || {}).name || '';
+const topQtyName = (fixture.rpc.report_products.top_qty[0] || {}).name || '';
 
 const stub = `<script>
 (function () {
@@ -145,6 +167,8 @@ const stub = `<script>
     reportSummary: function () { return Promise.resolve(clone(F.rpc.report_summary)); },
     reportSeries: function () { return Promise.resolve(clone(F.rpc.report_series)); },
     reportProducts: function () { return Promise.resolve(clone(F.rpc.report_products)); },
+    reportPaymentSplit: function () { return Promise.resolve(clone(F.rpc.report_payment_split)); },
+    reportExpenses: function () { return Promise.resolve(clone(F.rpc.report_expenses)); },
     reportReceivables: function () { return Promise.resolve(clone(F.rpc.report_receivables)); },
     reportInventory: function () { return Promise.resolve(clone(F.rpc.report_inventory)); },
     audit: function () { return Promise.resolve(clone(F.rpc.admin_list_audit)); },
@@ -331,6 +355,17 @@ results.push(check('Batch A screen payloads match captured RPC/table shapes',
 results.push(check('Batch B screen payloads match captured RPC/table shapes',
   batchBDiffs.length === 0,
   JSON.stringify({ checked: batchBShapeChecks.length, mismatches: batchBDiffs })));
+results.push(check('Batch C screen payloads match captured RPC/table shapes',
+  batchCDiffs.length === 0,
+  JSON.stringify({ checked: batchCShapeChecks.length, mismatches: batchCDiffs })));
+results.push(check('captured split adds up to net sales and categories add up to the expenses tile',
+  splitParts === Number(sumFix.net_sales) && Number(splitFix.total) === Number(sumFix.net_sales) &&
+    catSum === Number(expFix.total) && Number(expFix.total) === Number(sumFix.expenses),
+  JSON.stringify({ splitParts, net_sales: sumFix.net_sales, catSum,
+    expTotal: expFix.total, expenses: sumFix.expenses })));
+results.push(check('captured top-profit leader differs from the top-quantity leader',
+  topProfitName && topQtyName && topProfitName !== topQtyName,
+  JSON.stringify({ topProfitName, topQtyName })));
 
 const orderCount = fixture.tables.orders.length;
 const customerCount = realCustomers.length;
@@ -691,6 +726,112 @@ try {
     sortState.first === topSpender && sortState.called.indexOf('spent') !== -1,
     JSON.stringify(sortState)));
   screenshots.push(await screenshot('10-customer-sort.png'));
+
+  /* ------------------------------------------------------- Batch C ------ */
+
+  await evalJS(`document.querySelector('.tab[data-view="accounting"]').click()`);
+  await waitFor("!document.getElementById('view-accounting').hidden && document.querySelectorAll('#view-accounting .chart-svg').length >= 4");
+  await delay(600);
+  var acc = await evalJS(`({
+    tiles: document.querySelector('#view-accounting .kpi-grid').innerText,
+    charts: document.querySelectorAll('#view-accounting .chart-svg').length,
+    linePaths: document.querySelectorAll('#view-accounting .chart-line').length,
+    barRects: document.querySelectorAll('#view-accounting rect.chart-bar').length,
+    badText: ['undefined', 'NaN'].filter(function (s) {
+      return document.getElementById('view-accounting').innerText.indexOf(s) !== -1;
+    }),
+    topProfitFirst: (function () {
+      var secs = Array.prototype.slice.call(document.querySelectorAll('#view-accounting section.card'));
+      var card = secs.find(function (s) {
+        var h = s.querySelector('h3');
+        return h && h.textContent.indexOf('سودآورترین') !== -1;
+      });
+      var t = card && card.querySelector('.chart-label');
+      return t ? t.textContent : '';
+    })(),
+    topQtyFirst: (function () {
+      var t = document.querySelector('#view-accounting .data-table tbody tr td');
+      return t ? t.textContent : '';
+    })()
+  })`);
+  results.push(check('accounting shows the cost-of-goods tile and inline-SVG charts',
+    acc.tiles.indexOf('بهای تمام‌شده') !== -1 && acc.charts >= 4 &&
+      acc.linePaths === 2 && acc.barRects > 0,
+    JSON.stringify({ charts: acc.charts, linePaths: acc.linePaths, barRects: acc.barRects })));
+  results.push(check('accounting screen has no undefined/NaN text',
+    acc.badText.length === 0, JSON.stringify(acc.badText)));
+  results.push(check('top-profit chart is ranked by the server, not the quantity list',
+    acc.topProfitFirst.indexOf(topProfitName) === 0 && acc.topQtyFirst === topQtyName &&
+      topProfitName !== topQtyName,
+    JSON.stringify({ topProfitFirst: acc.topProfitFirst, topQtyFirst: acc.topQtyFirst })));
+  screenshots.push(await screenshot('11-accounting-charts.png'));
+  await evalJS(`(function () {
+    var secs = Array.prototype.slice.call(document.querySelectorAll('#view-accounting section.card'));
+    var card = secs.find(function (s) {
+      var h = s.querySelector('h3');
+      return h && h.textContent.indexOf('روند فروش') !== -1;
+    });
+    if (card) card.scrollIntoView({ block: 'start' });
+  })()`);
+  await delay(350);
+  screenshots.push(await screenshot('11b-accounting-series.png'));
+  await evalJS("document.querySelector('#view-accounting .accounting-grid').scrollIntoView({ block: 'start' })");
+  await delay(350);
+  screenshots.push(await screenshot('11c-accounting-grid.png'));
+
+  /* every accounting table has a CSV export that carries a header + rows */
+  var csvList = await evalJS(`(function () {
+    window.__csvList = [];
+    UI.downloadCSV = function (name, rows) { window.__csvList.push({ name: name, rows: rows.length }); };
+    var btns = Array.prototype.slice.call(document.querySelectorAll('#view-accounting button'))
+      .filter(function (b) { return b.textContent.indexOf('CSV') !== -1; });
+    btns.forEach(function (b) { b.click(); });
+    return { count: btns.length, list: window.__csvList };
+  })()`);
+  results.push(check('every accounting table exports CSV with a header and rows',
+    csvList.count >= 7 && csvList.list.length >= 7 &&
+      csvList.list.every(function (x) { return x.rows > 1; }) &&
+      ['dium-payment-split', 'dium-expenses', 'dium-series', 'dium-top-profit',
+        'dium-top-qty', 'dium-receivables', 'dium-inventory'].every(function (p) {
+        return csvList.list.some(function (x) { return x.name.indexOf(p) === 0; });
+      }),
+    JSON.stringify(csvList)));
+
+  /* the SVG builders must survive an empty period, a single point and a
+     negative series without emitting NaN coordinates */
+  var chartEdge = await evalJS(`(function () {
+    function hasNaN(node) { return String(node.outerHTML || '').indexOf('NaN') !== -1; }
+    var emptyLine = UI.chartLine([]);
+    var single = UI.chartLine([{ bucket: '2026-12-01', net_sales: 1000, profit: -500 }]);
+    var neg = UI.chartLine([
+      { bucket: '2026-12-01', net_sales: -1000, profit: -800 },
+      { bucket: '2026-12-02', net_sales: 0, profit: -200 }
+    ]);
+    var barsEmpty = UI.chartBars([]);
+    var barsNeg = UI.chartBars([{ label: 'x', value: -5, text: '-۵' }]);
+    return {
+      emptyLineClass: emptyLine.className,
+      emptyLineHasSvg: !!emptyLine.querySelector('svg'),
+      barsEmptyHasSvg: !!barsEmpty.querySelector('svg'),
+      singleSvgs: single.querySelectorAll('svg').length,
+      singleDots: single.querySelectorAll('circle').length,
+      singleNaN: hasNaN(single),
+      singleViewBox: single.querySelector('svg').getAttribute('viewBox'),
+      negNaN: hasNaN(neg),
+      negPaths: neg.querySelectorAll('path.chart-line').length,
+      barsNegNaN: hasNaN(barsNeg),
+      barsNegRects: barsNeg.querySelectorAll('rect.chart-bar').length,
+      barsNegNeg: barsNeg.querySelectorAll('rect.chart-bar.neg').length
+    };
+  })()`);
+  results.push(check('charts handle empty, single-point and negative data without NaN or broken SVG',
+    chartEdge.emptyLineClass.indexOf('chart-empty') !== -1 && !chartEdge.emptyLineHasSvg &&
+      !chartEdge.barsEmptyHasSvg &&
+      chartEdge.singleSvgs === 1 && chartEdge.singleDots === 2 && !chartEdge.singleNaN &&
+      chartEdge.singleViewBox === '0 0 640 220' &&
+      !chartEdge.negNaN && chartEdge.negPaths === 2 &&
+      !chartEdge.barsNegNaN && chartEdge.barsNegRects === 1 && chartEdge.barsNegNeg === 1,
+    JSON.stringify(chartEdge)));
 
   var pdf = await evalJS(`fetch('lib/pdfjs/pdf.min.js').then(function (r) { return r.status; })`);
   results.push(check('vendored PDF.js is served locally', pdf === 200, pdf));

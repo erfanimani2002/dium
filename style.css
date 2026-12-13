@@ -1363,17 +1363,21 @@ table.data tr:last-child td { border-bottom: 0; }
 .accounting-body { display: flex; flex-direction: column; gap: 12px; }
 .accounting-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .accounting-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.bar-chart { display: flex; flex-direction: column; gap: 8px; }
-.chart-scroll { overflow-x: auto; padding-bottom: 4px; }
-.bar-cols { display: flex; align-items: flex-end; gap: 4px; min-height: 150px; padding-top: 6px; }
-.bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 22px; flex: 1 0 22px; }
-.bar-col .bars { display: flex; align-items: flex-end; gap: 2px; height: 120px; }
-.bar { width: 8px; min-height: 2px; border-radius: 3px 3px 0 0; display: block; }
-.bar.net { background: var(--brand); }
-.bar.profit { background: var(--ok); }
-.bar.neg { background: var(--danger); }
-.bar-label { font-size: .6rem; color: var(--muted); font-family: var(--font-mono); white-space: nowrap;
-  writing-mode: vertical-rl; transform: rotate(180deg); max-height: 52px; }
+.chart-wrap { display: flex; flex-direction: column; gap: 8px; }
+.chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-grid { stroke: var(--line, var(--surface-2)); stroke-width: 1; opacity: .6; }
+.chart-zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .8; }
+.chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-line.net { stroke: var(--brand); }
+.chart-line.profit { stroke: var(--ok); }
+.chart-dot { stroke: var(--surface); stroke-width: 1; }
+.chart-dot.net { fill: var(--brand); }
+.chart-dot.profit { fill: var(--ok); }
+.chart-axis { fill: var(--muted); font-size: 11px; font-family: var(--font-mono); }
+.chart-label { fill: var(--text); font-size: 12px; font-family: var(--font); }
+.chart-bar { fill: var(--brand); }
+.chart-bar.neg { fill: var(--danger); }
+.chart-empty { margin: 6px 0; }
 .chart-legend { display: flex; gap: 12px; font-size: .75rem; color: var(--muted); }
 .chart-legend .lg::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 4px; }
 .chart-legend .lg.net::before { background: var(--brand); }

@@ -151,6 +151,10 @@ await captureRpc('report_series', async () =>
   (await one(`select public.report_series('2026-12-01', '2026-12-31', 'day') as d`)).d);
 await captureRpc('report_products', async () =>
   (await one(`select public.report_products('2026-12-01', '2026-12-31') as d`)).d);
+await captureRpc('report_payment_split', async () =>
+  (await one(`select public.report_payment_split('2026-12-01', '2026-12-31') as d`)).d);
+await captureRpc('report_expenses', async () =>
+  (await one(`select public.report_expenses('2026-12-01', '2026-12-31') as d`)).d);
 await captureRpc('report_receivables', async () => (await one(`select public.report_receivables() as d`)).d);
 await captureRpc('report_inventory', async () => (await one(`select public.report_inventory() as d`)).d);
 await captureRpc('my_notification_status', async () => (await one(`select public.my_notification_status() as d`)).d);

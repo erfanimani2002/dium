@@ -1,12 +1,12 @@
 # AUDIT — masterprompt sections 3 and 5
 
-Date: 2026-12-13 (Batch A and B applied 2026-12-14)
+Date: 2026-12-13 (Batch A, B and C applied 2026-12-14)
 Repository: `D:\projects\dium\app`  
 HEAD audited: `0f08067 fix 2: add real RPC behaviour tests and delete the fake section 8 suite`  
-Batch A/B base: the audit HEAD; the fix commits are recorded in git, not in this header.
+Batch A/B/C base: the audit HEAD; the fix commits are recorded in git, not in this header.
 Scope: `masterprompt.md` §3 (six tabs) and §5 (money, stock, profit) only.  
 Method: the original audit read the current UI control, followed its `DB.*` call, and
-read the RPC/SQL that implements it (no code changes at that time). Batches A and B
+read the RPC/SQL that implements it (no code changes at that time). Batches A, B and C
 re-read each touched path after the fix and ran the full test suites plus a browser pass;
 evidence is in the rows and in “Verification actually run” at the end.
 
@@ -19,16 +19,17 @@ Status legend:
 | `PARTIAL` | Some of the requirement exists, but a named part is absent, bypassed, or only partly wired. |
 | `MISSING` | No real implementation was found. |
 
-Summary: **78 audited requirements — 73 `DONE`, 5 `PARTIAL`, 0 `MISSING`.**
+Summary: **78 audited requirements — 78 `DONE`, 0 `PARTIAL`, 0 `MISSING`.**
 
 Batch A fixed the deep-link handler, PDF.js local sourcing, filtered orders CSV, and
 edit-order add/remove plus mixed switching, and corrected the navigation/segment
 evidence. Batch B fixed inventory row margin/stock value, movement-history kind/date
 filters with real paging instead of the silent 300-row cap, the stocktake difference
-column, and customer sort (server-side). The remaining partials are all in the
-accounting layer — 3.6.2 expense aggregation on the client, 3.6.3 missing cost-of-goods
-tile, 3.6.4 charts not inline SVG, 3.6.7 no top-by-profit/top-10 split, 3.6.9 per-table
-CSV — scheduled for Batch C.
+column, and customer sort (server-side). Batch C closed the accounting layer:
+`report_payment_split` and `report_expenses` RPCs with hand-calculated SQL tests, the
+cost-of-goods tile, four inline-SVG charts (time series, top-10 by profit, payment split,
+expense categories), server-ranked top-10 by quantity and by profit, and a CSV export for
+every accounting table.
 
 ---
 
@@ -110,14 +111,14 @@ CSV — scheduled for Batch C.
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
 | 3.6.1 | Period picker: today, 7 days, 30 days, this Jalali month, custom | `DONE` | `screens.js:1856-1867` computes the ranges, including the Jalali month start at `screens.js:1840-1854`; chips and custom date inputs are at `screens.js:1880-1907`. |
-| 3.6.2 | Everything is computed by server RPCs; the client only renders | `PARTIAL` | All period KPIs/series/products/receivables/inventory come from report RPCs (`screens.js:1919-1929`, `db.js:386-400`, `setup.sql:1810-2081`). However, the expense total and category split are aggregated on the client at `screens.js:2056-2067`, not by a report RPC. |
-| 3.6.3 | KPI tiles: net sales, cost of goods, gross profit, margin %, expenses, net profit, order count, average order value, returns total | `PARTIAL` | `screens.js:1949-1958` renders net sales, gross profit+margin, expenses, net profit, order count+average, returns, receivables and inventory value. The **cost of goods** tile is missing even though `report_summary` returns `cogs` (`setup.sql:1860`). |
-| 3.6.4 | Charts drawn as plain inline SVG (no library): sales/profit over time, profit by product top 10, payment-method split, expenses by category | `PARTIAL` | `screens.js:2019-2043` draws the time series with styled `<div>` bars, not inline SVG. Profit by product is a table (`screens.js:1967-1973`), not a chart, and is not limited to 10. Expenses by category is a `<div>` bar list (`screens.js:2063-2067`). No payment-method split exists in `paintAccounting` (`screens.js:1937-2008`). |
-| 3.6.5 | Snapp receivables: amount, order count, oldest age; cash-flow buckets پول هنوز نرسیده · در انتظار تسویه اسنپ‌پی · آماده ارسال · منتظر کد رهگیری | `DONE` | Summary tile at `screens.js:1956-1957`; bucket cards at `screens.js:1981-1985`; SQL buckets at `setup.sql:1988-2008` and receivable aggregate at `setup.sql:1832-1837`. |
-| 3.6.6 | Inventory value at cost and at sale price | `DONE` | KPI at `screens.js:1958`; mini-card at `screens.js:1991-1992`; values computed with variant overrides at `setup.sql:2012-2047` and `setup.sql:1838-1854`. |
-| 3.6.7 | Products: top sellers by quantity and by profit, slow movers (>0 stock, no sale in 30 days), low-stock list, out-of-stock list | `PARTIAL` | Slow/low/out are rendered at `screens.js:1993-2005` and computed at `setup.sql:1961-1982`. The top list is one table containing qty/sales/profit (`screens.js:1967-1973`), sorted by quantity and capped at 20 (`setup.sql:1926`, `1958`); there is no separate top-by-profit view and no top-10 limit. |
-| 3.6.8 | Expenses CRUD: date, amount, category (presets plus custom), note | `DONE` | List/add/edit/delete UI at `screens.js:1909-1910` and `screens.js:2056-2117`; `DB.expenses/addExpense/updateExpense/deleteExpense` at `db.js:352-382`; SQL CRUD at `setup.sql:1220-1258`; presets seeded at `db.js:19-27` and editable at `screens.js:2160-2175`. |
-| 3.6.9 | CSV export for each table | `PARTIAL` | Exports exist for orders (`screens.js:1820-1829`), top products (`screens.js:1970`, `screens.js:2120-2125`) and customers (`screens.js:1668-1674`). There is no CSV for expenses, receivables, inventory, slow movers, low stock or out of stock. |
+| 3.6.2 | Everything is computed by server RPCs; the client only renders | `DONE` | All period figures come from report RPCs (`screens.js:2168-2185`, `db.js:386-411`, `setup.sql:1810-2081`). The expense total and category split are now produced by `report_expenses` (`setup.sql:1914-1933`), and the payment-method split by `report_payment_split` (`setup.sql:1877-1912`). The client only formats what those RPCs return (`screens.js:2208-2293`, `screens.js:2318-2335`). |
+| 3.6.3 | KPI tiles: net sales, cost of goods, gross profit, margin %, expenses, net profit, order count, average order value, returns total | `DONE` | `screens.js:2205-2215` renders net sales, **cost of goods** (`sm.cogs`), gross profit+margin, expenses, net profit, order count+average, returns, receivables and inventory value. `report_summary` returns `cogs` at `setup.sql:1860`. |
+| 3.6.4 | Charts drawn as plain inline SVG (no library): sales/profit over time, profit by product top 10, payment-method split, expenses by category | `DONE` | The four charts are built with `document.createElementNS` in `ui.js` (`UI.chartLine`, `UI.chartBars`) and placed by `screens.js:2222` (time series), `screens.js:2239` (top-10 by profit), `screens.js:2253` (payment split) and `screens.js:2326` (expense categories). No chart library is loaded. Browser evidence: 4 SVG charts, 2 line paths, 6 bars, no `NaN`/`undefined`; the builders also survive an empty period, a single point and an all-negative series. |
+| 3.6.5 | Snapp receivables: amount, order count, oldest age; cash-flow buckets پول هنوز نرسیده · در انتظار تسویه اسنپ‌پی · آماده ارسال · منتظر کد رهگیری | `DONE` | Summary tile at `screens.js:2212-2213`; bucket cards at `screens.js:2261-2269`; SQL buckets at `setup.sql:2059-2081` and receivable aggregate at `setup.sql:1832-1837`. |
+| 3.6.6 | Inventory value at cost and at sale price | `DONE` | KPI at `screens.js:2214`; mini-card at `screens.js:2271-2277`; values computed with variant overrides at `setup.sql:2083-2118` and `setup.sql:1838-1854`. |
+| 3.6.7 | Products: top sellers by quantity and by profit, slow movers (>0 stock, no sale in 30 days), low-stock list, out-of-stock list | `DONE` | `report_products` aggregates every product with positive net quantity and then ranks it three ways server-side: `top` (legacy, 20), `top_qty` (10) and `top_profit` (10, ordered by profit over the full set) at `setup.sql:2006-2028`. The UI shows top-by-quantity as a table (`screens.js:2224-2230`) and top-by-profit as a chart (`screens.js:2234-2241`). Slow/low/out are computed at `setup.sql:2030-2051` and rendered at `screens.js:2278-2290`. `tests/report_split.sql` proves the two leaders differ over 12 products; the browser pass confirms the profit leader comes from `top_profit`, not the capped quantity list. |
+| 3.6.8 | Expenses CRUD: date, amount, category (presets plus custom), note | `DONE` | List/add/edit/delete UI at `screens.js:2162-2163` and `screens.js:2318-2352`; `DB.expenses/addExpense/updateExpense/deleteExpense` at `db.js:352-382`; SQL CRUD at `setup.sql:1220-1258`; presets seeded at `db.js:19-27` and editable at `screens.js:2160-2175`. |
+| 3.6.9 | CSV export for each table | `DONE` | `screens.js:2392-2449` exports the series, top-by-quantity, top-by-profit, expenses list, expense categories, payment split, receivables, inventory rows and the stock watchlists, each with a header row; orders and customers keep their exports. Browser evidence: 8 accounting CSV buttons each produced rows > 1 with the expected file names. |
 
 ### 3.7 تنظیمات
 
@@ -174,7 +175,7 @@ The UI path for the order rows is `screens.js:1121-1135` → `DB.createOrder`
 | 5.3.5 | Shipping fees and the Snapp surcharge are pass-through: excluded from net sales/profit, included in cash-flow buckets and receivables | `DONE` | Revenue/profit use only `net`/`cogs` (`setup.sql:1856-1864`); buckets and receivables use `total`/`snapp_deposit` at `setup.sql:1832-1837` and `setup.sql:1988-2008`. |
 | 5.3.6 | Snapp receivable = money Snapp still owes (`snapp_deposit`) on Snapp/mixed orders not yet settled, reusing existing status semantics | `DONE` | `setup.sql:1832-1837` sums `snapp_deposit` for `status = 'awaiting_snapp'`; the same filter is used by the receivables bucket at `setup.sql:1996-2000`. |
 | 5.3.7 | Inventory value = Σ stock × purchase price (cost) and Σ stock × sale price (retail), using variant overrides | `DONE` | Summary at `setup.sql:1838-1854`; row-level report at `setup.sql:2017-2043` uses `coalesce(variant price, product price)`. |
-| 5.3.8 | Every report figure is produced by a server RPC (`report_summary`, `report_series`, `report_products`, `report_receivables`, `report_inventory`) and covered by a SQL test against hand-calculated numbers | `DONE` | RPCs at `setup.sql:1810-2048`; UI calls them at `screens.js:1919-1925`; hand-calculated assertions in `tests/reports.sql:17-159` cover orders, a restocked return, an expense, receivables, inventory overrides, cancellation, series and product reports. |
+| 5.3.8 | Every report figure is produced by a server RPC (`report_summary`, `report_series`, `report_products`, `report_receivables`, `report_inventory`) and covered by a SQL test against hand-calculated numbers | `DONE` | RPCs at `setup.sql:1810-2118`, now including `report_payment_split` and `report_expenses`; the UI calls them at `screens.js:2168-2185`. Hand-calculated assertions in `tests/reports.sql:17-159` cover orders, a restocked return, an expense, receivables, inventory overrides, cancellation, series and product reports. `tests/report_split.sql` adds hand-calculated assertions for the payment split (a return in the period for an order created before it, cash vs Snapp attribution, a cancelled order) and the expense categories, and proves the split total equals `report_summary.net_sales` and the categories equal the expenses tile. |
 
 ---
 
@@ -190,17 +191,22 @@ Fixed during Batch B: inventory row margin/stock value (3.2.1), movement-history
 kind/date filters and real paging (3.2.5), stocktake difference column (3.2.6), and
 customer sort through the server RPC (3.5.4).
 
-Still open, for Batch C only:
+Fixed during Batch C (no findings remain open):
 
-1. **Accounting KPI** — add the cost-of-goods tile using `sm.cogs`
-   (`screens.js:1949-1958`, `setup.sql:1860`).
-2. **Accounting charts** — render the four requested charts as inline SVG, add the
-   payment-method split, make profit-by-product a top-10 chart, and move the expense
-   category aggregation to a server RPC (`screens.js:1937-2067`).
-3. **Product top list** — provide top-by-quantity and top-by-profit views with the top-10
-   limit (`screens.js:1967-2005`, `setup.sql:1921-1959`).
-4. **Per-table CSV** — add exports for expenses, receivables, inventory, slow movers, low
-   stock and out of stock (`screens.js:1820-1829`, `1970`, `2120-2125`).
+1. **Accounting RPCs** — `report_payment_split` and `report_expenses` now compute the
+   payment-method split and the expense categories on the server; the split adds up
+   exactly to `report_summary.net_sales` and the categories to the expenses tile, with
+   the same return-date and cancelled-order rules as the summary (`setup.sql:1877-1933`).
+2. **Accounting KPI** — cost-of-goods tile added from `sm.cogs` (`screens.js:2208`).
+3. **Accounting charts** — the four requested charts are plain inline SVG, including the
+   payment-method split, a top-10-by-profit bar chart and a server-aggregated expense
+   category chart (`ui.js`, `screens.js:2222-2340`).
+4. **Product top lists** — `report_products` returns `top_qty` (10) and `top_profit`
+   (10, ranked over all products) alongside the legacy `top` cap; the UI shows both
+   (`setup.sql:2006-2028`, `screens.js:2224-2241`).
+5. **Per-table CSV** — a CSV export for every accounting table (series, top-by-quantity,
+   top-by-profit, expenses, expense categories, payment split, receivables, inventory and
+   the stock watchlists) (`screens.js:2392-2449`).
 
 ## Verification actually run
 
@@ -270,9 +276,56 @@ Batch B screenshots: `07-inventory-margin.png` (margin/value), `08-history-filte
 (kind/date controls and the corrected `cancel_restore` label), `09-stocktake-diff.png`
 (`+۷` difference), `10-customer-sort.png` (server-side «بیشترین خرید»).
 
+Batch C verification:
+
+```text
+node tools/capture-rpc-shapes.mjs
+captured 13 RPC results and 9 table shapes
+
+node tools/run-tests.mjs
+ALL PASSED — 211 checks
+
+node tools/run-sql-tests.mjs
+18/18 checks passed            (tests/report_split.sql is the new file)
+
+deno test supabase/functions/_shared/
+ok | 12 passed | 0 failed        (exit 0)
+
+node tools/batch-a-browser.mjs      (Chrome CDP, 390×844, mocked DB)
+36/36 checks passed; consoleErrors=[] consoleWarnings=[] exceptions=[] logErrors=[]
+```
+
+`tests/report_split.sql` seeds a period with a cash order and a Snapp order created
+*before* it, then records one restocked return on each inside the period, a cancelled
+mixed order, an in-period quantity leader (20 units, low margin), an in-period profit
+leader (1 unit, high margin), and ten filler products. Hand-calculated and asserted:
+order net 9,000,000 − returns 900,000 = **8,100,000** net sales; split cash 7,500,000 +
+Snapp 600,000 + mixed 0 = 8,100,000 = net sales; expenses تبلیغات 150,000 + بسته‌بندی
+25,000 = 175,000 = the expenses tile; `top_qty` and `top_profit` have 10 rows each over
+12 products with different leaders, and the cancelled/fully-returned products are absent.
+
+The browser mock now also captures `report_payment_split`, `report_expenses` and the
+`top_qty`/`top_profit` sub-arrays. Shape checks: Batch A 8 payloads / 0 mismatches,
+Batch B 8 / 0, Batch C 5 / 0. The captured fixture itself is asserted to satisfy the
+money contract (split parts = net sales, category sum = expenses tile). The pass adds:
+the cost-of-goods tile, 4 inline-SVG charts with 2 line paths and 6 bars and no
+`NaN`/`undefined`, the top-profit leader taken from `top_profit` (not the capped
+quantity list), 8 per-table CSV exports each with a header plus rows, and direct
+`UI.chartLine`/`UI.chartBars` calls for an empty period, a single point and an
+all-negative series (no `NaN`, valid `viewBox`, empty state where expected).
+
+Batch C screenshots: `11-accounting-charts.png` (tiles including «بهای تمام‌شده»),
+`11b-accounting-series.png` (the SVG time series), `11c-accounting-grid.png` (top-by-
+quantity table, top-by-profit bars, expense category bars, payment split bars).
+
 Not executed (therefore **UNVERIFIED** here):
 
 - Real PDF import against a post-office PDF file.
 - A real Supabase backend, real push delivery, or a real notification click on a phone.
 - A true concurrent two-connection race for the last unit; the SQL suite proves the
   sequential case only.
+- The `node tools/telegram-smoke.mjs --mock` step named in `AGENTS.md` §6: no such file
+  exists in this repository, so that harness was not run (the SQL/Edge tests cover the
+  Telegram builder logic instead).
+- PostgREST wire serialization of `bigint`/`numeric` columns: the captured shapes come
+  from PGlite, not a hosted PostgREST.

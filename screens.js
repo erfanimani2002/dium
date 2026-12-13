@@ -2174,10 +2174,13 @@
       DB.reportProducts(range.from, range.to),
       DB.reportReceivables(),
       DB.reportInventory(),
-      DB.expenses(range.from, range.to)
+      DB.expenses(range.from, range.to),
+      DB.reportPaymentSplit(range.from, range.to),
+      DB.reportExpenses(range.from, range.to)
     ]).then(function (res) {
       S.report = { summary: res[0], series: res[1], products: res[2],
-        receivables: res[3], inventory: res[4], from: range.from, to: range.to };
+        receivables: res[3], inventory: res[4], from: range.from, to: range.to,
+        split: res[6], expenseReport: res[7] };
       S.expenses = res[5];
       paintAccounting(box, range);
     }).catch(function (e) {
@@ -2193,6 +2196,8 @@
     var prod = r.products || {};
     var recv = r.receivables || {};
     var inv = r.inventory || {};
+    var split = r.split || {};
+    var expReport = r.expenseReport || { categories: [], total: 0 };
     var exp = S.expenses || [];
 
     clear(host);
@@ -2200,6 +2205,7 @@
 
     host.appendChild(E('div', { class: 'stat-grid kpi-grid' },
       statBox('فروش خالص', money(sm.net_sales), 'accent'),
+      statBox('بهای تمام‌شده', money(sm.cogs), ''),
       statBox('سود ناخالص', money(sm.gross_profit), 'ok', 'حاشیه ' + pct(sm.margin)),
       statBox('هزینه‌ها', money(sm.expenses), 'warn'),
       statBox('سود خالص', money(sm.net_profit), Number(sm.net_profit) >= 0 ? 'ok' : 'danger'),
@@ -2210,26 +2216,51 @@
       statBox('ارزش انبار', money(sm.inventory_cost), '', 'فروش ' + money(sm.inventory_sale))));
 
     host.appendChild(E('section', { class: 'card pad-lg' },
-      E('div', { class: 'section-head' }, E('h3', { text: 'روند فروش و سود' })),
-      barChart(series)));
+      E('div', { class: 'section-head' },
+        E('h3', { text: 'روند فروش و سود' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportSeriesCSV(series); })),
+      UI.chartLine(series)));
 
     var left = E('div', { class: 'accounting-col' });
     var right = E('div', { class: 'accounting-col' });
 
     left.appendChild(E('section', { class: 'card pad-lg' },
       E('div', { class: 'section-head' },
-        E('h3', { text: 'پرفروش‌ترین کالاها' }),
-        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportProductsCSV(prod.top || []); })),
-      dataTable(['کالا', 'تعداد', 'فروش', 'سود'], (prod.top || []).map(function (p) {
+        E('h3', { text: 'پرفروش‌ترین بر اساس تعداد' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportProductsCSV(prod.top_qty || [], 'dium-top-qty'); })),
+      dataTable(['کالا', 'تعداد', 'فروش', 'سود'], (prod.top_qty || []).map(function (p) {
         return [p.name, fa(p.qty), plain(p.sales), plain(p.profit)];
       }), 'هنوز فروشی در این بازه نیست')));
 
     left.appendChild(E('section', { class: 'card pad-lg' },
-      E('div', { class: 'section-head' }, E('h3', { text: 'هزینه‌ها' })),
-      expenseBlock(exp)));
+      E('div', { class: 'section-head' },
+        E('h3', { text: 'سودآورترین کالاها (۱۰)' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportProductsCSV(prod.top_profit || [], 'dium-top-profit'); })),
+      UI.chartBars((prod.top_profit || []).map(function (p) {
+        return { label: p.name, value: p.profit, text: UI.fmtMoney(p.profit) };
+      }))));
+
+    left.appendChild(E('section', { class: 'card pad-lg' },
+      E('div', { class: 'section-head' },
+        E('h3', { text: 'هزینه‌ها' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportExpensesCSV(exp); })),
+      expenseBlock(exp, expReport)));
 
     right.appendChild(E('section', { class: 'card pad-lg' },
-      E('div', { class: 'section-head' }, E('h3', { text: 'مطالبات و کارها' })),
+      E('div', { class: 'section-head' },
+        E('h3', { text: 'ترکیب پرداخت' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportPaymentSplitCSV(split); })),
+      UI.chartBars([
+        { label: 'نقدی', value: split.cash, text: UI.fmtMoney(split.cash) },
+        { label: 'اسنپ‌پی', value: split.snapp, text: UI.fmtMoney(split.snapp) },
+        { label: 'ترکیبی', value: split.mixed, text: UI.fmtMoney(split.mixed) }
+      ]),
+      E('p', { class: 'muted tiny', text: 'جمع: ' + money(split.total) + ' — برابر فروش خالص بازه' })));
+
+    right.appendChild(E('section', { class: 'card pad-lg' },
+      E('div', { class: 'section-head' },
+        E('h3', { text: 'مطالبات و کارها' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportReceivablesCSV(recv); })),
       E('div', { class: 'recv-grid' },
         recvCard('در انتظار اسنپ‌پی', recv.awaiting_snapp, 'warn'),
         recvCard('آماده ارسال', recv.ready_to_ship, ''),
@@ -2237,7 +2268,9 @@
         recvCard('بدون بارکد', recv.tracking_missing, 'danger'))));
 
     right.appendChild(E('section', { class: 'card pad-lg' },
-      E('div', { class: 'section-head' }, E('h3', { text: 'موجودی و کم‌موجودها' })),
+      E('div', { class: 'section-head' },
+        E('h3', { text: 'موجودی و کم‌موجودها' }),
+        addBtn('CSV', SVG.download, 'tiny ghost', function () { exportInventoryCSV(inv); })),
       E('div', { class: 'inventory-mini' },
         E('div', {}, E('span', { class: 'muted', text: 'واحد انبار' }), E('strong', { text: fa(inv.units || 0) })),
         E('div', {}, E('span', { class: 'muted', text: 'ارزش خرید' }), E('strong', { text: money(inv.value_cost) })),
@@ -2254,7 +2287,10 @@
         E('h4', { text: 'کم‌فروش' }),
         E('div', { class: 'chip-row' }, prod.slow.slice(0, 8).map(function (p) {
           return E('span', { class: 'chip', text: p.name + ' · ' + fa(p.stock) });
-        }))) : null));
+        }))) : null,
+      ((prod.low_stock || []).length || (prod.out_of_stock || []).length || (prod.slow || []).length)
+        ? addBtn('CSV هشدارهای موجودی', SVG.download, 'tiny ghost', function () { exportWatchlistCSV(prod); })
+        : null));
 
     host.appendChild(E('div', { class: 'accounting-grid' }, left, right));
   }
@@ -2268,32 +2304,6 @@
         (data.oldest_days ? ' · ' + fa(data.oldest_days) + ' روز' : '') : '' }));
   }
 
-  function barChart(series) {
-    var wrap = E('div', { class: 'bar-chart' });
-    if (!series.length) return E('p', { class: 'muted', text: 'داده‌ای برای نمایش نیست' });
-    var max = 1;
-    series.forEach(function (s) {
-      max = Math.max(max, Math.abs(Number(s.net_sales) || 0), Math.abs(Number(s.profit) || 0));
-    });
-    var bars = E('div', { class: 'bar-cols' });
-    series.forEach(function (s) {
-      var net = Number(s.net_sales) || 0;
-      var profit = Number(s.profit) || 0;
-      var h1 = Math.max(1, Math.round(Math.abs(net) / max * 100));
-      var h2 = Math.max(1, Math.round(Math.abs(profit) / max * 100));
-      bars.appendChild(E('div', { class: 'bar-col', title: date(s.bucket) + ' — فروش ' + plain(net) + ' / سود ' + plain(profit) },
-        E('div', { class: 'bars' },
-          E('span', { class: 'bar net' + (net < 0 ? ' neg' : ''), style: 'height:' + h1 + '%' }),
-          E('span', { class: 'bar profit' + (profit < 0 ? ' neg' : ''), style: 'height:' + h2 + '%' })),
-        E('span', { class: 'bar-label', text: date(s.bucket) })));
-    });
-    wrap.appendChild(E('div', { class: 'chart-scroll' }, bars));
-    wrap.appendChild(E('div', { class: 'chart-legend' },
-      E('span', { class: 'lg net' }, 'فروش خالص'),
-      E('span', { class: 'lg profit' }, 'سود')));
-    return wrap;
-  }
-
   function dataTable(headers, rows, empty) {
     if (!rows.length) return E('p', { class: 'muted', text: empty || 'داده‌ای نیست' });
     return E('div', { class: 'table-wrap' }, E('table', { class: 'data-table' },
@@ -2305,20 +2315,23 @@
       }))));
   }
 
-  function expenseBlock(exp) {
+  function expenseBlock(exp, expReport) {
     var box = E('div');
-    var total = exp.reduce(function (n, e) { return n + Number(e.amount || 0); }, 0);
-    var byCat = {};
-    exp.forEach(function (e) { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount || 0); });
+    var report = expReport || {};
+    var cats = report.categories || [];
+    var total = report.total != null ? Number(report.total)
+      : exp.reduce(function (n, e) { return n + Number(e.amount || 0); }, 0);
     box.appendChild(E('p', { class: 'muted', text: 'جمع این بازه: ' + money(total) }));
-    if (Object.keys(byCat).length) {
-      box.appendChild(E('div', { class: 'bar-list' }, Object.keys(byCat).map(function (cat) {
-        return E('div', { class: 'bar-row' },
-          E('span', { text: cat }), E('b', { text: money(byCat[cat]) }),
-          E('span', { class: 'bar-fill', style: 'width:' + Math.round(byCat[cat] / (total || 1) * 100) + '%' }));
+    if (cats.length) {
+      box.appendChild(UI.chartBars(cats.map(function (c) {
+        return { label: c.category, value: c.amount, text: UI.fmtMoney(c.amount) };
       })));
+      box.appendChild(addBtn('CSV دسته‌ها', SVG.download, 'tiny ghost', function () {
+        exportExpenseCatsCSV(cats);
+      }));
+    } else {
+      box.appendChild(E('p', { class: 'muted', text: 'هزینه‌ای ثبت نشده است' }));
     }
-    if (!exp.length) box.appendChild(E('p', { class: 'muted', text: 'هزینه‌ای ثبت نشده است' }));
     exp.slice(0, 20).forEach(function (e) {
       box.appendChild(E('div', { class: 'expense-row' },
         E('div', { class: 'grow' },
@@ -2369,11 +2382,71 @@
     });
   }
 
-  function exportProductsCSV(rows) {
-    UI.downloadCSV('dium-products-' + UI.toLocalInputDate(new Date()) + '.csv',
+  function csvName(prefix) {
+    return prefix + '-' + UI.toLocalInputDate(new Date()) + '.csv';
+  }
+
+  function exportProductsCSV(rows, prefix) {
+    UI.downloadCSV(csvName(prefix || 'dium-products'),
       [['کالا', 'تعداد', 'فروش', 'سود']].concat(rows.map(function (p) {
         return [p.name, p.qty, p.sales, p.profit];
       })));
+  }
+
+  function exportSeriesCSV(series) {
+    UI.downloadCSV(csvName('dium-series'),
+      [['بازه', 'فروش خالص', 'سود', 'سفارش‌ها']].concat((series || []).map(function (s) {
+        return [s.bucket, s.net_sales, s.profit, s.orders];
+      })));
+  }
+
+  function exportPaymentSplitCSV(split) {
+    split = split || {};
+    UI.downloadCSV(csvName('dium-payment-split'),
+      [['روش پرداخت', 'مبلغ'],
+        ['نقدی', split.cash || 0],
+        ['اسنپ‌پی', split.snapp || 0],
+        ['ترکیبی', split.mixed || 0],
+        ['جمع', split.total || 0]]);
+  }
+
+  function exportExpenseCatsCSV(cats) {
+    UI.downloadCSV(csvName('dium-expense-categories'),
+      [['دسته', 'مبلغ']].concat((cats || []).map(function (c) { return [c.category, c.amount]; })));
+  }
+
+  function exportExpensesCSV(exp) {
+    UI.downloadCSV(csvName('dium-expenses'),
+      [['تاریخ', 'دسته', 'مبلغ', 'یادداشت']].concat((exp || []).map(function (e) {
+        return [e.spent_on, e.category, e.amount, e.note || ''];
+      })));
+  }
+
+  function exportReceivablesCSV(recv) {
+    recv = recv || {};
+    UI.downloadCSV(csvName('dium-receivables'),
+      [['بخش', 'تعداد', 'مبلغ'],
+        ['در انتظار اسنپ‌پی', (recv.awaiting_snapp || {}).count || 0, (recv.awaiting_snapp || {}).amount || 0],
+        ['آماده ارسال', (recv.ready_to_ship || {}).count || 0, (recv.ready_to_ship || {}).amount || 0],
+        ['در راه', (recv.not_arrived || {}).count || 0, (recv.not_arrived || {}).amount || 0],
+        ['بدون بارکد', (recv.tracking_missing || {}).count || 0, '']]);
+  }
+
+  function exportInventoryCSV(inv) {
+    inv = inv || {};
+    UI.downloadCSV(csvName('dium-inventory'),
+      [['کالا', 'نوع', 'موجودی', 'قیمت خرید', 'قیمت فروش']].concat((inv.rows || []).map(function (row) {
+        return [row.name, row.variant_name || '', row.stock, row.cost, row.sale];
+      })));
+  }
+
+  function exportWatchlistCSV(prod) {
+    prod = prod || {};
+    var rows = [];
+    (prod.low_stock || []).forEach(function (p) { rows.push([p.name, 'کم‌موجود', p.stock]); });
+    (prod.out_of_stock || []).forEach(function (p) { rows.push([p.name, 'ناموجود', p.stock]); });
+    (prod.slow || []).forEach(function (p) { rows.push([p.name, 'کم‌فروش', p.stock]); });
+    UI.downloadCSV(csvName('dium-stock-watchlist'), [['کالا', 'وضعیت', 'موجودی']].concat(rows));
   }
 
   /* ------------------------------------------------------------- settings */

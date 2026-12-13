@@ -1874,6 +1874,64 @@ begin
 end;
 $$;
 
+create or replace function public.report_payment_split(p_from date, p_to date)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_cash bigint := 0; v_snapp bigint := 0; v_mixed bigint := 0;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  with orders_in_period as (
+    select method, coalesce(sum(net), 0)::bigint as amount
+      from public.orders
+     where status <> 'cancelled'
+       and (created_at at time zone 'Asia/Tehran')::date between p_from and p_to
+     group by method
+  ), returns_in_period as (
+    select o.method, -coalesce(sum(r.refund_amount), 0)::bigint as amount
+      from public.order_returns r
+      join public.orders o on o.id = r.order_id
+     where not r.voided
+       and (r.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
+     group by o.method
+  ), combined as (
+    select method, sum(amount)::bigint as amount
+      from (select * from orders_in_period union all select * from returns_in_period) u
+     group by method
+  )
+  select coalesce(sum(amount) filter (where method = 'cash'), 0),
+         coalesce(sum(amount) filter (where method = 'snapp'), 0),
+         coalesce(sum(amount) filter (where method = 'mixed'), 0)
+    into v_cash, v_snapp, v_mixed
+    from combined;
+  return jsonb_build_object(
+    'cash', v_cash,
+    'snapp', v_snapp,
+    'mixed', v_mixed,
+    'total', v_cash + v_snapp + v_mixed
+  );
+end;
+$$;
+
+create or replace function public.report_expenses(p_from date, p_to date)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_total bigint := 0; v_cats jsonb;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  with cats as (
+    select category, coalesce(sum(amount), 0)::bigint as amount
+      from public.expenses
+     where not voided and spent_on between p_from and p_to
+     group by category
+  )
+  select coalesce(sum(amount), 0),
+         coalesce(jsonb_agg(jsonb_build_object(
+           'category', category, 'amount', amount)
+           order by amount desc, category), '[]'::jsonb)
+    into v_total, v_cats
+    from cats;
+  return jsonb_build_object('total', v_total, 'categories', v_cats);
+end;
+$$;
+
 create or replace function public.report_series(p_from date, p_to date, p_grain text default 'day')
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v jsonb;
@@ -1920,43 +1978,54 @@ $$;
 
 create or replace function public.report_products(p_from date, p_to date)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_top jsonb; v_low jsonb; v_slow jsonb; v_out jsonb;
+declare v_top jsonb; v_top_qty jsonb; v_top_profit jsonb;
+        v_low jsonb; v_slow jsonb; v_out jsonb;
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
-  select coalesce(jsonb_agg(x order by (x->>'qty')::int desc), '[]'::jsonb) into v_top from (
-    with sold as (
-      select coalesce(i.item->>'name','') ||
-               coalesce(' / ' || nullif(i.item->>'variant_name',''), '') as name,
-             (i.item->>'qty')::int as qty,
-             (i.item->>'qty')::bigint * (i.item->>'sale')::bigint as sales,
-             (i.item->>'qty')::bigint * ((i.item->>'sale')::bigint - (i.item->>'cost')::bigint) as profit
-        from public.orders o, jsonb_array_elements(o.items) as i(item)
-       where o.status <> 'cancelled'
-         and (o.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
-    ), returned as (
-      select coalesce(i.item->>'name','') ||
-               coalesce(' / ' || nullif(i.item->>'variant_name',''), '') as name,
-             -(l.v->>'qty')::int as qty,
-             -((l.v->>'qty')::bigint * (i.item->>'sale')::bigint) as sales,
-             -((l.v->>'qty')::bigint * ((i.item->>'sale')::bigint - (i.item->>'cost')::bigint)) as profit
-        from public.order_returns r
-        join public.orders o on o.id = r.order_id
-        cross join lateral jsonb_array_elements(r.lines) as l(v)
-        cross join lateral (select o.items -> ((l.v->>'item_index')::int) as item) i
-       where not r.voided
-         and (r.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
-    )
-    select jsonb_build_object(
-      'name', name,
-      'qty', sum(qty),
-      'sales', sum(sales),
-      'profit', sum(profit)
-    ) as x
+  with sold as (
+    select coalesce(i.item->>'name','') ||
+             coalesce(' / ' || nullif(i.item->>'variant_name',''), '') as name,
+           (i.item->>'qty')::int as qty,
+           (i.item->>'qty')::bigint * (i.item->>'sale')::bigint as sales,
+           (i.item->>'qty')::bigint * ((i.item->>'sale')::bigint - (i.item->>'cost')::bigint) as profit
+      from public.orders o, jsonb_array_elements(o.items) as i(item)
+     where o.status <> 'cancelled'
+       and (o.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
+  ), returned as (
+    select coalesce(i.item->>'name','') ||
+             coalesce(' / ' || nullif(i.item->>'variant_name',''), '') as name,
+           -(l.v->>'qty')::int as qty,
+           -((l.v->>'qty')::bigint * (i.item->>'sale')::bigint) as sales,
+           -((l.v->>'qty')::bigint * ((i.item->>'sale')::bigint - (i.item->>'cost')::bigint)) as profit
+      from public.order_returns r
+      join public.orders o on o.id = r.order_id
+      cross join lateral jsonb_array_elements(r.lines) as l(v)
+      cross join lateral (select o.items -> ((l.v->>'item_index')::int) as item) i
+     where not r.voided
+       and (r.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
+  ), agg as (
+    select name,
+           sum(qty)::bigint as qty,
+           sum(sales)::bigint as sales,
+           sum(profit)::bigint as profit
       from (select * from sold union all select * from returned) u
      group by name
      having sum(qty) > 0
-     limit 20
-  ) t;
+  )
+  select
+    (select coalesce(jsonb_agg(jsonb_build_object(
+              'name', name, 'qty', qty, 'sales', sales, 'profit', profit)
+              order by qty desc, name), '[]'::jsonb)
+       from (select * from agg order by qty desc, name limit 20) x),
+    (select coalesce(jsonb_agg(jsonb_build_object(
+              'name', name, 'qty', qty, 'sales', sales, 'profit', profit)
+              order by qty desc, name), '[]'::jsonb)
+       from (select * from agg order by qty desc, name limit 10) x),
+    (select coalesce(jsonb_agg(jsonb_build_object(
+              'name', name, 'qty', qty, 'sales', sales, 'profit', profit)
+              order by profit desc, qty desc, name), '[]'::jsonb)
+       from (select * from agg order by profit desc, qty desc, name limit 10) x)
+    into v_top, v_top_qty, v_top_profit;
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', p.id, 'name', p.name, 'stock', p.stock,
@@ -1981,7 +2050,9 @@ begin
           and o.created_at > now() - interval '30 days'
           and (it->>'product_id')::uuid = p.id);
 
-  return jsonb_build_object('top', v_top, 'low_stock', v_low, 'out_of_stock', v_out, 'slow', v_slow);
+  return jsonb_build_object('top', v_top, 'top_qty', v_top_qty,
+                            'top_profit', v_top_profit,
+                            'low_stock', v_low, 'out_of_stock', v_out, 'slow', v_slow);
 end;
 $$;
 
@@ -2506,6 +2577,8 @@ do $$ begin
   execute 'grant execute on function public.report_receivables() to authenticated';
   execute 'grant execute on function public.report_series(date, date, text) to authenticated';
   execute 'grant execute on function public.report_summary(date, date) to authenticated';
+  execute 'grant execute on function public.report_payment_split(date, date) to authenticated';
+  execute 'grant execute on function public.report_expenses(date, date) to authenticated';
   execute 'grant execute on function public.update_expense(uuid, date, bigint, text, text) to authenticated';
   execute 'grant execute on function public.bulk_set_tracking(jsonb, boolean, boolean) to authenticated';
   execute 'grant execute on function public.bulk_set_status(uuid[], text) to authenticated';

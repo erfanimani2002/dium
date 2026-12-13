@@ -506,6 +506,156 @@
 
   function toggleTheme() { setTheme(currentTheme() === 'dark' ? 'light' : 'dark'); }
 
+  /* --------------------------------------------------------------- charts */
+  /* Inline-SVG charts. Percentages are never used, so a value of any size,
+     a single point or an all-negative series still produces a valid picture
+     with no NaN in the coordinates. */
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function chartNum(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
+  function svgNode(tag, attrs, text) {
+    var n = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined) return;
+        n.setAttribute(k, v);
+      });
+    }
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  function chartEmpty() {
+    return el('p', { class: 'muted chart-empty', text: 'داده‌ای برای نمایش نیست' });
+  }
+
+  /* series: [{bucket, net_sales, profit}] -> line chart of both values */
+  function chartLine(series) {
+    var rows = (series || []).map(function (s) {
+      return { bucket: s.bucket, net: chartNum(s.net_sales), profit: chartNum(s.profit) };
+    });
+    if (!rows.length) return chartEmpty();
+
+    var W = 640, H = 220, padL = 10, padR = 10, padT = 16, padB = 30;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var values = [0];
+    rows.forEach(function (r) { values.push(r.net, r.profit); });
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    if (min === max) max = min + 1;
+    var range = max - min;
+
+    function xFor(i) {
+      return rows.length === 1 ? padL + innerW / 2 : padL + (i / (rows.length - 1)) * innerW;
+    }
+    function yFor(v) { return padT + (max - v) / range * innerH; }
+
+    var svg = svgNode('svg', {
+      viewBox: '0 0 ' + W + ' ' + H,
+      class: 'chart-svg',
+      role: 'img',
+      'aria-label': 'نمودار روند فروش و سود'
+    });
+
+    /* faint horizontal guides keep the reading anchored without a full grid */
+    [max, (max + min) / 2, min].forEach(function (v) {
+      svg.appendChild(svgNode('line', {
+        class: 'chart-grid', x1: padL, x2: W - padR, y1: yFor(v), y2: yFor(v)
+      }));
+    });
+    if (min < 0 && max > 0) {
+      svg.appendChild(svgNode('line', {
+        class: 'chart-zero', x1: padL, x2: W - padR, y1: yFor(0), y2: yFor(0)
+      }));
+    }
+
+    ['net', 'profit'].forEach(function (key) {
+      var d = rows.map(function (r, i) {
+        return (i ? 'L' : 'M') + xFor(i).toFixed(1) + ' ' + yFor(r[key]).toFixed(1);
+      }).join(' ');
+      svg.appendChild(svgNode('path', { class: 'chart-line ' + key, d: d }));
+    });
+
+    if (rows.length <= 31) {
+      rows.forEach(function (r, i) {
+        var rad = rows.length === 1 ? 4 : 2.5;
+        svg.appendChild(svgNode('circle', { class: 'chart-dot net',
+          cx: xFor(i).toFixed(1), cy: yFor(r.net).toFixed(1), r: rad }));
+        svg.appendChild(svgNode('circle', { class: 'chart-dot profit',
+          cx: xFor(i).toFixed(1), cy: yFor(r.profit).toFixed(1), r: rad }));
+      });
+    }
+
+    var idxs = rows.length <= 4
+      ? rows.map(function (_, i) { return i; })
+      : [0, Math.floor((rows.length - 1) / 2), rows.length - 1];
+    var seenLabel = {};
+    idxs.forEach(function (i) {
+      if (seenLabel[i]) return;
+      seenLabel[i] = 1;
+      svg.appendChild(svgNode('text', {
+        class: 'chart-axis', x: xFor(i).toFixed(1), y: H - 9, 'text-anchor': 'middle'
+      }, fmtDate(rows[i].bucket)));
+    });
+
+    return el('div', { class: 'chart-wrap' },
+      svg,
+      el('div', { class: 'chart-legend' },
+        el('span', { class: 'lg net', text: 'فروش خالص' }),
+        el('span', { class: 'lg profit', text: 'سود' })));
+  }
+
+  /* rows: [{label, value, text?}] -> horizontal signed bars from a zero axis.
+     Positive bars grow towards the RTL start, negative bars the other way. */
+  function chartBars(rows) {
+    var data = (rows || []).map(function (r) {
+      return { label: r.label == null ? '' : String(r.label),
+        value: chartNum(r.value), text: r.text };
+    });
+    if (!data.length) return chartEmpty();
+
+    var W = 640, rowH = 44, padL = 10, padR = 10;
+    var H = 12 + data.length * rowH;
+    var innerW = W - padL - padR;
+    var values = [0];
+    data.forEach(function (r) { values.push(r.value); });
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    if (min === max) max = min + 1;
+    var range = max - min;
+    var zeroX = padL + (0 - min) / range * innerW;
+    function xFor(v) { return padL + (v - min) / range * innerW; }
+
+    var svg = svgNode('svg', {
+      viewBox: '0 0 ' + W + ' ' + H,
+      class: 'chart-svg',
+      role: 'img',
+      'aria-label': 'نمودار میله‌ای'
+    });
+    svg.appendChild(svgNode('line', {
+      class: 'chart-zero', x1: zeroX.toFixed(1), x2: zeroX.toFixed(1), y1: 4, y2: H - 4
+    }));
+
+    data.forEach(function (r, i) {
+      var top = 6 + i * rowH;
+      var label = r.label.length > 40 ? r.label.slice(0, 38) + '…' : r.label;
+      svg.appendChild(svgNode('text', {
+        class: 'chart-label', x: W - padR, y: top + 15, 'text-anchor': 'end'
+      }, label + (r.text != null && r.text !== '' ? ' · ' + r.text : '')));
+      var xv = xFor(r.value);
+      var x = Math.min(zeroX, xv);
+      var w = Math.max(2, Math.abs(xv - zeroX));
+      svg.appendChild(svgNode('rect', {
+        class: 'chart-bar' + (r.value < 0 ? ' neg' : ''),
+        x: x.toFixed(1), y: top + 25, width: w.toFixed(1), height: 12, rx: 6
+      }));
+    });
+
+    return el('div', { class: 'chart-wrap' }, svg);
+  }
+
   root.UI = {
     esc: esc, qs: qs, qsa: qsa, el: el,
     toEnDigits: toEnDigits, toFaDigits: toFaDigits,
@@ -525,6 +675,7 @@
     shippingPaymentLabel: shippingPaymentLabel,
     downloadCSV: downloadCSV, errMessage: errMessage, debounce: debounce,
     isDeleteConfirm: isDeleteConfirm,
+    chartLine: chartLine, chartBars: chartBars,
     theme: {
       current: currentTheme, stored: storedTheme, system: systemTheme,
       apply: applyTheme, set: setTheme, toggle: toggleTheme, paint: paintThemeControls
