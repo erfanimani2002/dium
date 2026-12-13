@@ -104,17 +104,7 @@ drop policy if exists settings_select on public.settings;
 create policy settings_select on public.settings
   for select to authenticated using (public.is_member());
 
-drop policy if exists settings_update on public.settings;
-create policy settings_update on public.settings
-  for update to authenticated
-  using (public.is_member())
-  with check (public.is_member() and (
-    (key = 'snapp_multiplier' and value ~ '^[0-9]+(\.[0-9]+)?$') or
-    (key = 'rounding_step' and value ~ '^[0-9]{1,15}$') or
-    (key in ('post_fee', 'telegram_paused', 'allow_negative_stock', 'low_stock_threshold')
-      and value ~ '^[0-9]{1,15}$') or
-    (key = 'expense_categories' and value ~ '^\[')
-  ));
+-- settings are written only by public.set_setting(text, text)
 
 create or replace function public.setting_int(p_key text, p_default bigint)
 returns bigint language plpgsql stable security definer set search_path = public as $$
@@ -243,6 +233,11 @@ begin
            available = (not v_manual and v_any),
            updated_at = now()
      where id = p_id;
+  elsif exists (select 1 from public.product_variants where product_id = p_id) then
+    -- every variant is archived: the product is not a simple product again
+    update public.products
+       set stock = 0, available = false, updated_at = now()
+     where id = p_id;
   else
     update public.products
        set available = (not v_manual and stock > 0),
@@ -254,16 +249,20 @@ $$;
 
 create or replace function public.trg_products_availability()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_count integer;
+declare v_count integer; v_total integer;
 begin
-  select count(*) into v_count
-    from public.product_variants where product_id = NEW.id and not archived;
-  if v_count = 0 then
-    NEW.available := (not NEW.manual_unavailable and NEW.stock > 0);
-  else
+  select count(*) filter (where not archived), count(*)
+    into v_count, v_total
+    from public.product_variants where product_id = NEW.id;
+  if v_total > 0 and v_count = 0 then
+    NEW.stock := 0;
+    NEW.available := false;
+  elsif v_count > 0 then
     NEW.available := (not NEW.manual_unavailable and exists (
       select 1 from public.product_variants
        where product_id = NEW.id and not archived and available and stock > 0));
+  else
+    NEW.available := (not NEW.manual_unavailable and NEW.stock > 0);
   end if;
   NEW.updated_at := now();
   return NEW;
@@ -1505,6 +1504,288 @@ begin
 end;
 $$;
 
+-- ------------------------------------- 5.6 catalog writes (single owner)
+
+create or replace function public.save_product(
+  p_id uuid default null,
+  p_name text default '',
+  p_photo_path text default '',
+  p_sale bigint default 0,
+  p_cost bigint default 0,
+  p_manual_unavailable boolean default false,
+  p_archived boolean default false,
+  p_sort integer default 0,
+  p_initial_stock integer default 0
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_name text := trim(coalesce(p_name, ''));
+  v_before jsonb;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if char_length(v_name) = 0 then raise exception 'نام محصول الزامی است'; end if;
+  if coalesce(p_sale, 0) < 0 or coalesce(p_cost, 0) < 0 then
+    raise exception 'قیمت نباید منفی باشد';
+  end if;
+  if coalesce(p_initial_stock, 0) < 0 then
+    raise exception 'موجودی اولیه نباید منفی باشد';
+  end if;
+
+  if p_id is null then
+    insert into public.products
+      (name, photo_path, sale_price, purchase_price,
+       manual_unavailable, archived, sort_order)
+    values
+      (v_name, coalesce(p_photo_path, ''), coalesce(p_sale, 0), coalesce(p_cost, 0),
+       coalesce(p_manual_unavailable, false), coalesce(p_archived, false), coalesce(p_sort, 0))
+    returning id into v_id;
+
+    if coalesce(p_initial_stock, 0) > 0 then
+      perform public.apply_stock_delta(v_id, null, p_initial_stock, 'in', null, null, 'موجودی اولیه');
+    end if;
+  else
+    select to_jsonb(p) into v_before from public.products p where p.id = p_id for update;
+    if not found then raise exception 'محصول پیدا نشد'; end if;
+
+    update public.products
+       set name = v_name,
+           photo_path = coalesce(p_photo_path, photo_path),
+           sale_price = coalesce(p_sale, sale_price),
+           purchase_price = coalesce(p_cost, purchase_price),
+           manual_unavailable = coalesce(p_manual_unavailable, manual_unavailable),
+           archived = coalesce(p_archived, archived),
+           sort_order = coalesce(p_sort, sort_order),
+           updated_at = now()
+     where id = p_id;
+    perform public.refresh_product_availability(p_id);
+    v_id := p_id;
+  end if;
+
+  perform public.audit_write('product', v_id::text,
+    case when p_id is null then 'create' else 'update' end,
+    v_before, (select to_jsonb(p) from public.products p where p.id = v_id));
+  return v_id;
+end;
+$$;
+
+create or replace function public.save_variant(
+  p_id uuid default null,
+  p_product_id uuid default null,
+  p_name text default '',
+  p_sale bigint default null,
+  p_cost bigint default null,
+  p_initial_stock integer default 0,
+  p_archived boolean default false,
+  p_sort integer default 0
+) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_name text := trim(coalesce(p_name, ''));
+  v_product uuid := p_product_id;
+  v_before jsonb;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if char_length(v_name) = 0 then raise exception 'نام نوع الزامی است'; end if;
+  if p_sale is not null and p_sale < 0 then raise exception 'قیمت نباید منفی باشد'; end if;
+  if p_cost is not null and p_cost < 0 then raise exception 'قیمت نباید منفی باشد'; end if;
+  if coalesce(p_initial_stock, 0) < 0 then raise exception 'موجودی اولیه نباید منفی باشد'; end if;
+
+  if p_id is null then
+    if v_product is null then raise exception 'محصول پیدا نشد'; end if;
+    if not exists (select 1 from public.products where id = v_product) then
+      raise exception 'محصول پیدا نشد';
+    end if;
+    begin
+      insert into public.product_variants
+        (product_id, name, sale_price, purchase_price, archived, sort_order)
+      values
+        (v_product, v_name, p_sale, p_cost, coalesce(p_archived, false), coalesce(p_sort, 0))
+      returning id into v_id;
+    exception when unique_violation then
+      raise exception 'نوعی با این نام برای این محصول وجود دارد';
+    end;
+
+    if coalesce(p_initial_stock, 0) > 0 then
+      perform public.apply_stock_delta(v_product, v_id, p_initial_stock, 'in', null, null, 'موجودی اولیه');
+    end if;
+    perform public.refresh_product_availability(v_product);
+  else
+    select to_jsonb(v) into v_before from public.product_variants v where v.id = p_id for update;
+    if not found then raise exception 'نوع محصول پیدا نشد'; end if;
+    v_product := v_before->>'product_id';
+    begin
+      update public.product_variants
+         set name = v_name,
+             sale_price = p_sale,
+             purchase_price = p_cost,
+             archived = coalesce(p_archived, archived),
+             sort_order = coalesce(p_sort, sort_order)
+       where id = p_id;
+    exception when unique_violation then
+      raise exception 'نوعی با این نام برای این محصول وجود دارد';
+    end;
+    v_id := p_id;
+    perform public.refresh_product_availability(v_product::uuid);
+  end if;
+
+  perform public.audit_write('variant', v_id::text,
+    case when p_id is null then 'create' else 'update' end,
+    v_before, (select to_jsonb(v) from public.product_variants v where v.id = v_id));
+  return v_id;
+end;
+$$;
+
+create or replace function public.update_prices(p_items jsonb)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  e record;
+  n integer := 0;
+  v_product uuid;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0
+     or jsonb_array_length(p_items) > 300 then
+    raise exception 'فهرست قیمت‌ها نامعتبر است';
+  end if;
+
+  for e in select value as v from jsonb_array_elements(p_items) loop
+    v_product := (e.v->>'product_id')::uuid;
+    if (e.v->>'variant_id') is null or (e.v->>'variant_id') = '' then
+      update public.products
+         set sale_price = coalesce((e.v->>'sale_price')::bigint, sale_price),
+             purchase_price = coalesce((e.v->>'purchase_price')::bigint, purchase_price),
+             updated_at = now()
+       where id = v_product;
+      if not found then raise exception 'محصول پیدا نشد'; end if;
+    else
+      update public.product_variants v
+         set sale_price = (e.v->>'sale_price')::bigint,
+             purchase_price = (e.v->>'purchase_price')::bigint
+       where v.id = (e.v->>'variant_id')::uuid
+         and v.product_id = v_product;
+      if not found then raise exception 'نوع محصول پیدا نشد'; end if;
+      update public.products set updated_at = now() where id = v_product;
+    end if;
+    n := n + 1;
+  end loop;
+  perform public.audit_write('price', 'bulk', 'update', null, p_items);
+  return n;
+end;
+$$;
+
+create or replace function public.adjust_stock(
+  p_product_id uuid,
+  p_variant_id uuid,
+  p_mode text,
+  p_value integer,
+  p_note text default null
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_before integer;
+  v_delta integer;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if p_mode not in ('in', 'out', 'adjust') then raise exception 'نوع تغییر موجودی نامعتبر است'; end if;
+  if p_value is null or p_value < 0 then raise exception 'تعداد نباید منفی باشد'; end if;
+
+  if p_variant_id is null then
+    select stock into v_before from public.products where id = p_product_id for update;
+  else
+    select stock into v_before from public.product_variants
+     where id = p_variant_id and product_id = p_product_id for update;
+  end if;
+  if not found then raise exception 'کالا پیدا نشد'; end if;
+
+  if p_mode = 'in' then v_delta := p_value;
+  elsif p_mode = 'out' then v_delta := -p_value;
+  else v_delta := p_value - v_before;
+  end if;
+  if v_delta = 0 then return; end if;
+
+  perform public.apply_stock_delta(p_product_id, p_variant_id, v_delta, p_mode,
+    null, null, coalesce(nullif(trim(p_note), ''), ''));
+end;
+$$;
+
+create or replace function public.stocktake_items(p_items jsonb)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  e record;
+  n integer := 0;
+  v_before integer;
+  v_product uuid;
+  v_variant uuid;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0
+     or jsonb_array_length(p_items) > 500 then
+    raise exception 'فهرست انبارگردانی نامعتبر است';
+  end if;
+
+  for e in select value as v from jsonb_array_elements(p_items) loop
+    v_product := (e.v->>'product_id')::uuid;
+    v_variant := nullif(e.v->>'variant_id', '')::uuid;
+    if (e.v->>'counted') is null or (e.v->>'counted')::integer < 0 then
+      raise exception 'موجودی شمارش‌شده نباید منفی باشد';
+    end if;
+
+    if v_variant is null then
+      select stock into v_before from public.products where id = v_product for update;
+      if not found then raise exception 'محصول پیدا نشد'; end if;
+      if exists (select 1 from public.product_variants
+                  where product_id = v_product and not archived) then
+        raise exception 'برای محصول نوع‌دار، نوع را انتخاب کنید';
+      end if;
+    else
+      select stock into v_before from public.product_variants
+       where id = v_variant and product_id = v_product for update;
+      if not found then raise exception 'نوع محصول پیدا نشد'; end if;
+    end if;
+
+    if (e.v->>'counted')::integer <> v_before then
+      perform public.apply_stock_delta(v_product, v_variant,
+        (e.v->>'counted')::integer - v_before, 'stocktake', null, null, 'انبارگردانی');
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end;
+$$;
+
+create or replace function public.set_setting(p_key text, p_value text)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v text := trim(coalesce(p_value, ''));
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if p_key is null then raise exception 'کلید تنظیم نامعتبر است'; end if;
+
+  if p_key in ('post_fee', 'rounding_step', 'low_stock_threshold') then
+    if v !~ '^[0-9]{1,15}$' then raise exception 'مقدار تنظیم باید عدد صحیح باشد'; end if;
+  elsif p_key = 'snapp_multiplier' then
+    if v !~ '^[0-9]+(\.[0-9]+)?$' or v::numeric <= 0 or v::numeric > 10 then
+      raise exception 'ضریب اسنپ‌پی نامعتبر است';
+    end if;
+  elsif p_key in ('telegram_paused', 'allow_negative_stock') then
+    if v not in ('0', '1', 'true', 'false') then raise exception 'مقدار تنظیم نامعتبر است'; end if;
+    v := case when v in ('1', 'true') then '1' else '0' end;
+  elsif p_key = 'expense_categories' then
+    if jsonb_typeof(v::jsonb) <> 'array' then raise exception 'دسته‌های هزینه نامعتبر است'; end if;
+  else
+    raise exception 'کلید تنظیم ناشناخته است';
+  end if;
+
+  insert into public.settings (key, value) values (p_key, v)
+  on conflict (key) do update set value = excluded.value;
+end;
+$$;
+
 -- ------------------------------------------------ 6. reports (server-side)
 create or replace function public.report_summary(p_from date, p_to date)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -1743,6 +2024,40 @@ begin
     from rows;
   return jsonb_build_object('rows', v_rows, 'units', v_units,
                             'value_cost', v_cost, 'value_sale', v_sale);
+end;
+$$;
+
+create or replace function public.list_customers()
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'phone', c.phone,
+      'name', c.name,
+      'orders', c.orders,
+      'spent', c.spent,
+      'avg', c.avg,
+      'last_at', c.last_at) order by c.last_at desc)
+    from (
+      select right(regexp_replace(public.normalize_digits(o.phone), '[^0-9]', '', 'g'), 10) as phone,
+             coalesce((array_agg(nullif(trim(o.customer), '') order by o.created_at desc))[1], '') as name,
+             count(*)::int as orders,
+             sum(o.net - coalesce(r.refund, 0))::bigint as spent,
+             round(sum(o.net - coalesce(r.refund, 0))::numeric / count(*))::bigint as avg,
+             max(o.created_at) as last_at
+        from public.orders o
+        left join lateral (
+          select coalesce(sum(rr.refund_amount), 0) as refund
+            from public.order_returns rr
+           where rr.order_id = o.id and not rr.voided
+        ) r on true
+       where o.status <> 'cancelled'
+       group by 1
+    ) c
+    where char_length(c.phone) = 10
+  ), '[]'::jsonb);
 end;
 $$;
 
@@ -2142,6 +2457,13 @@ do $$ begin
   execute 'grant execute on function public.is_admin() to authenticated, service_role';
   execute 'grant execute on function public.my_role() to authenticated, service_role';
   execute 'grant execute on function public.add_expense(date, bigint, text, text) to authenticated';
+  execute 'grant execute on function public.save_product(uuid, text, text, bigint, bigint, boolean, boolean, integer, integer) to authenticated';
+  execute 'grant execute on function public.save_variant(uuid, uuid, text, bigint, bigint, integer, boolean, integer) to authenticated';
+  execute 'grant execute on function public.update_prices(jsonb) to authenticated';
+  execute 'grant execute on function public.adjust_stock(uuid, uuid, text, integer, text) to authenticated';
+  execute 'grant execute on function public.stocktake_items(jsonb) to authenticated';
+  execute 'grant execute on function public.set_setting(text, text) to authenticated';
+  execute 'grant execute on function public.list_customers() to authenticated';
   execute 'grant execute on function public.admin_list_audit(integer) to authenticated';
   execute 'grant execute on function public.admin_restore_order(bigint) to authenticated';
   execute 'grant execute on function public.admin_update_order(uuid, jsonb) to authenticated';

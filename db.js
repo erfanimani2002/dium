@@ -1,405 +1,431 @@
-/* db.js — Supabase data layer. Everything the UI needs to talk to the
-   backend lives here. Only the anon key is ever used (see app.js config). */
+/* db.js — the only data layer. Every write is a security-definer RPC;
+   reads use RLS-protected selects. No business formula lives here:
+   money is computed by calc.js for previews and by SQL for the truth. */
+
 (function (root) {
   'use strict';
 
-  /* Shared application state (read by screens.js / app.js). */
-  var App = root.App = {
+  var App = root.App = root.App || {
     supabase: null,
     user: null,
     profile: null,
     role: null,
-    isMahdi: false,
-    isAdmin: false,
-    settings: { post_fee: 190000, snapp_multiplier: 1.15, rounding_step: 5000, telegram_paused: false },
-    products: [],
-    orders: [],
-    /* «طلب پیج از مغازه» ledger (migration 013) */
-    claims: { receipts: [], allocations: [] },
-    view: 'products',
+    settings: null,
     online: true,
     channel: null,
     syncedAt: null
   };
 
-  var DEFAULTS = { post_fee: 190000, snapp_multiplier: 1.15, rounding_step: 5000 };
+  var DEFAULTS = {
+    post_fee: 190000,
+    snapp_multiplier: 1.15,
+    rounding_step: 5000,
+    telegram_paused: false,
+    allow_negative_stock: false,
+    low_stock_threshold: 3,
+    expense_categories: ['بسته‌بندی', 'پست', 'تبلیغات', 'حقوق', 'سایر']
+  };
+  var PHOTO_BUCKET = 'product-photos';
+  var PAGE = 1000;
 
   function fail(error) {
-    /* PostgrestError / AuthError / fetch errors all end up here */
-    var e = error instanceof Error ? error : new Error((error && error.message) || String(error));
-    if (error && error.code) e.code = error.code;
-    e.raw = (error && error.message) || String(error);
-    throw e;
+    var e = error instanceof Error ? error : new Error(
+      (error && (error.message || error.error_description || error.details)) || String(error));
+    e.cause = error;
+    return e;
   }
 
   async function unwrap(promise) {
     var res = await promise;
-    if (res && res.error) fail(res.error);
-    return res ? res.data : res;
+    if (res && res.error) throw fail(res.error);
+    return res;
   }
 
-  /* Page through a table (Supabase caps each request at 1000 rows). */
-  async function fetchAll(table, select, orderCol, ascending) {
+  async function fetchAll(table, select, orderCol, ascending, filter) {
     var out = [];
     var from = 0;
-    var pageSize = 1000;
-    for (;;) {
-      var query = App.supabase.from(table).select(select).range(from, from + pageSize - 1);
-      if (orderCol) query = query.order(orderCol, { ascending: ascending === true });
-      var res = await query;
-      if (res.error) fail(res.error);
+    while (true) {
+      var q = App.supabase.from(table).select(select)
+        .range(from, from + PAGE - 1);
+      if (orderCol) q = q.order(orderCol, { ascending: !!ascending });
+      if (typeof filter === 'function') q = filter(q);
+      var res = await unwrap(q);
       var rows = res.data || [];
       out = out.concat(rows);
-      if (rows.length < pageSize) break;
-      from += pageSize;
-      if (from > 50000) break;
+      if (rows.length < PAGE) break;
+      from += PAGE;
     }
     return out;
   }
 
   var DB = {};
 
-  /* ------------------------------------------------------------ lifecycle */
-  DB.init = function (config) {
-    if (!root.supabase) throw new Error('کتابخانه Supabase بارگذاری نشد');
-    if (!config || !config.url || !config.anonKey ||
-        config.url.indexOf('YOUR_') !== -1 || config.anonKey.indexOf('YOUR_') !== -1) {
-      throw new Error('config in app.js is not filled in yet');
+  DB.DEFAULTS = DEFAULTS;
+  DB.PHOTO_BUCKET = PHOTO_BUCKET;
+
+  DB.init = function (opts) {
+    if (!root.supabase || !root.supabase.createClient) {
+      throw new Error('کتابخانه Supabase بارگذاری نشد');
     }
-    App.supabase = root.supabase.createClient(config.url, config.anonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: false,
-        storageKey: 'delsana-auth'
-      }
+    App.supabase = root.supabase.createClient(opts.url, opts.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
     return App.supabase;
   };
 
-  DB.getSession = async function () {
-    var data = await unwrap(App.supabase.auth.getSession());
-    return data ? data.session : null;
+  DB.rpc = async function (name, params) {
+    var res = await unwrap(App.supabase.rpc(name, params || {}));
+    return res.data;
   };
 
-  DB.onAuth = function (cb) {
+  /* ----------------------------------------------------------------- auth */
+
+  DB.session = async function () {
+    var res = await unwrap(App.supabase.auth.getSession());
+    return res.data ? res.data.session : null;
+  };
+
+  DB.onAuth = function (fn) {
     return App.supabase.auth.onAuthStateChange(function (event, session) {
-      cb(event, session);
+      fn(event, session);
     });
   };
 
   DB.signIn = async function (email, password) {
-    var data = await unwrap(App.supabase.auth.signInWithPassword({ email: email, password: password }));
-    return data ? data.session : null;
+    var res = await unwrap(App.supabase.auth.signInWithPassword({ email: email, password: password }));
+    return res.data;
   };
 
   DB.signOut = async function () {
-    try { await App.supabase.auth.signOut(); } catch (e) { /* already signed out */ }
-    App.user = null; App.profile = null; App.role = null; App.isMahdi = false; App.isAdmin = false;
-    App.products = []; App.orders = []; App.claims = { receipts: [], allocations: [] };
+    try { await App.supabase.auth.signOut(); } catch (e) { /* offline */ }
+    App.user = null;
+    App.profile = null;
+    App.role = null;
   };
 
-  /* Load the signed-in user's profile row (role). */
   DB.loadProfile = async function () {
     if (!App.user) return null;
-    var rows = await unwrap(
-      App.supabase.from('profiles').select('user_id, role').eq('user_id', App.user.id).limit(1)
-    );
-    App.profile = rows && rows[0] ? rows[0] : null;
+    var res = await unwrap(
+      App.supabase.from('profiles').select('*').eq('user_id', App.user.id).maybeSingle());
+    App.profile = res.data || null;
     App.role = App.profile ? App.profile.role : null;
-    /* the admin inherits every shop power (migration 007) */
-    App.isAdmin = App.role === 'admin';
-    App.isMahdi = App.role === 'mahdi' || App.isAdmin;
     return App.profile;
   };
 
-  /* ------------------------------------------------------------------ rpc */
-  DB.rpc = async function (name, args) {
-    return unwrap(App.supabase.rpc(name, args || {}));
-  };
-
-  /* -------------------------------------------------------------- settings */
-  /* Read one numeric setting. `null`/empty/non-finite means "keep the
-     default"; 0 is a perfectly valid post_fee, so never use `x || default`.
-     snapp_multiplier and rounding_step additionally have to be > 0. */
-  function readSetting(raw, def, allowZero) {
-    if (raw === null || raw === undefined || raw === '') return def;
-    var v = Number(raw);
-    if (!isFinite(v)) return def;
-    if (allowZero ? v < 0 : v <= 0) return def;
-    return v;
-  }
-
   DB.loadSettings = async function () {
-    var rows = await unwrap(App.supabase.from('settings').select('key, value'));
-    var s = { post_fee: DEFAULTS.post_fee, snapp_multiplier: DEFAULTS.snapp_multiplier, rounding_step: DEFAULTS.rounding_step, telegram_paused: false };
-    (rows || []).forEach(function (r) {
-      if (r.key === 'post_fee') s.post_fee = Math.trunc(readSetting(r.value, DEFAULTS.post_fee, true));
-      else if (r.key === 'snapp_multiplier') s.snapp_multiplier = readSetting(r.value, DEFAULTS.snapp_multiplier, false);
-      else if (r.key === 'rounding_step') s.rounding_step = Math.trunc(readSetting(r.value, DEFAULTS.rounding_step, false));
-      else if (r.key === 'telegram_paused') s.telegram_paused = String(r.value) === '1';
+    var res = await unwrap(App.supabase.from('settings').select('key, value'));
+    var s = {
+      post_fee: DEFAULTS.post_fee,
+      snapp_multiplier: DEFAULTS.snapp_multiplier,
+      rounding_step: DEFAULTS.rounding_step,
+      telegram_paused: DEFAULTS.telegram_paused,
+      allow_negative_stock: DEFAULTS.allow_negative_stock,
+      low_stock_threshold: DEFAULTS.low_stock_threshold,
+      expense_categories: DEFAULTS.expense_categories.slice()
+    };
+    (res.data || []).forEach(function (row) {
+      var v = row.value;
+      if (row.key === 'post_fee' || row.key === 'rounding_step' || row.key === 'low_stock_threshold') {
+        var n = Number(v);
+        if (isFinite(n) && n >= 0) s[row.key] = Math.floor(n);
+      } else if (row.key === 'snapp_multiplier') {
+        var m = Number(v);
+        if (isFinite(m) && m > 0) s.snapp_multiplier = m;
+      } else if (row.key === 'telegram_paused' || row.key === 'allow_negative_stock') {
+        s[row.key] = v === '1' || v === 'true';
+      } else if (row.key === 'expense_categories') {
+        try {
+          var arr = JSON.parse(v);
+          if (Array.isArray(arr)) s.expense_categories = arr.map(String);
+        } catch (e) { /* keep defaults */ }
+      }
     });
     App.settings = s;
     return s;
   };
 
-  DB.saveSettings = async function (s) {
-    /* `settings` has no INSERT policy (section 5.2), so upsert always fails.
-       The three rows are created by setup.sql; only UPDATE is ever needed. */
-    var rows = [
-      { key: 'post_fee', value: String(Math.trunc(Number(s.post_fee))) },
-      { key: 'snapp_multiplier', value: String(Number(s.snapp_multiplier)) },
-      { key: 'rounding_step', value: String(Math.trunc(Number(s.rounding_step))) }
-    ];
-    for (var i = 0; i < rows.length; i++) {
-      await unwrap(App.supabase.from('settings').update({ value: rows[i].value }).eq('key', rows[i].key));
-    }
-    await DB.loadSettings();
-    return App.settings;
+  DB.setSetting = function (key, value) {
+    return DB.rpc('set_setting', { p_key: key, p_value: String(value) });
   };
 
-  /* Test mode (migration 006): shared kill-switch for the automatic
-     notifications. Only this one row is touched, so saving prices can never
-     clobber it and toggling it can never clobber the prices. */
-  DB.setTelegramPaused = async function (paused) {
-    await unwrap(App.supabase.from('settings').update({ value: paused ? '1' : '0' }).eq('key', 'telegram_paused'));
-    await DB.loadSettings();
-    return App.settings.telegram_paused;
-  };
+  /* --------------------------------------------------------------- catalog */
 
-  /* -------------------------------------------------------------- products */
-  DB.loadProducts = async function () {
-    App.products = await fetchAll(
-      'products', 'id, name, base_price, hp, available, archived, created_at', 'name', true
-    );
-    return App.products;
-  };
-
-  DB.addProduct = async function (p) {
-    await DB.rpc('add_product', {
-      p_name: p.name, p_base_price: p.base_price, p_hp: p.hp,
-      p_available: p.available === undefined ? true : !!p.available
+  DB.catalog = async function () {
+    var res = await Promise.all([
+      fetchAll('products', '*', 'sort_order', true),
+      fetchAll('product_variants', '*', 'sort_order', true)
+    ]);
+    var products = res[0];
+    var variants = res[1];
+    var byProduct = {};
+    variants.forEach(function (v) {
+      (byProduct[v.product_id] = byProduct[v.product_id] || []).push(v);
     });
-    await DB.loadProducts();
+    products.forEach(function (p) {
+      p.variants = byProduct[p.id] || [];
+    });
+    return products;
   };
 
-  DB.updateProduct = async function (p) {
-    await DB.rpc('update_product', { p_id: p.id, p_name: p.name, p_archived: !!p.archived });
-    await DB.loadProducts();
+  DB.saveProduct = function (p) {
+    return DB.rpc('save_product', {
+      p_id: p.id || null,
+      p_name: p.name,
+      p_photo_path: p.photo_path == null ? '' : p.photo_path,
+      p_sale: Number(p.sale_price) || 0,
+      p_cost: Number(p.purchase_price) || 0,
+      p_manual_unavailable: !!p.manual_unavailable,
+      p_archived: !!p.archived,
+      p_sort: Number(p.sort_order) || 0,
+      p_initial_stock: Number(p.initial_stock) || 0
+    });
   };
 
-  DB.setHp = async function (id, hp) {
-    await DB.rpc('set_hp', { p_id: id, p_hp: hp });
-    await DB.loadProducts();
+  DB.saveVariant = function (v) {
+    return DB.rpc('save_variant', {
+      p_id: v.id || null,
+      p_product_id: v.product_id,
+      p_name: v.name,
+      p_sale: v.sale_price === '' || v.sale_price == null ? null : Number(v.sale_price),
+      p_cost: v.purchase_price === '' || v.purchase_price == null ? null : Number(v.purchase_price),
+      p_initial_stock: Number(v.initial_stock) || 0,
+      p_archived: !!v.archived,
+      p_sort: Number(v.sort_order) || 0
+    });
   };
 
-  DB.setBasePrice = async function (id, price) {
-    await DB.rpc('set_base_price', { p_id: id, p_price: price });
-    await DB.loadProducts();
+  DB.updatePrices = function (items) {
+    return DB.rpc('update_prices', { p_items: items });
   };
 
-  DB.setAvailability = async function (id, available) {
-    await DB.rpc('set_availability', { p_id: id, p_available: !!available });
-    await DB.loadProducts();
+  DB.adjustStock = function (productId, variantId, mode, value, note) {
+    return DB.rpc('adjust_stock', {
+      p_product_id: productId,
+      p_variant_id: variantId || null,
+      p_mode: mode,
+      p_value: Number(value) || 0,
+      p_note: note || ''
+    });
   };
 
-  DB.bulkPriceUpdate = async function (ids, mode, value) {
-    var n = await DB.rpc('bulk_price_update', { p_ids: ids, p_mode: mode, p_value: value });
-    await DB.loadProducts();
-    return n;
+  DB.stocktake = function (items) {
+    return DB.rpc('stocktake_items', { p_items: items });
+  };
+
+  DB.movements = function (filter) {
+    filter = filter || {};
+    var select = '*';
+    return fetchAll('stock_movements', select, 'created_at', false, function (q) {
+      if (filter.productId) q = q.eq('product_id', filter.productId);
+      if (filter.variantId) q = q.eq('variant_id', filter.variantId);
+      if (filter.kind) q = q.eq('kind', filter.kind);
+      if (filter.from) q = q.gte('created_at', filter.from + 'T00:00:00');
+      if (filter.to) q = q.lte('created_at', filter.to + 'T23:59:59');
+      if (filter.limit) q = q.limit(filter.limit);
+      return q;
+    });
   };
 
   /* ---------------------------------------------------------------- orders */
-  DB.loadOrders = async function () {
-    var orders = await fetchAll(
-      'orders',
-      'id, created_at, customer, phone, address, postal_code, items, method, shipping_method, ' +
-      'shipping_fee, snapp_multiplier, rounding_step, discount, discount_bearer, mahdi_discount, ' +
-      'helia_discount, total, owe, h_share, payout, status, status_history, tracking, note, ' +
-      'pinned, pin_note, pinned_at, snapp_part, snapp_charge, cash_charge, snapp_fee, snapp_deposit, ' +
-      'shipping_payment_method, fee_in_snapp',
-      'created_at', false
-    );
-    App.orders = orders;
-    return App.orders;
+
+  DB.orders = async function (limit) {
+    var q = App.supabase.from('orders').select('*')
+      .order('created_at', { ascending: false })
+      .limit(Math.max(1, Math.min(limit || 500, 2000)));
+    var res = await unwrap(q);
+    return res.data || [];
   };
 
-  DB.createOrder = async function (payload) {
-    var id = await DB.rpc('create_order', {
-      p_items: payload.items,
-      p_customer: payload.customer,
-      p_phone: payload.phone,
-      p_address: payload.address,
-      p_postal_code: payload.postal_code,
-      p_shipping_method: payload.shipping_method,
-      p_method: payload.method,
-      p_discount: payload.discount || 0,
-      p_discount_bearer: payload.discount_bearer || 'helia',
-      p_snapp_multiplier: payload.snapp_multiplier,
-      p_snapp_part: payload.snapp_part ?? null,
-      /* v5 mixed: presence of p_cash_part selects the new fee-inside-Snapp
-         math on the server. 0 is a valid cash part (fully via Snapp), so it
-         must never become null for a mixed order. */
-      p_cash_part: payload.method === 'mixed'
-        ? (payload.cash_part == null ? 0 : payload.cash_part)
-        : null,
-      p_note: payload.note || null,
-      p_status: payload.status || null,
-      p_shipping_payment_method: payload.shipping_payment_method || null
+  DB.order = async function (id) {
+    var res = await unwrap(App.supabase.from('orders').select('*').eq('id', id).maybeSingle());
+    return res.data || null;
+  };
+
+  DB.returns = async function (orderId) {
+    var q = App.supabase.from('order_returns').select('*').order('created_at', { ascending: false });
+    if (orderId) q = q.eq('order_id', orderId);
+    var res = await unwrap(q);
+    return res.data || [];
+  };
+
+  DB.createOrder = function (data) {
+    return DB.rpc('create_order', {
+      p_items: data.items,
+      p_customer: data.customer,
+      p_phone: data.phone,
+      p_address: data.address,
+      p_postal_code: data.postal_code,
+      p_shipping_method: data.shipping_method,
+      p_method: data.method,
+      p_discount: Number(data.discount) || 0,
+      p_note: data.note || '',
+      p_status: data.status || null,
+      p_snapp_part: data.snapp_part == null || data.snapp_part === '' ? null : Number(data.snapp_part),
+      p_shipping_payment_method: data.shipping_payment_method || null,
+      p_cash_part: data.cash_part == null || data.cash_part === '' ? null : Number(data.cash_part),
+      p_snapp_multiplier: data.snapp_multiplier == null ? null : Number(data.snapp_multiplier)
     });
-    return id;
   };
 
-  DB.setStatus = async function (id, status, tracking, note) {
-    await DB.rpc('set_order_status', {
-      p_order_id: id, p_status: status,
-      p_tracking: tracking === undefined ? null : tracking,
+  DB.setStatus = function (id, status, tracking, note) {
+    return DB.rpc('set_order_status', {
+      p_order_id: id,
+      p_status: status,
+      p_tracking: tracking == null || tracking === '' ? null : tracking,
       p_note: note || null
     });
   };
 
-  DB.cancelOrder = async function (id) {
-    await DB.rpc('cancel_order', { p_order_id: id });
+  DB.cancelOrder = function (id) {
+    return DB.rpc('cancel_order', { p_order_id: id });
   };
 
-  DB.setTracking = async function (id, tracking) {
-    await DB.rpc('set_tracking', { p_order_id: id, p_tracking: tracking });
+  DB.bulkStatus = function (ids, target) {
+    return DB.rpc('bulk_set_status', { p_order_ids: ids, p_target: target });
   };
 
-  /* post-office PDF import (migration 004): many codes in one call.
-     items: [{order_id, tracking}]; opts: {overwrite, markShipped}.
-     Returns {updated, skipped:[{order_id, reason}]} — never throws for a
-     per-order skip, only for validation/auth/network problems. */
-  DB.bulkSetTracking = async function (items, opts) {
-    opts = opts || {};
-    var res = await DB.rpc('bulk_set_tracking', {
+  DB.setTracking = function (id, tracking) {
+    return DB.rpc('set_tracking', { p_order_id: id, p_tracking: tracking });
+  };
+
+  DB.bulkSetTracking = function (items, overwrite, markShipped) {
+    return DB.rpc('bulk_set_tracking', {
       p_items: items,
-      p_overwrite: !!opts.overwrite,
-      p_mark_shipped: !!opts.markShipped
+      p_overwrite: !!overwrite,
+      p_mark_shipped: !!markShipped
     });
-    return res || { updated: 0, skipped: [] };
   };
 
-  /* section 7.1 — customer data only, money is never editable */
-  DB.updateOrderInfo = async function (id, data) {
-    await DB.rpc('update_order_info', {
+  DB.updateOrderInfo = function (id, data) {
+    return DB.rpc('update_order_info', {
       p_order_id: id,
       p_customer: data.customer,
       p_phone: data.phone,
-      p_address: data.address || null,
+      p_address: data.address,
       p_postal_code: data.postal_code,
-      p_note: data.note || null
+      p_note: data.note || ''
     });
   };
 
-  DB.setPin = async function (id, pinned, note) {
-    await DB.rpc('set_pin', { p_order_id: id, p_pinned: pinned, p_pin_note: note || null });
+  DB.setPin = function (id, pinned, note) {
+    return DB.rpc('set_pin', { p_order_id: id, p_pinned: !!pinned, p_pin_note: note || '' });
   };
 
-  DB.bulkStatus = async function (ids, target) {
-    var n = await DB.rpc('bulk_set_status', { p_order_ids: ids, p_target: target });
-    return n || 0;
-  };
-
-  /* ------------------------------------------------- page claims (013) */
-  /* «طلب پیج از مغازه» — the claim itself is DERIVED per order with
-     Calc.pageSplit; these two tables only hold the receipts the page
-     recorded when the shop paid, and their per-invoice allocations. */
-  DB.loadClaims = async function () {
-    var receipts = await fetchAll(
-      'page_claim_receipts',
-      'id, created_at, created_by, received_on, amount, note, voided_at, voided_by',
-      'created_at', false
-    );
-    var allocations = await fetchAll(
-      'page_claim_allocations',
-      'id, receipt_id, order_id, amount, customer, order_created_at',
-      'order_created_at', true
-    );
-    App.claims = { receipts: receipts, allocations: allocations };
-    return App.claims;
-  };
-
-  DB.recordPageClaimReceipt = function (amount, receivedOn, note, allocations) {
-    return DB.rpc('record_page_claim_receipt', {
-      p_amount: amount,
-      p_received_on: receivedOn,
-      p_note: note || null,
-      /* null = automatic FIFO (oldest invoices first) */
-      p_allocations: allocations || null
+  DB.createReturn = function (orderId, lines, refund, method, note) {
+    return DB.rpc('create_return', {
+      p_order_id: orderId,
+      p_lines: lines,
+      p_refund: refund == null || refund === '' ? null : Number(refund),
+      p_refund_method: method || 'cash',
+      p_note: note || ''
     });
   };
 
-  DB.voidPageClaimReceipt = function (id, reason) {
-    return DB.rpc('void_page_claim_receipt', {
-      p_receipt_id: id,
-      p_reason: reason || null
-    });
+  DB.voidReturn = function (id) {
+    return DB.rpc('void_return', { p_return_id: id });
   };
 
-  /* --------------------------------------------------- admin (part B) */
-  /* Admin-only RPCs (migration 010). The server enforces is_admin(); the UI
-     only hides the buttons. After every mutation the caller reloads. */
-  DB.adminUpdateOrder = async function (id, data) {
+  DB.adminUpdateOrder = function (id, data) {
     return DB.rpc('admin_update_order', { p_order_id: id, p_data: data });
   };
 
-  DB.adminDeleteOrder = async function (id) {
-    await DB.rpc('admin_delete_order', { p_order_id: id });
+  DB.adminDeleteOrder = function (id) {
+    return DB.rpc('admin_delete_order', { p_order_id: id });
   };
 
-  DB.adminUpdateProduct = async function (id, data) {
-    await DB.rpc('admin_update_product', { p_id: id, p_data: data });
-    await DB.loadProducts();
+  DB.restoreOrder = function (auditId) {
+    return DB.rpc('admin_restore_order', { p_audit_id: auditId });
   };
 
-  DB.adminDeleteProduct = async function (id) {
-    var res = await DB.rpc('admin_delete_product', { p_id: id });
-    await DB.loadProducts();
-    return res;
-  };
-
-  DB.adminRestoreOrder = async function (auditId) {
-    var id = await DB.rpc('admin_restore_order', { p_audit_id: auditId });
-    await DB.loadOrders();
-    return id;
-  };
-
-  DB.adminRestoreProduct = async function (auditId) {
-    var id = await DB.rpc('admin_restore_product', { p_audit_id: auditId });
-    await DB.loadProducts();
-    return id;
-  };
-
-  DB.adminListAudit = async function (limit) {
+  DB.audit = function (limit) {
     return DB.rpc('admin_list_audit', { p_limit: limit || 100 });
   };
 
-  /* --------------------------------------------------- notifications (9.5) */
-  /* JWT-protected Edge Functions, called with the signed-in user's token */
-  DB.fn = async function (name, body) {
-    var res = await App.supabase.functions.invoke(name, { body: body || {} });
-    if (res && res.error) fail(res.error);
-    return res ? res.data : res;
+  /* ------------------------------------------------------------ customers */
+
+  DB.customers = function () {
+    return DB.rpc('list_customers');
   };
+
+  /* -------------------------------------------------------------- expenses */
+
+  DB.expenses = async function (from, to) {
+    var q = App.supabase.from('expenses').select('*')
+      .eq('voided', false).order('spent_on', { ascending: false });
+    if (from) q = q.gte('spent_on', from);
+    if (to) q = q.lte('spent_on', to);
+    var res = await unwrap(q);
+    return res.data || [];
+  };
+
+  DB.addExpense = function (data) {
+    return DB.rpc('add_expense', {
+      p_spent_on: data.spent_on,
+      p_amount: Number(data.amount),
+      p_category: data.category,
+      p_note: data.note || ''
+    });
+  };
+
+  DB.updateExpense = function (id, data) {
+    return DB.rpc('update_expense', {
+      p_id: id,
+      p_spent_on: data.spent_on,
+      p_amount: Number(data.amount),
+      p_category: data.category,
+      p_note: data.note || ''
+    });
+  };
+
+  DB.deleteExpense = function (id) {
+    return DB.rpc('delete_expense', { p_id: id });
+  };
+
+  /* --------------------------------------------------------------- reports */
+
+  DB.reportSummary = function (from, to) {
+    return DB.rpc('report_summary', { p_from: from, p_to: to });
+  };
+  DB.reportSeries = function (from, to, grain) {
+    return DB.rpc('report_series', { p_from: from, p_to: to, p_grain: grain || 'day' });
+  };
+  DB.reportProducts = function (from, to) {
+    return DB.rpc('report_products', { p_from: from, p_to: to });
+  };
+  DB.reportReceivables = function () {
+    return DB.rpc('report_receivables');
+  };
+  DB.reportInventory = function () {
+    return DB.rpc('report_inventory');
+  };
+
+  /* ---------------------------------------------------------- notifications */
 
   DB.createTelegramLink = function () {
     return DB.rpc('create_telegram_link');
   };
-
   DB.notificationStatus = function () {
     return DB.rpc('my_notification_status');
   };
-
   DB.disconnectTelegram = function () {
     return DB.rpc('disconnect_telegram');
   };
-
   DB.sendInvoice = function (orderId) {
     return DB.fn('send-invoice', { order_id: orderId });
   };
 
+  DB.fn = async function (name, body) {
+    var res = await App.supabase.functions.invoke(name, { body: body || {} });
+    if (res && res.error) throw fail(res.error);
+    return res ? res.data : res;
+  };
+
+  DB.testNotify = function () {
+    return DB.fn('test-notify');
+  };
+
   /* ------------------------------------------------------------ web push */
+
   DB.pushSupported = function () {
     return typeof navigator !== 'undefined' && 'serviceWorker' in navigator &&
            typeof window !== 'undefined' && 'PushManager' in window &&
@@ -435,8 +461,6 @@
     });
   }
 
-  /* silent, on every app start (9.5): permission is already granted, so make
-     sure this device is subscribed and the server knows about it */
   DB.syncPushSubscription = async function () {
     if (!DB.pushSupported() || DB.pushPermission() !== 'granted') return null;
     var reg = await navigator.serviceWorker.ready;
@@ -453,7 +477,6 @@
     return sub;
   };
 
-  /* «فعال‌سازی اعلان» — must run inside a user gesture */
   DB.enablePush = async function () {
     if (!DB.pushSupported()) return { permission: 'unsupported' };
     var perm = await Notification.requestPermission();
@@ -473,16 +496,86 @@
     catch (e) { /* the row disappears on the next 404/410 anyway */ }
   };
 
-  DB.testNotify = function () {
-    return DB.fn('test-notify');
+  /* --------------------------------------------------------------- photos */
+
+  function readImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function (e) { URL.revokeObjectURL(url); reject(new Error('عکس خوانده نشد')); };
+      img.src = url;
+    });
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise(function (resolve) {
+      canvas.toBlob(function (b) { resolve(b); }, type, quality);
+    });
+  }
+
+  async function compress(file) {
+    if (!file.type || file.type.indexOf('image/') !== 0) throw new Error('فایل باید عکس باشد');
+    if (file.size > 25 * 1024 * 1024) throw new Error('حجم عکس بیش از ۲۵ مگابایت است');
+    var img = await readImage(file);
+    var maxSide = 800;
+    var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+    var w = Math.max(1, Math.round(img.width * scale));
+    var h = Math.max(1, Math.round(img.height * scale));
+    var canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    var types = ['image/webp', 'image/jpeg'];
+    var best = null;
+    for (var t = 0; t < types.length; t++) {
+      var qualities = [0.85, 0.7, 0.55, 0.4];
+      for (var q = 0; q < qualities.length; q++) {
+        var blob = await canvasToBlob(canvas, types[t], qualities[q]);
+        if (!blob) continue;
+        if (!best || blob.size < best.blob.size) {
+          best = { blob: blob, type: types[t], quality: qualities[q] };
+        }
+        if (blob.size <= 150 * 1024) {
+          return { blob: blob, type: types[t], ext: types[t] === 'image/webp' ? 'webp' : 'jpg' };
+        }
+      }
+    }
+    if (!best) throw new Error('فشرده‌سازی عکس ناموفق بود');
+    if (best.blob.size > 1024 * 1024) throw new Error('عکس حتی پس از فشرده‌سازی بزرگ است');
+    return { blob: best.blob, type: best.type, ext: best.type === 'image/webp' ? 'webp' : 'jpg' };
+  }
+
+  DB.uploadProductPhoto = async function (file) {
+    if (!App.user) throw new Error('ابتدا وارد شوید');
+    var packed = await compress(file);
+    var name = Date.now().toString(36) + '-' +
+      Math.random().toString(36).slice(2, 10) + '.' + packed.ext;
+    var path = App.user.id + '/' + name;
+    var res = await App.supabase.storage.from(PHOTO_BUCKET)
+      .upload(path, packed.blob, { contentType: packed.type, upsert: false });
+    if (res.error) throw fail(res.error);
+    return path;
+  };
+
+  DB.photoUrl = function (path) {
+    if (!path) return '';
+    if (/^https?:/i.test(path)) return path;
+    var res = App.supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path);
+    return res && res.data ? res.data.publicUrl : '';
   };
 
   /* -------------------------------------------------------------- realtime */
+
   DB.subscribe = function (onChange) {
     if (App.channel) return App.channel;
-    var ch = App.supabase.channel('delsana-realtime');
-    ['orders', 'products', 'settings', 'page_claim_receipts', 'page_claim_allocations']
-      .forEach(function (table) {
+    var tables = ['orders', 'order_returns', 'products', 'product_variants',
+                  'stock_movements', 'expenses', 'settings'];
+    var ch = App.supabase.channel('dium-realtime');
+    tables.forEach(function (table) {
       ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: table },
         function (payload) { onChange(table, payload); });
     });
@@ -500,12 +593,12 @@
     }
   };
 
-  /* --------------------------------------------------------------- online */
   DB.watchNetwork = function () {
     var update = function (online) {
       App.online = online;
-      if (!online) UI.toast('آفلاین هستید؛ آخرین اطلاعات نمایش داده می‌شود', 'warn');
-      else UI.toast('اتصال برقرار شد', 'ok');
+      if (typeof UI !== 'undefined') {
+        UI.toast(online ? 'اتصال برقرار شد' : 'آفلاین هستید؛ تغییرات ذخیره نمی‌شوند', online ? 'ok' : 'warn');
+      }
     };
     window.addEventListener('online', function () { update(true); });
     window.addEventListener('offline', function () { update(false); });

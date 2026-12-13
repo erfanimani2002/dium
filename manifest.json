@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "مدیریت دلسانا",
-  "short_name": "دلسانا",
-  "description": "مدیریت فروش، سفارش‌ها و حساب‌های دلسانا",
+  "name": "مدیریت دیوم",
+  "short_name": "دیوم",
+  "description": "مدیریت محصولات، انبار، سفارش‌ها و حساب‌های دیوم",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "./index.html",
@@ -18,7 +18,7 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "سفارش جدید", "short_name": "جدید", "url": "./index.html?view=neworder" },
-    { "name": "حساب‌ها", "short_name": "حساب‌ها", "url": "./index.html?view=accounts" }
+    { "name": "سفارش جدید", "short_name": "جدید", "url": "./index.html#neworder" },
+    { "name": "حسابداری", "short_name": "حساب", "url": "./index.html#accounting" }
   ]
 }

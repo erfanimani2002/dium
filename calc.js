@@ -137,11 +137,15 @@
     return activeVariants(variants).length > 0;
   }
 
-  /* Product stock: the sum of its active variants, else its own column. */
+  /* Product stock: the sum of its active variants. A product that has
+     variant rows but all of them archived has no sellable stock (it is not
+     a simple product again). Only a product without any variant rows uses
+     its own stock column. */
   function productStock(product, variants) {
     if (!product) return 0;
-    var active = activeVariants(variants);
-    if (active.length > 0) {
+    var all = variants || [];
+    var active = activeVariants(all);
+    if (all.length > 0) {
       return active.reduce(function (sum, v) { return sum + int(v.stock); }, 0);
     }
     return int(product.stock);

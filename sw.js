@@ -1,10 +1,11 @@
-/* sw.js — Delsana PWA service worker.
+/* sw.js — dium manager PWA service worker.
    Static shell: cache-first (revalidated in background).
    Supabase/API calls: never cached (always network, never POST).
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'delsana-v23';
+var CACHE = 'dium-v1';
+var VAPID_PUBLIC_KEY = 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0';
 var SHELL = [
   './index.html',
   './track.html',
@@ -118,7 +119,7 @@ self.addEventListener('push', function (event) {
   } catch (e) {
     data = { body: event.data ? event.data.text() : '' };
   }
-  var title = data.title || 'دلسانا';
+  var title = data.title || 'دیوم';
   var options = {
     body: data.body || '',
     tag: data.tag || undefined,
@@ -156,9 +157,7 @@ self.addEventListener('pushsubscriptionchange', function (event) {
 });
 
 function vapidKey() {
-  return caches.match('./vapid.key').then(function (res) {
-    return res ? res.text() : null;
-  });
+  return Promise.resolve(VAPID_PUBLIC_KEY);
 }
 
 function resubscribe() {

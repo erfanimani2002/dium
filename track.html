@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>پیگیری سفارش | دلسانا</title>
-<meta name="description" content="پیگیری وضعیت سفارش‌های دلسانا با شماره موبایل و نام">
+<title>پیگیری سفارش | دیوم</title>
+<meta name="description" content="پیگیری وضعیت سفارش‌های دیوم با شماره موبایل و نام">
 <!-- a public page: never indexed, no referrer leakage -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -18,7 +18,7 @@
      before first paint; no stored pref -> CSS follows the system */
   (function () {
     try {
-      var t = localStorage.getItem('delsana-theme');
+      var t = localStorage.getItem('dium-theme') || localStorage.getItem('delsana-theme');
       if (t === 'light' || t === 'dark') {
         document.documentElement.setAttribute('data-theme', t);
         var m = document.querySelector('meta[name="theme-color"]');
@@ -32,11 +32,11 @@
 
 <main class="track-wrap">
 
-  <!-- slim brand bar: the page belongs to Delsana, without repeating a login hero -->
+  <!-- slim brand bar: the page belongs to dium, without repeating a login hero -->
   <header class="track-topbar">
     <div class="track-identity">
       <img src="icon.svg" alt="" width="36" height="36">
-      <span class="track-wordmark">دلسانا</span>
+      <span class="track-wordmark">dium</span>
     </div>
     <span class="chip track-trust">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -155,7 +155,7 @@
   <section id="track-results" aria-live="polite"></section>
 
   <div class="track-actions" role="group" aria-label="اقدام‌ها">
-    <a id="track-dm" class="btn track-dm" href="https://ig.me/m/delsana.co"
+    <a id="track-dm" class="btn track-dm" href="https://ig.me/m/dium.co"
        target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

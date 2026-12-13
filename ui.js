@@ -338,7 +338,7 @@
   };
   var ACTION_LABEL = {
     'paid': 'دریافت پول',
-    'settled': 'تسویه با مغازه',
+    'settled': 'تسویه شد',
     'shipped': 'ارسال شد',
     'delivered': 'تحویل شد',
     'cancelled': 'لغو سفارش'
@@ -352,7 +352,9 @@
     return (STATUS_FLOW[order.status] || []).map(function (s) {
       return {
         status: s,
-        label: s === 'paid' && order.status === 'new' ? 'پرداخت شد' : ACTION_LABEL[s],
+        label: s === 'paid'
+          ? (order.status === 'awaiting_snapp' ? 'واریز اسنپ انجام شد' : 'پرداخت شد')
+          : ACTION_LABEL[s],
         cls: s === 'cancelled' ? 'danger' : (s === 'shipped' || s === 'delivered' || s === 'settled' || s === 'paid' ? 'primary' : ''),
         danger: s === 'cancelled'
       };
@@ -412,8 +414,8 @@
       ['duplicate key', 'این رکورد قبلاً ثبت شده است'],
       ['violates check', 'مقدار واردشده مجاز نیست'],
       ['permission denied', 'شما دسترسی لازم برای این عملیات را ندارید'],
-      ['could not find the function', 'این قابلیت هنوز روی دیتابیس فعال نشده است؛ migration 004_bulk_set_tracking.sql را در SQL Editor اجرا کنید'],
-      ['PGRST202', 'این قابلیت هنوز روی دیتابیس فعال نشده است؛ migration 004_bulk_set_tracking.sql را در SQL Editor اجرا کنید'],
+      ['could not find the function', 'این قابلیت روی دیتابیس فعال نیست؛ setup.sql را در SQL Editor اجرا کنید'],
+      ['PGRST202', 'این قابلیت روی دیتابیس فعال نیست؛ setup.sql را در SQL Editor اجرا کنید'],
       ['does not exist', 'داده موردنظر پیدا نشد؛ صفحه را تازه‌سازی کنید'],
       ['aborted', 'درخواست ناتمام ماند؛ دوباره تلاش کنید'],
       ['onAuthStateChange', 'خطا در وضعیت ورود']
@@ -443,12 +445,14 @@
   /* --------------------------------------------------------------- theme */
   /* Light/dark toggle (Settings screen). A stored pref wins; without one the
      page keeps no html[data-theme] and CSS follows the system. */
-  var THEME_KEY = 'delsana-theme';
+  var THEME_KEY = 'dium-theme';
+  var THEME_KEY_OLD = 'delsana-theme';
   var THEME_COLOR = { light: '#F6F0E1', dark: '#21170F' };
 
   function storedTheme() {
     try {
       var t = localStorage.getItem(THEME_KEY);
+      if (t !== 'light' && t !== 'dark') t = localStorage.getItem(THEME_KEY_OLD);
       return (t === 'light' || t === 'dark') ? t : null;
     } catch (e) { return null; }   /* private mode */
   }
