@@ -4,6 +4,7 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 do $$
 declare
   p uuid;
+  p2s uuid;
   v1 uuid;
   v2 uuid;
   o uuid;
@@ -139,4 +140,40 @@ begin
   if (j->0->>'spent')::bigint <> 600000 then
     raise exception 'customer spent net of returns wrong: %', j->0->>'spent';
   end if;
+
+  -- customer sort: three phones with a different spend, order count and name
+  p2s := public.save_product(p_name => 'محصول مرتب‌سازی', p_sale => 100000,
+                             p_cost => 50000, p_initial_stock => 10);
+  o := public.create_order(
+    jsonb_build_array(jsonb_build_object('product_id', p2s, 'qty', 1)),
+    'پر سفارش', '09120000001', 'تهران', '1234567890', 'courier', 'cash');
+  o := public.create_order(
+    jsonb_build_array(jsonb_build_object('product_id', p2s, 'qty', 1)),
+    'پر سفارش', '09120000001', 'تهران', '1234567890', 'courier', 'cash');
+  o := public.create_order(
+    jsonb_build_array(jsonb_build_object('product_id', p2s, 'qty', 1)),
+    'آخرین سفارش', '09120000002', 'تهران', '1234567890', 'courier', 'cash');
+
+  j := public.list_customers('spent');
+  if (j->0->>'phone') <> '9127778888' then
+    raise exception 'spent sort must put the highest spender first: %', j;
+  end if;
+  j := public.list_customers('orders');
+  if (j->0->>'phone') <> '9120000001' or (j->0->>'orders')::int <> 2 then
+    raise exception 'orders sort wrong: %', j;
+  end if;
+  j := public.list_customers('last');
+  if jsonb_array_length(j) <> 3 then
+    raise exception 'default sort length wrong: %', j;
+  end if;
+  j := public.list_customers('name');
+  if jsonb_array_length(j) <> 3 or (j->0->>'name') > (j->1->>'name') then
+    raise exception 'name sort wrong: %', j;
+  end if;
+  begin
+    perform public.list_customers('bogus');
+    raise exception 'bad sort must fail';
+  exception when others then
+    if sqlerrm like '%bad sort must fail%' then raise; end if;
+  end;
 end $$;

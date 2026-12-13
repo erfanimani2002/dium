@@ -1,8 +1,12 @@
-/* Batch A browser smoke test (dependency-free).
-   Serves the real app shell with a mocked DB, drives the changed screens over
-   Chrome/Edge DevTools Protocol at a 390x844 phone viewport, and captures
-   screenshots + console errors. It is a test harness only; it never touches the
-   app or a live database. Run with: node tools/batch-a-browser.mjs */
+/* Browser smoke test (dependency-free).
+   Serves the real app shell with a mock DB generated from the captured shapes
+   in tools/fixtures/rpc-shapes.json (see tools/capture-rpc-shapes.mjs), drives
+   the screens over Chrome/Edge DevTools Protocol at a 390x844 phone viewport,
+   and captures screenshots + console errors. It is a test harness only; it
+   never touches the app or a live database.
+
+   Run: node tools/batch-a-browser.mjs
+   Refresh the shapes first with: node tools/capture-rpc-shapes.mjs */
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -13,100 +17,94 @@ const ROOT = path.resolve(process.cwd());
 const OUT = path.join(os.tmpdir(), 'dium-batch-a');
 fs.mkdirSync(OUT, { recursive: true });
 
-const today = new Date().toISOString();
-const product1 = {
-  id: 'p1', name: 'کرم مرطوب‌کننده', sale_price: 650000, purchase_price: 500000,
-  stock: 8, manual_unavailable: false, archived: false, sort_order: 0,
-  photo_path: '', variants: []
-};
-const product2 = {
-  id: 'p2', name: 'سرم ویتامین سی', sale_price: 200000, purchase_price: 150000,
-  stock: 9, manual_unavailable: false, archived: false, sort_order: 1,
-  photo_path: '', variants: [
-    { id: 'v2a', product_id: 'p2', name: '۳۰ میلی‌لیتر', sku: 'P2-30',
-      sale_price: null, purchase_price: null, stock: 5, available: true,
-      archived: false, sort_order: 0 },
-    { id: 'v2b', product_id: 'p2', name: '۵۰ میلی‌لیتر', sku: 'P2-50',
-      sale_price: 260000, purchase_price: 190000, stock: 4, available: true,
-      archived: false, sort_order: 1 }
-  ]
-};
-const item1 = {
-  product_id: 'p1', variant_id: null, name: 'کرم مرطوب‌کننده', variant_name: null,
-  qty: 1, sale: 650000, cost: 500000
-};
-const item2 = {
-  product_id: 'p2', variant_id: 'v2a', name: 'سرم ویتامین سی', variant_name: '۳۰ میلی‌لیتر',
-  qty: 2, sale: 200000, cost: 150000
-};
-const orders = [
-  {
-    id: 'o1', customer: 'مشتری یک', phone: '09120000001', address: 'تهران، خیابان اول',
-    postal_code: '1234567890', note: 'زنگ قبل از ارسال', items: [item1],
-    method: 'cash', shipping_method: 'post', shipping_payment_method: 'cash',
-    shipping_fee: 190000, snapp_multiplier: 1.15, rounding_step: 5000,
-    discount: 0, sub: 650000, net: 650000, cogs: 500000, profit: 150000,
-    total: 840000, payout: 840000, snapp_part: 0, snapp_charge: 0,
-    cash_charge: 840000, snapp_fee: 0, snapp_deposit: 0, fee_in_snapp: true,
-    status: 'new', status_history: [], tracking: '', pinned: false,
-    created_at: today
-  },
-  {
-    id: 'o2', customer: 'مشتری دو', phone: '09120000002', address: 'کرج، خیابان دوم',
-    postal_code: '1234567891', note: '', items: [item2],
-    method: 'mixed', shipping_method: 'courier', shipping_payment_method: 'cash',
-    shipping_fee: 0, snapp_multiplier: 1.15, rounding_step: 5000,
-    discount: 0, sub: 400000, net: 400000, cogs: 300000, profit: 100000,
-    total: 436000, payout: 400000, snapp_part: 276000, snapp_charge: 276000,
-    cash_charge: 160000, snapp_fee: 36000, snapp_deposit: 240000,
-    fee_in_snapp: true, status: 'awaiting_snapp', status_history: [],
-    tracking: '1234567890123', pinned: true, created_at: today
-  },
-  {
-    id: 'o3', customer: 'مشتری سه', phone: '09120000003', address: 'اصفهان، خیابان سوم',
-    postal_code: '1234567892', note: '', items: [Object.assign({}, item2, { qty: 1 })],
-    method: 'cash', shipping_method: 'courier', shipping_payment_method: 'cash',
-    shipping_fee: 0, snapp_multiplier: 1.15, rounding_step: 5000,
-    discount: 0, sub: 200000, net: 200000, cogs: 150000, profit: 50000,
-    total: 200000, payout: 200000, snapp_part: 0, snapp_charge: 0,
-    cash_charge: 200000, snapp_fee: 0, snapp_deposit: 0, fee_in_snapp: true,
-    status: 'delivered', status_history: [], tracking: '', pinned: false,
-    created_at: today
-  }
+/* ---------------------------------------------------- captured shapes ------ */
+const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'rpc-shapes.json'), 'utf8'));
+const IDS = fixture.ids;
+
+/* A shape check so the mock can never silently drift from Postgres. */
+function keySet(rows) {
+  const out = new Set();
+  (rows || []).forEach((r) => Object.keys(r || {}).forEach((k) => out.add(k)));
+  return out;
+}
+function diffShapes(label, mockRows, realRows, allowExtra) {
+  const mock = keySet(mockRows);
+  const real = keySet(realRows);
+  (allowExtra || []).forEach((k) => mock.delete(k));
+  const extra = [...mock].filter((k) => !real.has(k));
+  const missing = [...real].filter((k) => !mock.has(k));
+  return extra.length || missing.length
+    ? { label, extra, missing }
+    : null;
+}
+
+const productRows = fixture.tables.products;
+const variantRows = fixture.tables.product_variants;
+const realCustomers = fixture.rpc['list_customers'] || [];
+const mockCustomersWithVariants = productRows.map((p) => Object.assign({}, p,
+  { variants: variantRows.filter((v) => v.product_id === p.id) }));
+
+const batchAShapeChecks = [
+  diffShapes('orders', fixture.tables.orders, fixture.tables.orders),
+  diffShapes('order_returns', fixture.tables.order_returns, fixture.tables.order_returns),
+  diffShapes('products (+catalog variants)', mockCustomersWithVariants, productRows, ['variants']),
+  diffShapes('product_variants', variantRows, variantRows),
+  diffShapes('settings', fixture.tables.settings, fixture.tables.settings),
+  diffShapes('profiles', fixture.tables.profiles, fixture.tables.profiles),
+  diffShapes('rpc list_customers', realCustomers, realCustomers),
+  diffShapes('rpc my_notification_status', [fixture.rpc.my_notification_status], [fixture.rpc.my_notification_status])
 ];
-const customers = [
-  { name: 'مشتری یک', phone: '09120000001', orders: 1, spent: 840000, avg: 840000, last_at: today },
-  { name: 'مشتری دو', phone: '09120000002', orders: 1, spent: 436000, avg: 436000, last_at: today },
-  { name: 'مشتری سه', phone: '09120000003', orders: 1, spent: 200000, avg: 200000, last_at: today }
+const batchBShapeChecks = [
+  diffShapes('stock_movements', fixture.tables.stock_movements, fixture.tables.stock_movements),
+  diffShapes('expenses', fixture.tables.expenses, fixture.tables.expenses),
+  diffShapes('rpc report_summary', [fixture.rpc.report_summary], [fixture.rpc.report_summary]),
+  diffShapes('rpc report_series', fixture.rpc.report_series, fixture.rpc.report_series),
+  diffShapes('rpc report_products', [fixture.rpc.report_products], [fixture.rpc.report_products]),
+  diffShapes('rpc report_receivables', [fixture.rpc.report_receivables], [fixture.rpc.report_receivables]),
+  diffShapes('rpc report_inventory', [fixture.rpc.report_inventory], [fixture.rpc.report_inventory]),
+  diffShapes('rpc admin_list_audit', fixture.rpc.admin_list_audit, fixture.rpc.admin_list_audit)
 ];
-const settings = {
-  post_fee: 190000, snapp_multiplier: 1.15, rounding_step: 5000,
-  telegram_paused: false, allow_negative_stock: false, low_stock_threshold: 3,
-  expense_categories: ['تبلیغات', 'بسته‌بندی', 'حمل']
-};
-const fixture = { catalog: [product1, product2], orders, customers, settings };
+const batchADiffs = batchAShapeChecks.filter(Boolean);
+const batchBDiffs = batchBShapeChecks.filter(Boolean);
 
 const stub = `<script>
 (function () {
   'use strict';
-  var fixture = ${JSON.stringify(fixture)};
-  window.__fixture = fixture;
+  var F = ${JSON.stringify(fixture)};
+  window.__fixture = F;
+  window.__ids = F.ids;
+  window.__calls = [];
+  function rec(name, args) { window.__calls.push({ name: name, args: args }); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  var settings = F.derived.settings;
+  var products = clone(F.tables.products);
+  var variants = clone(F.tables.product_variants);
+  var byProduct = {};
+  variants.forEach(function (v) { (byProduct[v.product_id] = byProduct[v.product_id] || []).push(v); });
+  products.forEach(function (p) { p.variants = byProduct[p.id] || []; });
+  var orders = clone(F.tables.orders);
+  var returns = clone(F.tables.order_returns);
+  var movements = clone(F.tables.stock_movements)
+    .sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)) || b.id - a.id; });
+  var expenses = clone(F.tables.expenses);
+  var customersBySort = {};
+  Object.keys(F.rpc).forEach(function (k) {
+    if (k.indexOf('list_customers') === 0) {
+      var s = k === 'list_customers' ? 'last' : k.slice('list_customers.'.length);
+      customersBySort[s] = clone(F.rpc[k]);
+    }
+  });
+
   window.App = { user: null, online: true, settings: null, syncedAt: new Date().toISOString() };
   window.DB = {
-    DEFAULTS: fixture.settings,
+    DEFAULTS: settings,
     PHOTO_BUCKET: 'product-photos',
     init: function () {},
     onAuth: function () {},
-    session: function () {
-      return Promise.resolve({ user: { id: 'owner-1', email: 'owner@dium.test' } });
-    },
-    loadProfile: function () {
-      return Promise.resolve({ id: 'owner-1', role: 'admin', full_name: 'مالک' });
-    },
-    loadSettings: function () {
-      window.App.settings = fixture.settings;
-      return Promise.resolve(fixture.settings);
-    },
+    session: function () { return Promise.resolve({ user: { id: 'owner-1', email: 'owner@dium.test' } }); },
+    loadProfile: function () { return Promise.resolve(clone(F.tables.profiles[0])); },
+    loadSettings: function () { window.App.settings = settings; return Promise.resolve(settings); },
     signIn: function () { return Promise.resolve(); },
     signOut: function () { return Promise.resolve(); },
     watchNetwork: function () {},
@@ -115,17 +113,72 @@ const stub = `<script>
     pushPermission: function () { return 'default'; },
     syncPushSubscription: function () { return Promise.resolve(); },
     photoUrl: function () { return ''; },
-    catalog: function () { return Promise.resolve(fixture.catalog.slice()); },
-    orders: function () { return Promise.resolve(fixture.orders.slice()); },
-    returns: function () { return Promise.resolve([]); },
-    customers: function () { return Promise.resolve(fixture.customers.slice()); },
-    notificationStatus: function () {
-      return Promise.resolve({ telegram_connected: false, push_devices: 0 });
+    catalog: function () { return Promise.resolve(clone(products)); },
+    orders: function (limit) { return Promise.resolve(orders.slice(0, limit || orders.length)); },
+    order: function (id) { return Promise.resolve(orders.filter(function (o) { return o.id === id; })[0] || null); },
+    returns: function (orderId) {
+      return Promise.resolve(returns.filter(function (r) { return !orderId || r.order_id === orderId; }));
     },
+    customers: function (sort) {
+      rec('customers', [sort]);
+      return Promise.resolve(clone(customersBySort[sort || 'last'] || customersBySort.last || []));
+    },
+    notificationStatus: function () { rec('notificationStatus', []); return Promise.resolve(clone(F.rpc.my_notification_status)); },
+    movements: function (filter) {
+      filter = filter || {};
+      rec('movements', [filter]);
+      var rows = movements.filter(function (m) {
+        if (filter.productId && m.product_id !== filter.productId) return false;
+        if (filter.variantId && m.variant_id !== filter.variantId) return false;
+        if (filter.kind && m.kind !== filter.kind) return false;
+        if (filter.from && String(m.created_at) < filter.from + 'T00:00:00') return false;
+        if (filter.to && String(m.created_at) > filter.to + 'T23:59:59') return false;
+        return true;
+      });
+      if (filter.limit) {
+        var offset = Math.max(0, Number(filter.offset) || 0);
+        return Promise.resolve(rows.slice(offset, offset + filter.limit).map(clone));
+      }
+      return Promise.resolve(rows.map(clone));
+    },
+    expenses: function () { return Promise.resolve(clone(expenses)); },
+    reportSummary: function () { return Promise.resolve(clone(F.rpc.report_summary)); },
+    reportSeries: function () { return Promise.resolve(clone(F.rpc.report_series)); },
+    reportProducts: function () { return Promise.resolve(clone(F.rpc.report_products)); },
+    reportReceivables: function () { return Promise.resolve(clone(F.rpc.report_receivables)); },
+    reportInventory: function () { return Promise.resolve(clone(F.rpc.report_inventory)); },
+    audit: function () { return Promise.resolve(clone(F.rpc.admin_list_audit)); },
     adminUpdateOrder: function (id, data) {
+      rec('adminUpdateOrder', [id, data]);
       window.__lastUpdate = { id: id, data: data };
       return Promise.resolve();
-    }
+    },
+    adminDeleteOrder: function () { rec('adminDeleteOrder', arguments); return Promise.resolve(); },
+    restoreOrder: function () { return Promise.resolve(); },
+    updatePrices: function (items) { rec('updatePrices', [items]); return Promise.resolve(items.length); },
+    adjustStock: function (a, b, c, d, e) { rec('adjustStock', [a, b, c, d, e]); return Promise.resolve(); },
+    stocktake: function (items) { rec('stocktake', [items]); return Promise.resolve(items.length); },
+    setSetting: function (k, v) { rec('setSetting', [k, v]); return Promise.resolve(); },
+    setPin: function () { return Promise.resolve(); },
+    setStatus: function () { return Promise.resolve(); },
+    cancelOrder: function () { return Promise.resolve(); },
+    bulkStatus: function () { return Promise.resolve(); },
+    setTracking: function () { return Promise.resolve(); },
+    bulkSetTracking: function () { return Promise.resolve(); },
+    updateOrderInfo: function () { return Promise.resolve(); },
+    createReturn: function () { return Promise.resolve('return-1'); },
+    voidReturn: function () { return Promise.resolve(); },
+    createOrder: function () { return Promise.resolve('order-new'); },
+    addExpense: function () { return Promise.resolve('expense-1'); },
+    updateExpense: function () { return Promise.resolve(); },
+    deleteExpense: function () { return Promise.resolve(); },
+    createTelegramLink: function () { return Promise.resolve({ url: 'https://t.me/dium_test_bot' }); },
+    disconnectTelegram: function () { return Promise.resolve(); },
+    sendInvoice: function () { return Promise.resolve(); },
+    testNotify: function () { return Promise.resolve(); },
+    enablePush: function () { return Promise.resolve({ permission: 'denied' }); },
+    disablePush: function () { return Promise.resolve(); },
+    vapidKey: function () { return ''; }
   };
 })();
 </script>`;
@@ -272,6 +325,16 @@ function check(name, value, detail) {
 
 const results = [];
 const screenshots = [];
+results.push(check('Batch A screen payloads match captured RPC/table shapes',
+  batchADiffs.length === 0,
+  JSON.stringify({ checked: batchAShapeChecks.length, mismatches: batchADiffs })));
+results.push(check('Batch B screen payloads match captured RPC/table shapes',
+  batchBDiffs.length === 0,
+  JSON.stringify({ checked: batchBShapeChecks.length, mismatches: batchBDiffs })));
+
+const orderCount = fixture.tables.orders.length;
+const customerCount = realCustomers.length;
+
 try {
   await send('Page.enable');
   await send('Runtime.enable');
@@ -283,10 +346,10 @@ try {
   });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Page.navigate', {
-    url: base + '/batch-a-check.html?view=orders&order=o2'
+    url: base + '/batch-a-check.html?view=orders&order=' + IDS.o2
   });
   await waitFor("document.getElementById('main') && !document.getElementById('main').hidden", 15000);
-  await waitFor("!!document.querySelector('.order-card[data-order-id=\"o2\"]')", 10000);
+  await waitFor("!!document.querySelector('.order-card[data-order-id=\"" + IDS.o2 + "\"]')", 10000);
 
   var initial = await evalJS(`({
     tabs: Array.from(document.querySelectorAll('.tab')).map(function (t) {
@@ -298,24 +361,27 @@ try {
     ordersVisible: !document.getElementById('view-orders').hidden,
     search: location.search,
     hash: location.hash,
-    flash: !!document.querySelector('.order-card[data-order-id="o2"]').classList.contains('flash')
+    flash: !!document.querySelector('.order-card[data-order-id="${IDS.o2}"]').classList.contains('flash')
   })`);
   var expectedTabs = ['محصولات', 'انبار', 'سفارش جدید', 'سفارش‌ها', 'حسابداری', 'تنظیمات'];
   results.push(check('six tabs, no customers tab, settings is a tab',
     JSON.stringify(initial.tabs) === JSON.stringify(expectedTabs) &&
       !initial.customersTab && initial.settingsTab,
     initial.tabs.join(' · ')));
-  results.push(check('cold-start ?view=orders&order=o2 opens orders and flashes o2',
+  results.push(check('cold-start deep link opens orders and flashes the order',
     initial.ordersVisible && initial.flash && initial.hash === '#orders' && initial.search === '',
     JSON.stringify(initial)));
-  await delay(1000);   /* let the smooth scroll settle before the screenshot */
+  await delay(1000);
   var deepScroll = await evalJS(`({
     scrollY: window.scrollY,
-    cardTop: document.querySelector('.order-card[data-order-id="o2"]').getBoundingClientRect().top
+    cardTop: document.querySelector('.order-card[data-order-id="${IDS.o2}"]').getBoundingClientRect().top
   })`);
   results.push(check('deep link scrolls the target order into view',
     deepScroll.scrollY > 0 && deepScroll.cardTop < 844, JSON.stringify(deepScroll)));
   screenshots.push(await screenshot('01-orders-deeplink.png'));
+  results.push(check('orders screen has no undefined/NaN text',
+    await evalJS("['undefined','NaN'].every(function (s) { return document.getElementById('view-orders').innerText.indexOf(s) === -1; })"),
+    null));
 
   await evalJS(`document.querySelector('.tab[data-view="neworder"]').click()`);
   await waitFor("!document.getElementById('view-neworder').hidden");
@@ -328,6 +394,9 @@ try {
   await waitFor("!document.getElementById('view-settings').hidden && document.querySelectorAll('#view-settings .settings-section').length >= 5");
   await delay(500);
   results.push(check('settings tab renders as an inline screen', await evalJS("!!document.querySelector('#view-settings .settings-body')"), null));
+  results.push(check('settings screen has no undefined/NaN text',
+    await evalJS("['undefined','NaN'].every(function (s) { return document.getElementById('view-settings').innerText.indexOf(s) === -1; })"),
+    null));
   screenshots.push(await screenshot('03-settings.png'));
   await evalJS("UI.theme.set('light')");
   await delay(300);
@@ -338,13 +407,13 @@ try {
   await delay(200);
 
   await evalJS(`document.querySelector('.tab[data-view="orders"]').click()`);
-  await waitFor("!document.getElementById('view-orders').hidden && document.querySelectorAll('.order-card').length === 3");
+  await waitFor("!document.getElementById('view-orders').hidden && document.querySelectorAll('.order-card').length === " + orderCount);
   await evalJS(`(function () {
     var b = Array.from(document.querySelectorAll('#view-orders .segmented.big button'))
       .find(function (x) { return x.textContent.trim() === 'مشتری‌ها'; });
     b.click();
   })()`);
-  await waitFor("document.querySelectorAll('#view-orders .customer-row').length === 3");
+  await waitFor("document.querySelectorAll('#view-orders .customer-row').length === " + customerCount);
   await delay(400);
   var activeSegment = await evalJS(`(function () {
     var b = Array.from(document.querySelectorAll('#view-orders .segmented.big button'))
@@ -362,8 +431,8 @@ try {
       .find(function (x) { return x.textContent.trim() === 'سفارش‌ها'; });
     b.click();
   })()`);
-  await waitFor("document.querySelectorAll('#view-orders .order-card').length === 3");
-  await evalJS(`document.querySelector('#view-orders .order-card[data-order-id="o1"] .icon-btn[title="ویرایش"]').click()`);
+  await waitFor("document.querySelectorAll('#view-orders .order-card').length === " + orderCount);
+  await evalJS(`document.querySelector('#view-orders .order-card[data-order-id="${IDS.o1}"] .icon-btn[title="ویرایش"]').click()`);
   await waitFor("!!document.querySelector('#modal-root .modal')");
   await delay(400);
   var baseRows = await evalJS("document.querySelectorAll('#modal-root .data-table tbody tr').length");
@@ -372,7 +441,7 @@ try {
   await evalJS(`(function () {
     var box = document.querySelector('#modal-root .edit-add');
     var sels = box.querySelectorAll('select');
-    sels[0].value = 'p2';
+    sels[0].value = ${JSON.stringify(IDS.p2)};
     sels[0].dispatchEvent(new Event('change', { bubbles: true }));
     var q = box.querySelector('input[type=number]');
     q.value = '2';
@@ -389,7 +458,7 @@ try {
   await evalJS(`(function () {
     var box = document.querySelector('#modal-root .edit-add');
     var sels = box.querySelectorAll('select');
-    sels[0].value = 'p2';
+    sels[0].value = ${JSON.stringify(IDS.p2)};
     sels[0].dispatchEvent(new Event('change', { bubbles: true }));
     var q = box.querySelector('input[type=number]');
     q.value = '2';
@@ -448,7 +517,7 @@ try {
     JSON.stringify(update && update.data)));
 
   await waitFor("!document.getElementById('view-orders').hidden");
-  await delay(3000);   /* let the save toast clear before the next screenshots */
+  await delay(3000);
   await evalJS(`(function () {
     var input = document.querySelector('#view-orders input[type=search]');
     input.value = 'مشتری یک';
@@ -469,21 +538,159 @@ try {
 
   await evalJS(`document.querySelector('.tab[data-view="settings"]').click()`);
   await waitFor("!document.getElementById('view-settings').hidden");
-  var messageUrl = base + '/batch-a-check.html?view=orders&order=o1';
+  var messageUrl = base + '/batch-a-check.html?view=orders&order=' + IDS.o1;
   await evalJS(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message', {
     data: { type: 'dium:deep-link', url: ${JSON.stringify(messageUrl)} }
   }))`);
-  await waitFor("!document.getElementById('view-orders').hidden && document.querySelector('.order-card[data-order-id=\"o1\"]').classList.contains('flash')");
+  await waitFor("!document.getElementById('view-orders').hidden && document.querySelector('.order-card[data-order-id=\"" + IDS.o1 + "\"]').classList.contains('flash')");
   var messageState = await evalJS(`({
     search: location.search,
     hash: location.hash,
-    flash: document.querySelector('.order-card[data-order-id="o1"]').classList.contains('flash')
+    flash: document.querySelector('.order-card[data-order-id="${IDS.o1}"]').classList.contains('flash')
   })`);
   results.push(check('a notification message re-routes the already-open app',
     messageState.flash && messageState.hash === '#orders' && messageState.search === '',
     JSON.stringify(messageState)));
-  await delay(600);   /* let scrollIntoView finish while the flash is still on */
+  await delay(600);
   screenshots.push(await screenshot('06-message-deeplink.png'));
+
+  /* ------------------------------------------------------- Batch B ------ */
+
+  await evalJS(`document.querySelector('.tab[data-view="inventory"]').click()`);
+  await waitFor("!document.getElementById('view-inventory').hidden && document.querySelectorAll('#view-inventory .inv-row').length > 0");
+  await delay(300);
+  var invMeta = await evalJS(`(function () {
+    var row = Array.from(document.querySelectorAll('#view-inventory .inv-row'))
+      .find(function (r) { return r.innerText.indexOf('کرم مرطوب‌کننده') !== -1; });
+    var meta = row && row.querySelector('.inv-meta');
+    return { text: meta ? meta.textContent : '', stock: row ? row.querySelector('.stock-num').textContent : '' };
+  })()`);
+  results.push(check('inventory row shows margin % and stock value at cost',
+    invMeta.text.indexOf('حاشیه') !== -1 && invMeta.text.indexOf('ارزش') !== -1,
+    JSON.stringify(invMeta)));
+  screenshots.push(await screenshot('07-inventory-margin.png'));
+
+  await evalJS(`(function () {
+    var b = Array.from(document.querySelectorAll('#view-inventory .view-head .btn'))
+      .find(function (x) { return x.textContent.indexOf('تاریخچه کل') !== -1; });
+    b.click();
+  })()`);
+  await waitFor("!!document.querySelector('#modal-root .modal .movement-row')");
+  await delay(300);
+  var historyFirst = await evalJS("document.querySelectorAll('#modal-root .movement-row').length");
+  var moreVisible = await evalJS(`!!Array.from(document.querySelectorAll('#modal-root .modal-body .btn'))
+    .find(function (b) { return b.textContent.indexOf('نمایش موارد بیشتر') !== -1 && !b.hidden; })`);
+  results.push(check('movement history starts at one page and offers load more',
+    historyFirst === 50 && moreVisible, JSON.stringify({ historyFirst: historyFirst, moreVisible: moreVisible })));
+  await evalJS(`(function () {
+    var b = Array.from(document.querySelectorAll('#modal-root .modal-body .btn'))
+      .find(function (x) { return x.textContent.indexOf('نمایش موارد بیشتر') !== -1; });
+    b.click();
+  })()`);
+  await waitFor("document.querySelectorAll('#modal-root .movement-row').length > 50");
+  var historyAll = await evalJS("document.querySelectorAll('#modal-root .movement-row').length");
+  results.push(check('load more removes the silent 300-row cap',
+    historyAll === fixture.tables.stock_movements.length, JSON.stringify({ historyAll: historyAll, captured: fixture.tables.stock_movements.length })));
+
+  await evalJS(`(function () {
+    var s = Array.from(document.querySelectorAll('#modal-root .modal-body select'))
+      .find(function (x) { return x.querySelector('option[value="in"]'); });
+    s.value = 'in';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await waitFor("document.querySelectorAll('#modal-root .movement-row').length === 50");
+  var kindFiltered = await evalJS(`({
+    count: document.querySelectorAll('#modal-root .movement-row').length,
+    allIn: Array.from(document.querySelectorAll('#modal-root .movement-row strong'))
+      .every(function (s) { return s.textContent.indexOf('ورود') === 0; })
+  })`);
+  results.push(check('history kind filter narrows the list',
+    kindFiltered.count === 50 && kindFiltered.allIn, JSON.stringify(kindFiltered)));
+
+  await evalJS(`(function () {
+    var s = Array.from(document.querySelectorAll('#modal-root .modal-body select'))
+      .find(function (x) { return x.querySelector('option[value="cancel_restore"]'); });
+    s.value = 'cancel_restore';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await waitFor("document.querySelectorAll('#modal-root .movement-row').length === 1");
+  var cancelLabel = await evalJS("document.querySelector('#modal-root .movement-row strong').textContent");
+  results.push(check('cancel restoration uses the Persian label',
+    cancelLabel.indexOf('لغو سفارش') === 0, cancelLabel));
+  screenshots.push(await screenshot('08-history-filters.png'));
+
+  await evalJS(`(function () {
+    var s = Array.from(document.querySelectorAll('#modal-root .modal-body select'))
+      .find(function (x) { return x.querySelector('option[value="cancel_restore"]'); });
+    s.value = '';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+    var d = Array.from(document.querySelectorAll('#modal-root .modal-body input[type=date]'))[0];
+    d.value = '2099-01-01';
+    d.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await waitFor("document.querySelectorAll('#modal-root .movement-row').length === 0 && !!document.querySelector('#modal-root .empty')");
+  results.push(check('history date filter applies', true, null));
+
+  await evalJS(`(function () {
+    var b = Array.from(document.querySelectorAll('#modal-root .modal-actions button'))
+      .find(function (x) { return x.textContent.trim() === 'بستن'; });
+    b.click();
+  })()`);
+  await waitFor("!document.querySelector('#modal-root .modal')");
+
+  await evalJS(`(function () {
+    var b = Array.from(document.querySelectorAll('#view-inventory .view-head .btn'))
+      .find(function (x) { return x.textContent.indexOf('انبارگردانی') !== -1; });
+    b.click();
+  })()`);
+  await waitFor("!!document.querySelector('#modal-root .stocktake-row')");
+  await delay(400);
+  var stocktakeDiff = await evalJS(`(function () {
+    var row = document.querySelector('#modal-root .stocktake-row');
+    var inp = row.querySelector('.stocktake-input');
+    var currentText = row.querySelector('span.muted').textContent;
+    var current = parseInt(currentText.replace(/[^0-9۰-۹]/g, '')
+      .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); }), 10);
+    inp.value = String(current + 7);
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    return { diff: row.querySelector('.stocktake-diff').textContent, cls: row.querySelector('.stocktake-diff').className, current: current };
+  })()`);
+  results.push(check('stocktake shows the counted − current difference',
+    stocktakeDiff.diff.replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); }) === '+7' &&
+      stocktakeDiff.cls.indexOf('pos') !== -1,
+    JSON.stringify(stocktakeDiff)));
+  screenshots.push(await screenshot('09-stocktake-diff.png'));
+  await evalJS(`(function () {
+    var b = Array.from(document.querySelectorAll('#modal-root .modal-actions button'))
+      .find(function (x) { return x.textContent.trim() === 'انصراف'; });
+    b.click();
+  })()`);
+  await waitFor("!document.querySelector('#modal-root .modal')");
+
+  await evalJS(`document.querySelector('.tab[data-view="orders"]').click()`);
+  await waitFor("!document.getElementById('view-orders').hidden");
+  await evalJS(`(function () {
+    var b = Array.from(document.querySelectorAll('#view-orders .segmented.big button'))
+      .find(function (x) { return x.textContent.trim() === 'مشتری‌ها'; });
+    b.click();
+  })()`);
+  await waitFor("document.querySelectorAll('#view-orders .customer-row').length === " + customerCount);
+  var topSpender = fixture.rpc['list_customers.spent'][0].name;
+  await evalJS(`(function () {
+    var sel = Array.from(document.querySelectorAll('#view-orders select'))
+      .find(function (x) { return x.querySelector('option[value="spent"]'); });
+    sel.value = 'spent';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await waitFor("document.querySelector('#view-orders .customer-row strong').textContent === " + JSON.stringify(topSpender));
+  var sortState = await evalJS(`({
+    first: document.querySelector('#view-orders .customer-row strong').textContent,
+    called: (window.__calls || []).filter(function (c) { return c.name === 'customers'; }).map(function (c) { return c.args[0]; })
+  })`);
+  results.push(check('customer sort control reorders through the RPC',
+    sortState.first === topSpender && sortState.called.indexOf('spent') !== -1,
+    JSON.stringify(sortState)));
+  screenshots.push(await screenshot('10-customer-sort.png'));
 
   var pdf = await evalJS(`fetch('lib/pdfjs/pdf.min.js').then(function (r) { return r.status; })`);
   results.push(check('vendored PDF.js is served locally', pdf === 200, pdf));

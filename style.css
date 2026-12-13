@@ -1248,6 +1248,8 @@ table.data tr:last-child td { border-bottom: 0; }
 .inv-product { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .inv-names { display: flex; flex-direction: column; min-width: 0; }
 .inv-names strong, .inv-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-names .inv-meta { overflow: visible; text-overflow: clip; white-space: normal; color: var(--muted);
+  font-size: .68rem; line-height: 1.5; }
 .variant-name { font-size: .82rem; color: var(--brand-strong, var(--text)); }
 .inv-thumb { width: 42px; height: 42px; border-radius: 10px; }
 .inv-stock { display: flex; flex-direction: column; align-items: center; }
@@ -1404,6 +1406,9 @@ table.data tr:last-child td { border-bottom: 0; }
 .stocktake-row .grow { display: flex; align-items: baseline; gap: 4px; flex-direction: column; }
 .stocktake-input { width: 76px; text-align: center; font-family: var(--font-mono); }
 .stocktake-input.changed { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, var(--field)); }
+.stocktake-diff { width: 48px; text-align: center; font-family: var(--font-mono); font-weight: 700; }
+.stocktake-diff.pos { color: var(--ok); }
+.stocktake-diff.neg { color: var(--danger); }
 .variant-editor { display: flex; flex-direction: column; gap: 7px; }
 .variant-row { border: 1px solid var(--line, var(--surface-2)); border-radius: 11px; padding: 8px; display: flex; gap: 8px; background: var(--surface); }
 .variant-row.dim { opacity: .62; }

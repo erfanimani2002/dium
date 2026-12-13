@@ -1,14 +1,14 @@
 # AUDIT — masterprompt sections 3 and 5
 
-Date: 2026-12-13 (Batch A applied 2026-12-14)  
+Date: 2026-12-13 (Batch A and B applied 2026-12-14)
 Repository: `D:\projects\dium\app`  
 HEAD audited: `0f08067 fix 2: add real RPC behaviour tests and delete the fake section 8 suite`  
-Batch A base: same HEAD; the Batch A changes are uncommitted when this file is written.  
+Batch A/B base: the audit HEAD; the fix commits are recorded in git, not in this header.
 Scope: `masterprompt.md` §3 (six tabs) and §5 (money, stock, profit) only.  
-Method: original audit read the current UI control, followed its `DB.*` call, and read
-the RPC/SQL that implements it (no code changes at that time). Batch A re-read each
-touched path after the fix and ran the full test suites plus a browser pass; evidence is
-in the rows and in “Verification actually run” at the end.
+Method: the original audit read the current UI control, followed its `DB.*` call, and
+read the RPC/SQL that implements it (no code changes at that time). Batches A and B
+re-read each touched path after the fix and ran the full test suites plus a browser pass;
+evidence is in the rows and in “Verification actually run” at the end.
 
 
 Status legend:
@@ -19,14 +19,16 @@ Status legend:
 | `PARTIAL` | Some of the requirement exists, but a named part is absent, bypassed, or only partly wired. |
 | `MISSING` | No real implementation was found. |
 
-Summary: **78 audited requirements — 69 `DONE`, 9 `PARTIAL`, 0 `MISSING`.**
+Summary: **78 audited requirements — 73 `DONE`, 5 `PARTIAL`, 0 `MISSING`.**
 
 Batch A fixed the deep-link handler, PDF.js local sourcing, filtered orders CSV, and
 edit-order add/remove plus mixed switching, and corrected the navigation/segment
-evidence. The remaining partials are inventory row detail, movement-history filters,
-stocktake difference, customer sort, and the accounting KPI/chart/expense/CSV layer
-(rows 3.2.1, 3.2.5, 3.2.6, 3.5.4, 3.6.2, 3.6.3, 3.6.4, 3.6.7, 3.6.9), scheduled for
-Batch B and C, not Batch A.
+evidence. Batch B fixed inventory row margin/stock value, movement-history kind/date
+filters with real paging instead of the silent 300-row cap, the stocktake difference
+column, and customer sort (server-side). The remaining partials are all in the
+accounting layer — 3.6.2 expense aggregation on the client, 3.6.3 missing cost-of-goods
+tile, 3.6.4 charts not inline SVG, 3.6.7 no top-by-profit/top-10 split, 3.6.9 per-table
+CSV — scheduled for Batch C.
 
 ---
 
@@ -54,12 +56,12 @@ Batch B and C, not Batch A.
 
 | ID | Requirement | Status | Evidence |
 |---|---|---|---|
-| 3.2.1 | Rows: photo, name, purchase price, sale price, margin %, exact stock (variants expand to one row each), stock value at cost | `PARTIAL` | `screens.js:663-680` renders photo/name, stock, editable sale and cost, and actions; variant products do expand one row per variant (`screens.js:563-577`). It does **not** display margin % or per-row stock value at cost. `report_inventory` computes both (`setup.sql:2034-2039`), but the inventory screen never calls it (`screens.js:1919-1925` calls it only from accounting). |
+| 3.2.1 | Rows: photo, name, purchase price, sale price, margin %, exact stock (variants expand to one row each), stock value at cost | `DONE` | `screens.js:680-690` resolves each row's price and computes `stock × cost` and the margin with `Calc.unitPrices` (same formula as `report_inventory`), and `screens.js:709-721` renders both in an `.inv-meta` line under the name. Variant products still expand one row per variant (`screens.js:563-577`). `report_inventory` keeps its own server-side copy for the accounting screen. Browser evidence: the row shows «حاشیه ۲۳.۱٪ · ارزش ۳۱٬۵۰۰٬۰۰۰ تومان» for 63 × 500000. |
 | 3.2.2 | Summary strip: total units, inventory value at cost, inventory value at sale price | `DONE` | `screens.js:593-620` sums units/cost/retail and renders the four stat boxes at `screens.js:615-619`. |
 | 3.2.3 | Inline purchase/sale price editing, including variant overrides; a price edit never changes existing orders | `DONE` | `screens.js:634-661` builds inline inputs and calls `DB.updatePrices`; `db.js:197-199` calls `update_prices`; `setup.sql:1660-1696` updates product or variant prices only. Order lines are snapshots written at `setup.sql:766-786`, so later price edits cannot change them. |
 | 3.2.4 | Stock actions in/out/adjust with a note; every change writes a `stock_movements` row with before/after | `DONE` | `screens.js:698-723` opens the action sheet with a note field and calls `DB.adjustStock`; `db.js:201-209` calls `adjust_stock`; `setup.sql:1699-1731` computes the delta and `setup.sql:307-351` writes `stock_before`/`stock_after` for every non-zero movement. |
-| 3.2.5 | Movement history per item and global, filterable by kind and date | `PARTIAL` | Per-item and global buttons exist (`screens.js:680`, `screens.js:689`) and both open `openHistory` (`screens.js:790-817`). The UI always requests `{ productId, variantId, limit: 300 }` (`screens.js:798`) and exposes no kind/date controls. `DB.movements` can filter kind/from/to (`db.js:215-227`), but that path is unused by the screen. |
-| 3.2.6 | Stocktake mode: type counted quantity for many items, see a difference column, apply all as `stocktake` movements in one transaction | `PARTIAL` | The mode exists (`screens.js:725-783`), collects counted quantities, highlights changed rows, and applies changed rows through one `stocktake_items` RPC (`screens.js:767-779`). There is no explicit difference column; the UI only shows current stock and a count of changed rows (`screens.js:748-759`). `setup.sql:1734-1777` writes each difference as `stocktake` inside the single RPC transaction. |
+| 3.2.5 | Movement history per item and global, filterable by kind and date | `DONE` | Per-item and global buttons still open `openHistory` (`screens.js:850-905`). It now renders kind/from/to controls (`screens.js:858-873`), requests one window at a time with `{ limit: 50, offset }` (`screens.js:900-905`), and appends a «نمایش موارد بیشتر» button while more rows exist — no silent 300-row cap. Rapid filter changes are sequenced so a stale response cannot overwrite the newest filter (`screens.js:891-909`). `DB.movements` (`db.js:215-235`) supports `kind`/`from`/`to` and explicit `limit`/`offset` paging. The kind labels were corrected to the real movement kinds `return_restock`/`cancel_restore` (`screens.js:845-848`). Browser evidence: first page 50 rows, load more reaches all 65 captured rows, kind `in` returns 50 all labelled «ورود», `cancel_restore` shows «لغو سفارش», and a future `from` date produces the empty state. |
+| 3.2.6 | Stocktake mode: type counted quantity for many items, see a difference column, apply all as `stocktake` movements in one transaction | `DONE` | The mode exists (`screens.js:776-829`), collects counted quantities, highlights changed rows, and now renders an explicit difference per row (`counted − current`) that updates as the user types (`screens.js:792-812`). It still applies changed rows through one `stocktake_items` RPC (`screens.js:820`). `setup.sql:1734-1777` writes each difference as `stocktake` inside the single RPC transaction. Browser evidence: entering current + 7 shows «+۷» with the positive tone. |
 | 3.2.7 | Low-stock list uses one global `low_stock_threshold` (default 3), editable in settings | `DONE` | Default seeded at `setup.sql:93-100`; the inventory filter uses it at `screens.js:584` and `screens.js:633`; the settings input saves it at `screens.js:2137` and `screens.js:2152`; `set_setting` validates it at `setup.sql:1789-1790`. |
 
 ### 3.3 سفارش جدید
@@ -99,7 +101,7 @@ Batch B and C, not Batch A.
 | 3.5.1 | Derived, read-only, grouped by the last 10 digits of the normalized phone | `DONE` | `list_customers` groups on `right(regexp_replace(normalize_digits(phone),'[^0-9]','','g'),10)` at `setup.sql:2064`; `DB.customers` calls that RPC at `db.js:346-348`; the UI has no write controls. |
 | 3.5.2 | Columns: name, phone, order count, total spent net of returns, average order, last order date | `DONE` | SQL returns exactly those fields at `setup.sql:2056-2062`, with `spent = sum(net − refunds)` at `setup.sql:2067-2068`; UI renders name, phone, order count, spent, average and last date at `screens.js:1696-1703`. |
 | 3.5.3 | Search | `DONE` | `screens.js:1682-1685` creates the search input; `screens.js:1690-1693` filters name/phone. |
-| 3.5.4 | Sort | `PARTIAL` | The RPC always sorts by `last_at desc` (`setup.sql:2062`). There is no user-visible sort control in `renderCustomersInside` (`screens.js:1679-1713`). |
+| 3.5.4 | Sort | `DONE` | `list_customers(p_sort text default 'last')` accepts `last`, `spent`, `orders`, `name` (and rejects anything else) at `setup.sql:2050-2085`; the old zero-arg overload is dropped first so re-applying `setup.sql` stays idempotent. `DB.customers(sort)` passes the parameter (`db.js:346-349`), and `renderCustomersInside` shows a sort `<select>` that refetches through the RPC (`screens.js:1915-1964`). `tests/products.sql` now asserts spend, order-count, name and invalid-sort behaviour. Browser evidence: choosing «بیشترین خرید» reorders through `list_customers('spent')`. |
 | 3.5.5 | CSV export | `DONE` | `screens.js:1668-1674` exports all customer rows through `UI.downloadCSV`; BOM at `ui.js:388-390`. |
 | 3.5.6 | Tapping a customer filters the orders list to that phone | `DONE` | `screens.js:1704-1708` switches to the orders segment and sets `S.ordersFilter.q` to the last 10 phone digits. |
 
@@ -184,25 +186,20 @@ edit-order can add/remove lines and switch cash↔mixed (3.4.7), deep links rout
 `?view=`/`?order=` on cold start, hash change and notification click (3.4.9), and the
 six-tab navigation/customers segment evidence was corrected (3.0.3, 3.4.12).
 
-Still open, for Batch B and C:
+Fixed during Batch B: inventory row margin/stock value (3.2.1), movement-history
+kind/date filters and real paging (3.2.5), stocktake difference column (3.2.6), and
+customer sort through the server RPC (3.5.4).
 
-1. **Inventory row information** — add margin % and per-row stock value at cost, or render
-   the existing `report_inventory` rows (`screens.js:663-680`, `setup.sql:2034-2039`).
-2. **Movement history filters** — expose the kind/date filters already supported by
-   `DB.movements`; remove the hard-coded 300-row cap or make it a paging control
-   (`screens.js:790-817`, `db.js:215-227`).
-3. **Stocktake difference column** — show `counted − current` per row in addition to the
-   changed-row highlight (`screens.js:725-783`).
-4. **Customer sort** — add a visible sort control; the RPC currently only sorts by
-   `last_at desc` (`screens.js:1679-1713`, `setup.sql:2062`).
-5. **Accounting KPI** — add the cost-of-goods tile using `sm.cogs`
+Still open, for Batch C only:
+
+1. **Accounting KPI** — add the cost-of-goods tile using `sm.cogs`
    (`screens.js:1949-1958`, `setup.sql:1860`).
-6. **Accounting charts** — render the four requested charts as inline SVG, add the
+2. **Accounting charts** — render the four requested charts as inline SVG, add the
    payment-method split, make profit-by-product a top-10 chart, and move the expense
    category aggregation to a server RPC (`screens.js:1937-2067`).
-7. **Product top list** — provide top-by-quantity and top-by-profit views with the top-10
+3. **Product top list** — provide top-by-quantity and top-by-profit views with the top-10
    limit (`screens.js:1967-2005`, `setup.sql:1921-1959`).
-8. **Per-table CSV** — add exports for expenses, receivables, inventory, slow movers, low
+4. **Per-table CSV** — add exports for expenses, receivables, inventory, slow movers, low
    stock and out of stock (`screens.js:1820-1829`, `1970`, `2120-2125`).
 
 ## Verification actually run
@@ -239,6 +236,39 @@ cold-start deep link (`?view=orders&order=o2`), the already-open notification re
 the six exact tab labels, the active customers segment, light theme, edit add/remove,
 cash→mixed and mixed→cash switching, filtered orders CSV, and the local `lib/pdfjs/`
 file returning HTTP 200.
+
+Batch B verification:
+
+```text
+node tools/capture-rpc-shapes.mjs
+captured 11 RPC results and 9 table shapes
+
+node tools/run-tests.mjs
+ALL PASSED — 211 checks
+
+node tools/run-sql-tests.mjs
+17/17 checks passed
+
+deno test supabase/functions/_shared/
+ok | 12 passed | 0 failed
+
+node tools/batch-a-browser.mjs      (Chrome CDP, 390×844, mocked DB)
+28/28 checks passed; consoleErrors=[] consoleWarnings=[] exceptions=[] logErrors=[]
+```
+
+The browser mock is no longer hand-written. `tools/capture-rpc-shapes.mjs` applies
+`setup.sql` on PGlite, seeds a deterministic catalog/orders/returns/movements/expenses
+set, and captures every read RPC plus the row shape of every table the screens touch
+into `tools/fixtures/rpc-shapes.json`. The smoke test loads that file and builds its
+mock DB from it. Two checks compare the mock payload keys with the captured keys:
+Batch A screens (orders, returns, catalog, settings, profiles, customers, notification
+status) — 8 payloads, 0 mismatches; Batch B screens (stock movements, expenses, the five
+report payloads, audit) — 8 payloads, 0 mismatches. The test also rejects any rendered
+`undefined`/`NaN` text on the Batch A screens.
+
+Batch B screenshots: `07-inventory-margin.png` (margin/value), `08-history-filters.png`
+(kind/date controls and the corrected `cancel_restore` label), `09-stocktake-diff.png`
+(`+۷` difference), `10-customer-sort.png` (server-side «بیشترین خرید»).
 
 Not executed (therefore **UNVERIFIED** here):
 

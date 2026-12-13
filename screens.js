@@ -18,6 +18,7 @@
     draft: null,
     ordersTab: 'orders',
     ordersFilter: { q: '', status: '', method: '', from: '', to: '', pinned: false },
+    customersSort: 'last',
     productsFilter: { q: '', kind: 'all' },
     inventoryFilter: { q: '', kind: 'all' },
     selected: {},
@@ -214,7 +215,7 @@
       DB.catalog(),
       DB.orders(800),
       DB.returns(),
-      DB.customers().catch(function () { return []; })
+      DB.customers(S.customersSort).catch(function () { return []; })
     ]);
     S.catalog = results[0];
     S.orders = results[1];
@@ -233,7 +234,7 @@
     var res = await Promise.all([
       DB.orders(800),
       DB.returns(),
-      DB.customers().catch(function () { return S.customers; })
+      DB.customers(S.customersSort).catch(function () { return S.customers; })
     ]);
     S.orders = res[0];
     S.returns = res[1];
@@ -678,6 +679,8 @@
         var st = stockOf(r.p, r.v);
         var low = st <= Number((S.settings && S.settings.low_stock_threshold) || 3);
         var resolved = Calc.resolvePrice(r.p, r.v);
+        var stockValue = st * (Number(resolved.cost) || 0);
+        var margin = Calc.unitPrices(resolved.sale, resolved.cost, S.settings).margin;
         var saleValue = r.v ? (r.v.sale_price == null ? '' : plain(r.v.sale_price)) : plain(r.p.sale_price);
         var costValue = r.v ? (r.v.purchase_price == null ? '' : plain(r.v.purchase_price)) : plain(r.p.purchase_price);
         var saleI = input({ value: saleValue, inputmode: 'numeric', dir: 'ltr',
@@ -712,7 +715,9 @@
             E('div', { class: 'inv-names' },
               showProduct ? E('strong', { text: r.p.name }) : null,
               r.v ? E('span', { class: r.v.archived ? 'muted' : 'variant-name', text: r.v.name + (r.v.archived ? ' (آرشیو)' : '') }) : null,
-              showProduct ? E('span', { class: 'muted tiny', text: productHasVariants(r.p) ? 'محصول نوع‌دار' : 'محصول ساده' }) : null)),
+              showProduct ? E('span', { class: 'muted tiny', text: productHasVariants(r.p) ? 'محصول نوع‌دار' : 'محصول ساده' }) : null,
+              E('span', { class: 'inv-meta',
+                text: 'حاشیه ' + fa(margin) + '٪ · ارزش ' + money(stockValue) }))),
           E('div', { class: 'inv-stock' },
             E('span', { class: 'stock-num' + (st <= 0 ? ' zero' : low ? ' low' : ''), text: fa(st) }),
             E('span', { class: 'muted tiny', text: 'عدد' })),
@@ -784,10 +789,17 @@
     var inputs = {};
     entries.forEach(function (ent, i) {
       var inp = input({ inputmode: 'numeric', dir: 'ltr', value: String(ent.counted), class: 'stocktake-input' });
+      var diff = E('span', { class: 'stocktake-diff tiny' });
+      function paintDiff() {
+        var d = ent.counted - ent.current;
+        diff.textContent = d === 0 ? '—' : (d > 0 ? '+' : '') + fa(d);
+        diff.className = 'stocktake-diff tiny ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted');
+      }
       inp.addEventListener('input', function () {
         var n = UI.parseInt10(inp.value);
         ent.counted = n == null || n < 0 ? 0 : n;
         inp.classList.toggle('changed', ent.counted !== ent.current);
+        paintDiff();
         countChanged();
       });
       inputs[i] = inp;
@@ -795,7 +807,9 @@
         E('span', { class: 'grow' }, E('strong', { text: ent.p.name }),
           ent.v ? E('span', { class: 'muted', text: ' / ' + ent.v.name }) : null),
         E('span', { class: 'muted', text: 'فعلی: ' + fa(ent.current) }),
+        diff,
         inp));
+      paintDiff();
     });
     var summary = E('p', { class: 'muted' });
     function countChanged() {
@@ -830,36 +844,78 @@
 
   function movementKind(k) {
     return ({ sale: 'فروش', in: 'ورود', out: 'خروج', adjust: 'اصلاح', stocktake: 'انبارگردانی',
-      return: 'مرجوعی', cancel: 'لغو سفارش' })[k] || k;
+      return_restock: 'مرجوعی', cancel_restore: 'لغو سفارش' })[k] || k;
   }
 
   function openHistory(p, v) {
+    var PAGE = 50;
+    var filter = { kind: '', from: '', to: '' };
+    var offset = 0;
+    var reqSeq = 0;
     var body = E('div', { class: 'modal-body' });
     body.appendChild(E('p', { class: 'muted', text: p ? productLabel(p, v) : 'همه حرکات اخیر' }));
+
+    var kind = select([
+      { value: '', label: 'همه انواع' },
+      { value: 'sale', label: 'فروش' },
+      { value: 'in', label: 'ورود' },
+      { value: 'out', label: 'خروج' },
+      { value: 'adjust', label: 'اصلاح' },
+      { value: 'stocktake', label: 'انبارگردانی' },
+      { value: 'return_restock', label: 'مرجوعی' },
+      { value: 'cancel_restore', label: 'لغو سفارش' }
+    ], filter.kind);
+    var from = input({ type: 'date', dir: 'ltr' });
+    var to = input({ type: 'date', dir: 'ltr' });
+    body.appendChild(E('div', { class: 'filters' },
+      field('نوع حرکت', kind), field('از تاریخ', from), field('تا تاریخ', to)));
+
     var tbl = E('div', { class: 'movement-list' });
+    var more = addBtn('نمایش موارد بیشتر', '', 'ghost small', function () { load(false); });
+    more.hidden = true;
     body.appendChild(tbl);
+    body.appendChild(more);
+
+    function renderRow(m) {
+      var prod = productById(m.product_id);
+      var vv = prod && m.variant_id ? variantById(prod, m.variant_id) : null;
+      tbl.appendChild(E('div', { class: 'movement-row' },
+        E('div', { class: 'grow' },
+          E('strong', { text: movementKind(m.kind) + (prod ? ' — ' + productLabel(prod, vv) : '') }),
+          E('span', { class: 'muted tiny', text: dateTime(m.created_at) + (m.note ? ' · ' + m.note : '') })),
+        E('span', { class: 'delta ' + (Number(m.delta) < 0 ? 'neg' : 'pos'),
+          text: (Number(m.delta) > 0 ? '+' : '') + fa(m.delta) }),
+        E('span', { class: 'muted tiny', text: fa(m.stock_before) + ' ← ' + fa(m.stock_after) })));
+    }
+
+    function load(reset) {
+      var seq = ++reqSeq;
+      if (reset) { offset = 0; clear(tbl); tbl.textContent = 'در حال بارگذاری…'; }
+      DB.movements({
+        productId: p ? p.id : null, variantId: v ? v.id : null,
+        kind: filter.kind || null, from: filter.from || null, to: filter.to || null,
+        limit: PAGE, offset: offset
+      }).then(function (rows) {
+        if (seq !== reqSeq) return;   /* a newer filter replaced this request */
+        if (reset) clear(tbl);
+        rows.forEach(renderRow);
+        offset += rows.length;
+        more.hidden = rows.length < PAGE;
+        if (!rows.length && reset) tbl.appendChild(UI.emptyState('حرکتی ثبت نشده', 'فیلتر را عوض کنید.'));
+      }).catch(function (e) {
+        if (seq !== reqSeq) return;
+        if (reset) { clear(tbl); tbl.appendChild(E('p', { class: 'form-error', text: UI.errMessage(e) })); }
+        more.hidden = true;
+      });
+    }
+
+    kind.addEventListener('change', function () { filter.kind = kind.value; load(true); });
+    from.addEventListener('change', function () { filter.from = from.value; load(true); });
+    to.addEventListener('change', function () { filter.to = to.value; load(true); });
+
     sheet({ title: 'تاریخچه موجودی', cls: 'wide', body: body,
       actions: [{ label: 'بستن', value: null }] });
-    tbl.textContent = 'در حال بارگذاری…';
-    DB.movements({ productId: p ? p.id : null, variantId: v ? v.id : null, limit: 300 })
-      .then(function (rows) {
-        clear(tbl);
-        if (!rows.length) { tbl.appendChild(UI.emptyState('حرکتی ثبت نشده', '')); return; }
-        rows.forEach(function (m) {
-          var prod = productById(m.product_id);
-          var vv = prod && m.variant_id ? variantById(prod, m.variant_id) : null;
-          tbl.appendChild(E('div', { class: 'movement-row' },
-            E('div', { class: 'grow' },
-              E('strong', { text: movementKind(m.kind) + (prod ? ' — ' + productLabel(prod, vv) : '') }),
-              E('span', { class: 'muted tiny', text: dateTime(m.created_at) + (m.note ? ' · ' + m.note : '') })),
-            E('span', { class: 'delta ' + (Number(m.delta) < 0 ? 'neg' : 'pos'),
-              text: (Number(m.delta) > 0 ? '+' : '') + fa(m.delta) }),
-            E('span', { class: 'muted tiny', text: fa(m.stock_before) + ' ← ' + fa(m.stock_after) })));
-        });
-      }).catch(function (e) {
-        clear(tbl);
-        tbl.appendChild(E('p', { class: 'form-error', text: UI.errMessage(e) }));
-      });
+    load(true);
   }
 
   /* ------------------------------------------------------------ new order */
@@ -1858,9 +1914,16 @@
     var box = E('div', { class: 'customers-view' });
     host.appendChild(box);
     var search = input({ type: 'search', placeholder: 'جستجوی نام یا تلفن…' });
+    var sort = select([
+      { value: 'last', label: 'جدیدترین' },
+      { value: 'spent', label: 'بیشترین خرید' },
+      { value: 'orders', label: 'بیشترین سفارش' },
+      { value: 'name', label: 'نام' }
+    ], S.customersSort);
     var list = E('div', { class: 'customer-list' });
     box.appendChild(E('div', { class: 'filters' },
-      E('div', { class: 'search-wrap' }, E('span', { class: 'search-ico', html: SVG.search }), search)));
+      E('div', { class: 'search-wrap' }, E('span', { class: 'search-ico', html: SVG.search }), search),
+      sort));
     box.appendChild(list);
 
     function paint() {
@@ -1887,6 +1950,17 @@
       });
     }
     search.addEventListener('input', debounce(paint, 140));
+    sort.addEventListener('change', function () {
+      S.customersSort = sort.value;
+      list.textContent = 'در حال بارگذاری…';
+      DB.customers(S.customersSort).then(function (rows) {
+        S.customers = rows || [];
+        paint();
+      }).catch(function (e) {
+        clear(list);
+        list.appendChild(E('p', { class: 'form-error', text: UI.errMessage(e) }));
+      });
+    });
     paint();
   }
 

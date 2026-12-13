@@ -215,15 +215,23 @@
   DB.movements = function (filter) {
     filter = filter || {};
     var select = '*';
-    return fetchAll('stock_movements', select, 'created_at', false, function (q) {
+    function build(q) {
       if (filter.productId) q = q.eq('product_id', filter.productId);
       if (filter.variantId) q = q.eq('variant_id', filter.variantId);
       if (filter.kind) q = q.eq('kind', filter.kind);
       if (filter.from) q = q.gte('created_at', filter.from + 'T00:00:00');
       if (filter.to) q = q.lte('created_at', filter.to + 'T23:59:59');
-      if (filter.limit) q = q.limit(filter.limit);
       return q;
-    });
+    }
+    if (filter.limit) {
+      /* A caller-managed window: no silent cap, the caller pages explicitly. */
+      var limit = Math.max(1, Math.floor(filter.limit));
+      var offset = Math.max(0, Math.floor(Number(filter.offset) || 0));
+      var q = build(App.supabase.from('stock_movements').select(select)
+        .order('created_at', { ascending: false }).range(offset, offset + limit - 1));
+      return unwrap(q).then(function (res) { return res.data || []; });
+    }
+    return fetchAll('stock_movements', select, 'created_at', false, build);
   };
 
   /* ---------------------------------------------------------------- orders */
@@ -343,8 +351,8 @@
 
   /* ------------------------------------------------------------ customers */
 
-  DB.customers = function () {
-    return DB.rpc('list_customers');
+  DB.customers = function (sort) {
+    return DB.rpc('list_customers', sort ? { p_sort: sort } : {});
   };
 
   /* -------------------------------------------------------------- expenses */

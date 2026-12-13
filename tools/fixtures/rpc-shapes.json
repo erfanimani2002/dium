@@ -1,0 +1,1936 @@
+{
+  "generated_at": "2026-12-13T21:50:07.278Z",
+  "ids": {
+    "p1": "11111111-0000-0000-0000-000000000001",
+    "p2": "11111111-0000-0000-0000-000000000002",
+    "v2a": "11111111-0000-0000-0000-00000000000a",
+    "v2b": "11111111-0000-0000-0000-00000000000b",
+    "o1": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+    "o2": "d64828fc-9185-4612-8c96-87fb2ee9c01b",
+    "o3": "d6cf02f6-f170-4ffb-aecd-34349c250bba"
+  },
+  "rpc": {
+    "list_customers": [
+      {
+        "avg": 0,
+        "name": "مشتری سه",
+        "phone": "9120000003",
+        "spent": 0,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.213+00:00"
+      },
+      {
+        "avg": 400000,
+        "name": "مشتری دو",
+        "phone": "9120000002",
+        "spent": 400000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.208+00:00"
+      },
+      {
+        "avg": 650000,
+        "name": "مشتری یک",
+        "phone": "9120000001",
+        "spent": 650000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.195+00:00"
+      }
+    ],
+    "list_customers.spent": [
+      {
+        "avg": 650000,
+        "name": "مشتری یک",
+        "phone": "9120000001",
+        "spent": 650000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.195+00:00"
+      },
+      {
+        "avg": 400000,
+        "name": "مشتری دو",
+        "phone": "9120000002",
+        "spent": 400000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.208+00:00"
+      },
+      {
+        "avg": 0,
+        "name": "مشتری سه",
+        "phone": "9120000003",
+        "spent": 0,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.213+00:00"
+      }
+    ],
+    "list_customers.orders": [
+      {
+        "avg": 0,
+        "name": "مشتری سه",
+        "phone": "9120000003",
+        "spent": 0,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.213+00:00"
+      },
+      {
+        "avg": 400000,
+        "name": "مشتری دو",
+        "phone": "9120000002",
+        "spent": 400000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.208+00:00"
+      },
+      {
+        "avg": 650000,
+        "name": "مشتری یک",
+        "phone": "9120000001",
+        "spent": 650000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.195+00:00"
+      }
+    ],
+    "list_customers.name": [
+      {
+        "avg": 400000,
+        "name": "مشتری دو",
+        "phone": "9120000002",
+        "spent": 400000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.208+00:00"
+      },
+      {
+        "avg": 0,
+        "name": "مشتری سه",
+        "phone": "9120000003",
+        "spent": 0,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.213+00:00"
+      },
+      {
+        "avg": 650000,
+        "name": "مشتری یک",
+        "phone": "9120000001",
+        "spent": 650000,
+        "orders": 1,
+        "last_at": "2026-12-13T21:50:07.195+00:00"
+      }
+    ],
+    "report_summary": {
+      "cogs": 800000,
+      "margin": 23.8,
+      "expenses": 50000,
+      "avg_order": 350000,
+      "net_sales": 1050000,
+      "net_profit": 200000,
+      "order_count": 3,
+      "gross_profit": 250000,
+      "returns_total": 200000,
+      "inventory_cost": 33880000,
+      "inventory_sale": 44170000,
+      "oldest_age_days": 0,
+      "receivable_count": 1,
+      "snapp_receivable": 240000
+    },
+    "report_series": [
+      {
+        "bucket": "2026-12-01",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-02",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-03",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-04",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-05",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-06",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-07",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-08",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-09",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-10",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-11",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-12",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-13",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-14",
+        "orders": 3,
+        "profit": 250000,
+        "net_sales": 1050000
+      },
+      {
+        "bucket": "2026-12-15",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-16",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-17",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-18",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-19",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-20",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-21",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-22",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-23",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-24",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-25",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-26",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-27",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-28",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-29",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-30",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      },
+      {
+        "bucket": "2026-12-31",
+        "orders": 0,
+        "profit": 0,
+        "net_sales": 0
+      }
+    ],
+    "report_products": {
+      "top": [
+        {
+          "qty": 2,
+          "name": "سرم ویتامین سی / ۳۰ میلی‌لیتر",
+          "sales": 400000,
+          "profit": 100000
+        },
+        {
+          "qty": 1,
+          "name": "کرم مرطوب‌کننده",
+          "sales": 650000,
+          "profit": 150000
+        }
+      ],
+      "slow": [],
+      "low_stock": [],
+      "out_of_stock": []
+    },
+    "report_receivables": {
+      "not_arrived": {
+        "count": 2,
+        "amount": 1040000
+      },
+      "ready_to_ship": {
+        "count": 0,
+        "amount": 0
+      },
+      "awaiting_snapp": {
+        "count": 1,
+        "amount": 240000,
+        "oldest_days": 0
+      },
+      "tracking_missing": {
+        "count": 0
+      }
+    },
+    "report_inventory": {
+      "rows": [
+        {
+          "cost": 150000,
+          "name": "سرم ویتامین سی",
+          "sale": 200000,
+          "stock": 3,
+          "margin": 25,
+          "photo_path": "",
+          "product_id": "11111111-0000-0000-0000-000000000002",
+          "variant_id": "11111111-0000-0000-0000-00000000000a",
+          "variant_name": "۳۰ میلی‌لیتر"
+        },
+        {
+          "cost": 190000,
+          "name": "سرم ویتامین سی",
+          "sale": 260000,
+          "stock": 4,
+          "margin": 26.9,
+          "photo_path": "",
+          "product_id": "11111111-0000-0000-0000-000000000002",
+          "variant_id": "11111111-0000-0000-0000-00000000000b",
+          "variant_name": "۵۰ میلی‌لیتر"
+        },
+        {
+          "cost": 500000,
+          "name": "کرم مرطوب‌کننده",
+          "sale": 650000,
+          "stock": 63,
+          "margin": 23.1,
+          "photo_path": "",
+          "product_id": "11111111-0000-0000-0000-000000000001",
+          "variant_id": null,
+          "variant_name": null
+        }
+      ],
+      "units": 70,
+      "value_cost": 32710000,
+      "value_sale": 42590000
+    },
+    "my_notification_status": {
+      "push_devices": 0,
+      "telegram_connected": false
+    },
+    "admin_list_audit": [
+      {
+        "at": "2026-12-13T21:50:07.251+00:00",
+        "id": 1,
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "after": {
+          "id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+          "net": 650000,
+          "sub": 650000,
+          "cogs": 500000,
+          "note": "ویرایش آزمایشی",
+          "items": [
+            {
+              "qty": 1,
+              "cost": 500000,
+              "name": "کرم مرطوب‌کننده",
+              "sale": 650000,
+              "product_id": "11111111-0000-0000-0000-000000000001",
+              "variant_id": null,
+              "variant_name": null
+            }
+          ],
+          "phone": "09120000001",
+          "total": 840000,
+          "method": "cash",
+          "payout": 840000,
+          "pinned": false,
+          "profit": 150000,
+          "status": "new",
+          "address": "تهران، خیابان اول",
+          "customer": "مشتری یک",
+          "discount": 0,
+          "pin_note": "",
+          "tracking": "",
+          "pinned_at": null,
+          "snapp_fee": 0,
+          "created_at": "2026-12-13T21:50:07.195+00:00",
+          "last_actor": "11111111-1111-1111-1111-111111111111",
+          "snapp_part": 0,
+          "cash_charge": 840000,
+          "postal_code": "1234567890",
+          "fee_in_snapp": true,
+          "shipping_fee": 190000,
+          "snapp_charge": 0,
+          "rounding_step": 5000,
+          "snapp_deposit": 0,
+          "status_history": [
+            {
+              "at": "2026-12-13T21:50:07.195+00:00",
+              "by": "11111111-1111-1111-1111-111111111111",
+              "status": "new"
+            }
+          ],
+          "stock_restored": false,
+          "shipping_method": "post",
+          "tg_channel_hash": null,
+          "snapp_multiplier": 1.15,
+          "tg_channel_msg_id": null,
+          "tracking_reminded_at": null,
+          "shipping_payment_method": "cash"
+        },
+        "action": "update",
+        "before": {
+          "id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+          "net": 650000,
+          "sub": 650000,
+          "cogs": 500000,
+          "note": "",
+          "items": [
+            {
+              "qty": 1,
+              "cost": 500000,
+              "name": "کرم مرطوب‌کننده",
+              "sale": 650000,
+              "product_id": "11111111-0000-0000-0000-000000000001",
+              "variant_id": null,
+              "variant_name": null
+            }
+          ],
+          "phone": "09120000001",
+          "total": 840000,
+          "method": "cash",
+          "payout": 840000,
+          "pinned": false,
+          "profit": 150000,
+          "status": "new",
+          "address": "تهران، خیابان اول",
+          "customer": "مشتری یک",
+          "discount": 0,
+          "pin_note": "",
+          "tracking": "",
+          "pinned_at": null,
+          "snapp_fee": 0,
+          "created_at": "2026-12-13T21:50:07.195+00:00",
+          "last_actor": "11111111-1111-1111-1111-111111111111",
+          "snapp_part": 0,
+          "cash_charge": 840000,
+          "postal_code": "1234567890",
+          "fee_in_snapp": true,
+          "shipping_fee": 190000,
+          "snapp_charge": 0,
+          "rounding_step": 5000,
+          "snapp_deposit": 0,
+          "status_history": [
+            {
+              "at": "2026-12-13T21:50:07.195+00:00",
+              "by": "11111111-1111-1111-1111-111111111111",
+              "status": "new"
+            }
+          ],
+          "stock_restored": false,
+          "shipping_method": "post",
+          "tg_channel_hash": null,
+          "snapp_multiplier": 1.15,
+          "tg_channel_msg_id": null,
+          "tracking_reminded_at": null,
+          "shipping_payment_method": "cash"
+        },
+        "entity": "order",
+        "entity_id": "b5b1562b-514f-49da-b342-58e6c9c92d22"
+      }
+    ]
+  },
+  "tables": {
+    "products": [
+      {
+        "id": "11111111-0000-0000-0000-000000000001",
+        "name": "کرم مرطوب‌کننده",
+        "stock": 63,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T21:50:07.19+00:00",
+        "photo_path": "",
+        "sale_price": 650000,
+        "sort_order": 0,
+        "updated_at": "2026-12-13T21:50:07.251+00:00",
+        "purchase_price": 500000,
+        "manual_unavailable": false
+      },
+      {
+        "id": "11111111-0000-0000-0000-000000000002",
+        "name": "سرم ویتامین سی",
+        "stock": 7,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T21:50:07.19+00:00",
+        "photo_path": "",
+        "sale_price": 200000,
+        "sort_order": 1,
+        "updated_at": "2026-12-13T21:50:07.223+00:00",
+        "purchase_price": 150000,
+        "manual_unavailable": false
+      }
+    ],
+    "product_variants": [
+      {
+        "id": "11111111-0000-0000-0000-00000000000a",
+        "name": "۳۰ میلی‌لیتر",
+        "stock": 3,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T21:50:07.19+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000002",
+        "sale_price": null,
+        "sort_order": 0,
+        "purchase_price": null
+      },
+      {
+        "id": "11111111-0000-0000-0000-00000000000b",
+        "name": "۵۰ میلی‌لیتر",
+        "stock": 4,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T21:50:07.19+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000002",
+        "sale_price": 260000,
+        "sort_order": 1,
+        "purchase_price": 190000
+      }
+    ],
+    "orders": [
+      {
+        "id": "47200bd0-2f6d-4a1d-912d-9ddf67f90b73",
+        "net": 650000,
+        "sub": 650000,
+        "cogs": 500000,
+        "note": "",
+        "items": [
+          {
+            "qty": 1,
+            "cost": 500000,
+            "name": "کرم مرطوب‌کننده",
+            "sale": 650000,
+            "product_id": "11111111-0000-0000-0000-000000000001",
+            "variant_id": null,
+            "variant_name": null
+          }
+        ],
+        "phone": "09120000003",
+        "total": 650000,
+        "method": "cash",
+        "payout": 650000,
+        "pinned": false,
+        "profit": 150000,
+        "status": "cancelled",
+        "address": "اصفهان، خیابان سوم",
+        "customer": "مشتری سه",
+        "discount": 0,
+        "pin_note": "",
+        "tracking": "",
+        "pinned_at": null,
+        "snapp_fee": 0,
+        "created_at": "2026-12-13T21:50:07.218+00:00",
+        "last_actor": "11111111-1111-1111-1111-111111111111",
+        "snapp_part": 0,
+        "cash_charge": 650000,
+        "postal_code": "1234567892",
+        "fee_in_snapp": true,
+        "shipping_fee": 0,
+        "snapp_charge": 0,
+        "rounding_step": 5000,
+        "snapp_deposit": 0,
+        "status_history": [
+          {
+            "at": "2026-12-13T21:50:07.218+00:00",
+            "by": "11111111-1111-1111-1111-111111111111",
+            "status": "new"
+          },
+          {
+            "at": "2026-12-13T21:50:07.221+00:00",
+            "by": "11111111-1111-1111-1111-111111111111",
+            "note": null,
+            "status": "cancelled"
+          }
+        ],
+        "stock_restored": true,
+        "shipping_method": "courier",
+        "tg_channel_hash": null,
+        "snapp_multiplier": 1.15,
+        "tg_channel_msg_id": null,
+        "tracking_reminded_at": null,
+        "shipping_payment_method": "cash"
+      },
+      {
+        "id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+        "net": 650000,
+        "sub": 650000,
+        "cogs": 500000,
+        "note": "ویرایش آزمایشی",
+        "items": [
+          {
+            "qty": 1,
+            "cost": 500000,
+            "name": "کرم مرطوب‌کننده",
+            "sale": 650000,
+            "product_id": "11111111-0000-0000-0000-000000000001",
+            "variant_id": null,
+            "variant_name": null
+          }
+        ],
+        "phone": "09120000001",
+        "total": 840000,
+        "method": "cash",
+        "payout": 840000,
+        "pinned": false,
+        "profit": 150000,
+        "status": "new",
+        "address": "تهران، خیابان اول",
+        "customer": "مشتری یک",
+        "discount": 0,
+        "pin_note": "",
+        "tracking": "",
+        "pinned_at": null,
+        "snapp_fee": 0,
+        "created_at": "2026-12-13T21:50:07.195+00:00",
+        "last_actor": "11111111-1111-1111-1111-111111111111",
+        "snapp_part": 0,
+        "cash_charge": 840000,
+        "postal_code": "1234567890",
+        "fee_in_snapp": true,
+        "shipping_fee": 190000,
+        "snapp_charge": 0,
+        "rounding_step": 5000,
+        "snapp_deposit": 0,
+        "status_history": [
+          {
+            "at": "2026-12-13T21:50:07.195+00:00",
+            "by": "11111111-1111-1111-1111-111111111111",
+            "status": "new"
+          }
+        ],
+        "stock_restored": false,
+        "shipping_method": "post",
+        "tg_channel_hash": null,
+        "snapp_multiplier": 1.15,
+        "tg_channel_msg_id": null,
+        "tracking_reminded_at": null,
+        "shipping_payment_method": "cash"
+      },
+      {
+        "id": "d64828fc-9185-4612-8c96-87fb2ee9c01b",
+        "net": 400000,
+        "sub": 400000,
+        "cogs": 300000,
+        "note": "",
+        "items": [
+          {
+            "qty": 2,
+            "cost": 150000,
+            "name": "سرم ویتامین سی",
+            "sale": 200000,
+            "product_id": "11111111-0000-0000-0000-000000000002",
+            "variant_id": "11111111-0000-0000-0000-00000000000a",
+            "variant_name": "۳۰ میلی‌لیتر"
+          }
+        ],
+        "phone": "09120000002",
+        "total": 436000,
+        "method": "mixed",
+        "payout": 400000,
+        "pinned": false,
+        "profit": 100000,
+        "status": "awaiting_snapp",
+        "address": "کرج، خیابان دوم",
+        "customer": "مشتری دو",
+        "discount": 0,
+        "pin_note": "",
+        "tracking": "1234567890123",
+        "pinned_at": null,
+        "snapp_fee": 36000,
+        "created_at": "2026-12-13T21:50:07.208+00:00",
+        "last_actor": "11111111-1111-1111-1111-111111111111",
+        "snapp_part": 276000,
+        "cash_charge": 160000,
+        "postal_code": "1234567891",
+        "fee_in_snapp": true,
+        "shipping_fee": 0,
+        "snapp_charge": 276000,
+        "rounding_step": 5000,
+        "snapp_deposit": 240000,
+        "status_history": [
+          {
+            "at": "2026-12-13T21:50:07.208+00:00",
+            "by": "11111111-1111-1111-1111-111111111111",
+            "status": "awaiting_snapp"
+          }
+        ],
+        "stock_restored": false,
+        "shipping_method": "courier",
+        "tg_channel_hash": null,
+        "snapp_multiplier": 1.15,
+        "tg_channel_msg_id": null,
+        "tracking_reminded_at": null,
+        "shipping_payment_method": "cash"
+      },
+      {
+        "id": "d6cf02f6-f170-4ffb-aecd-34349c250bba",
+        "net": 200000,
+        "sub": 200000,
+        "cogs": 150000,
+        "note": "",
+        "items": [
+          {
+            "qty": 1,
+            "cost": 150000,
+            "name": "سرم ویتامین سی",
+            "sale": 200000,
+            "product_id": "11111111-0000-0000-0000-000000000002",
+            "variant_id": "11111111-0000-0000-0000-00000000000a",
+            "variant_name": "۳۰ میلی‌لیتر"
+          }
+        ],
+        "phone": "09120000003",
+        "total": 200000,
+        "method": "cash",
+        "payout": 200000,
+        "pinned": false,
+        "profit": 50000,
+        "status": "new",
+        "address": "اصفهان، خیابان سوم",
+        "customer": "مشتری سه",
+        "discount": 0,
+        "pin_note": "",
+        "tracking": "",
+        "pinned_at": null,
+        "snapp_fee": 0,
+        "created_at": "2026-12-13T21:50:07.213+00:00",
+        "last_actor": "11111111-1111-1111-1111-111111111111",
+        "snapp_part": 0,
+        "cash_charge": 200000,
+        "postal_code": "1234567892",
+        "fee_in_snapp": true,
+        "shipping_fee": 0,
+        "snapp_charge": 0,
+        "rounding_step": 5000,
+        "snapp_deposit": 0,
+        "status_history": [
+          {
+            "at": "2026-12-13T21:50:07.213+00:00",
+            "by": "11111111-1111-1111-1111-111111111111",
+            "status": "new"
+          }
+        ],
+        "stock_restored": false,
+        "shipping_method": "courier",
+        "tg_channel_hash": null,
+        "snapp_multiplier": 1.15,
+        "tg_channel_msg_id": null,
+        "tracking_reminded_at": null,
+        "shipping_payment_method": "cash"
+      }
+    ],
+    "order_returns": [
+      {
+        "id": "32bf4de5-cdb8-4b75-87ad-db574f2a5b06",
+        "note": "مرجوعی آزمایشی",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "lines": [
+          {
+            "qty": 1,
+            "restock": true,
+            "item_index": 0
+          }
+        ],
+        "voided": false,
+        "order_id": "d6cf02f6-f170-4ffb-aecd-34349c250bba",
+        "voided_at": null,
+        "created_at": "2026-12-13T21:50:07.223+00:00",
+        "restock_cogs": 150000,
+        "refund_amount": 200000,
+        "refund_method": "cash"
+      }
+    ],
+    "stock_movements": [
+      {
+        "id": 1,
+        "kind": "sale",
+        "note": "",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": -1,
+        "order_id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.195+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 7,
+        "stock_before": 8
+      },
+      {
+        "id": 2,
+        "kind": "sale",
+        "note": "",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": -2,
+        "order_id": "d64828fc-9185-4612-8c96-87fb2ee9c01b",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.208+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000002",
+        "variant_id": "11111111-0000-0000-0000-00000000000a",
+        "stock_after": 3,
+        "stock_before": 5
+      },
+      {
+        "id": 3,
+        "kind": "sale",
+        "note": "",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": -1,
+        "order_id": "d6cf02f6-f170-4ffb-aecd-34349c250bba",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.213+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000002",
+        "variant_id": "11111111-0000-0000-0000-00000000000a",
+        "stock_after": 2,
+        "stock_before": 3
+      },
+      {
+        "id": 4,
+        "kind": "sale",
+        "note": "",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": -1,
+        "order_id": "47200bd0-2f6d-4a1d-912d-9ddf67f90b73",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.218+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 6,
+        "stock_before": 7
+      },
+      {
+        "id": 5,
+        "kind": "cancel_restore",
+        "note": "لغو سفارش",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": "47200bd0-2f6d-4a1d-912d-9ddf67f90b73",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.221+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 7,
+        "stock_before": 6
+      },
+      {
+        "id": 6,
+        "kind": "return_restock",
+        "note": "مرجوعی",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": "d6cf02f6-f170-4ffb-aecd-34349c250bba",
+        "return_id": "32bf4de5-cdb8-4b75-87ad-db574f2a5b06",
+        "created_at": "2026-12-13T21:50:07.223+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000002",
+        "variant_id": "11111111-0000-0000-0000-00000000000a",
+        "stock_after": 3,
+        "stock_before": 2
+      },
+      {
+        "id": 7,
+        "kind": "stocktake",
+        "note": "انبارگردانی",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 2,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.226+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 9,
+        "stock_before": 7
+      },
+      {
+        "id": 8,
+        "kind": "in",
+        "note": "ورود آزمایشی 1",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.227+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 10,
+        "stock_before": 9
+      },
+      {
+        "id": 9,
+        "kind": "in",
+        "note": "ورود آزمایشی 2",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.228+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 11,
+        "stock_before": 10
+      },
+      {
+        "id": 10,
+        "kind": "in",
+        "note": "ورود آزمایشی 3",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.228+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 12,
+        "stock_before": 11
+      },
+      {
+        "id": 11,
+        "kind": "in",
+        "note": "ورود آزمایشی 4",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.229+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 13,
+        "stock_before": 12
+      },
+      {
+        "id": 12,
+        "kind": "in",
+        "note": "ورود آزمایشی 5",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.229+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 14,
+        "stock_before": 13
+      },
+      {
+        "id": 13,
+        "kind": "in",
+        "note": "ورود آزمایشی 6",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.23+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 15,
+        "stock_before": 14
+      },
+      {
+        "id": 14,
+        "kind": "in",
+        "note": "ورود آزمایشی 7",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.23+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 16,
+        "stock_before": 15
+      },
+      {
+        "id": 15,
+        "kind": "in",
+        "note": "ورود آزمایشی 8",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.231+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 17,
+        "stock_before": 16
+      },
+      {
+        "id": 16,
+        "kind": "in",
+        "note": "ورود آزمایشی 9",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.231+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 18,
+        "stock_before": 17
+      },
+      {
+        "id": 17,
+        "kind": "in",
+        "note": "ورود آزمایشی 10",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.231+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 19,
+        "stock_before": 18
+      },
+      {
+        "id": 18,
+        "kind": "in",
+        "note": "ورود آزمایشی 11",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.232+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 20,
+        "stock_before": 19
+      },
+      {
+        "id": 19,
+        "kind": "in",
+        "note": "ورود آزمایشی 12",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.232+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 21,
+        "stock_before": 20
+      },
+      {
+        "id": 20,
+        "kind": "in",
+        "note": "ورود آزمایشی 13",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.232+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 22,
+        "stock_before": 21
+      },
+      {
+        "id": 21,
+        "kind": "in",
+        "note": "ورود آزمایشی 14",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.233+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 23,
+        "stock_before": 22
+      },
+      {
+        "id": 22,
+        "kind": "in",
+        "note": "ورود آزمایشی 15",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.233+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 24,
+        "stock_before": 23
+      },
+      {
+        "id": 23,
+        "kind": "in",
+        "note": "ورود آزمایشی 16",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.234+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 25,
+        "stock_before": 24
+      },
+      {
+        "id": 24,
+        "kind": "in",
+        "note": "ورود آزمایشی 17",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.234+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 26,
+        "stock_before": 25
+      },
+      {
+        "id": 25,
+        "kind": "in",
+        "note": "ورود آزمایشی 18",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.235+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 27,
+        "stock_before": 26
+      },
+      {
+        "id": 26,
+        "kind": "in",
+        "note": "ورود آزمایشی 19",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.235+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 28,
+        "stock_before": 27
+      },
+      {
+        "id": 27,
+        "kind": "in",
+        "note": "ورود آزمایشی 20",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.235+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 29,
+        "stock_before": 28
+      },
+      {
+        "id": 28,
+        "kind": "in",
+        "note": "ورود آزمایشی 21",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.236+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 30,
+        "stock_before": 29
+      },
+      {
+        "id": 29,
+        "kind": "in",
+        "note": "ورود آزمایشی 22",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.236+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 31,
+        "stock_before": 30
+      },
+      {
+        "id": 30,
+        "kind": "in",
+        "note": "ورود آزمایشی 23",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.236+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 32,
+        "stock_before": 31
+      },
+      {
+        "id": 31,
+        "kind": "in",
+        "note": "ورود آزمایشی 24",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.237+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 33,
+        "stock_before": 32
+      },
+      {
+        "id": 32,
+        "kind": "in",
+        "note": "ورود آزمایشی 25",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.237+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 34,
+        "stock_before": 33
+      },
+      {
+        "id": 33,
+        "kind": "in",
+        "note": "ورود آزمایشی 26",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.238+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 35,
+        "stock_before": 34
+      },
+      {
+        "id": 34,
+        "kind": "in",
+        "note": "ورود آزمایشی 27",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.238+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 36,
+        "stock_before": 35
+      },
+      {
+        "id": 35,
+        "kind": "in",
+        "note": "ورود آزمایشی 28",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.238+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 37,
+        "stock_before": 36
+      },
+      {
+        "id": 36,
+        "kind": "in",
+        "note": "ورود آزمایشی 29",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.239+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 38,
+        "stock_before": 37
+      },
+      {
+        "id": 37,
+        "kind": "in",
+        "note": "ورود آزمایشی 30",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.239+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 39,
+        "stock_before": 38
+      },
+      {
+        "id": 38,
+        "kind": "in",
+        "note": "ورود آزمایشی 31",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.24+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 40,
+        "stock_before": 39
+      },
+      {
+        "id": 39,
+        "kind": "in",
+        "note": "ورود آزمایشی 32",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.24+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 41,
+        "stock_before": 40
+      },
+      {
+        "id": 40,
+        "kind": "in",
+        "note": "ورود آزمایشی 33",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.241+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 42,
+        "stock_before": 41
+      },
+      {
+        "id": 41,
+        "kind": "in",
+        "note": "ورود آزمایشی 34",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.241+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 43,
+        "stock_before": 42
+      },
+      {
+        "id": 42,
+        "kind": "in",
+        "note": "ورود آزمایشی 35",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.241+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 44,
+        "stock_before": 43
+      },
+      {
+        "id": 43,
+        "kind": "in",
+        "note": "ورود آزمایشی 36",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.242+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 45,
+        "stock_before": 44
+      },
+      {
+        "id": 44,
+        "kind": "in",
+        "note": "ورود آزمایشی 37",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.242+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 46,
+        "stock_before": 45
+      },
+      {
+        "id": 45,
+        "kind": "in",
+        "note": "ورود آزمایشی 38",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.242+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 47,
+        "stock_before": 46
+      },
+      {
+        "id": 46,
+        "kind": "in",
+        "note": "ورود آزمایشی 39",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.243+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 48,
+        "stock_before": 47
+      },
+      {
+        "id": 47,
+        "kind": "in",
+        "note": "ورود آزمایشی 40",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.243+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 49,
+        "stock_before": 48
+      },
+      {
+        "id": 48,
+        "kind": "in",
+        "note": "ورود آزمایشی 41",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.244+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 50,
+        "stock_before": 49
+      },
+      {
+        "id": 49,
+        "kind": "in",
+        "note": "ورود آزمایشی 42",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.244+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 51,
+        "stock_before": 50
+      },
+      {
+        "id": 50,
+        "kind": "in",
+        "note": "ورود آزمایشی 43",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.244+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 52,
+        "stock_before": 51
+      },
+      {
+        "id": 51,
+        "kind": "in",
+        "note": "ورود آزمایشی 44",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.245+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 53,
+        "stock_before": 52
+      },
+      {
+        "id": 52,
+        "kind": "in",
+        "note": "ورود آزمایشی 45",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.245+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 54,
+        "stock_before": 53
+      },
+      {
+        "id": 53,
+        "kind": "in",
+        "note": "ورود آزمایشی 46",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.245+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 55,
+        "stock_before": 54
+      },
+      {
+        "id": 54,
+        "kind": "in",
+        "note": "ورود آزمایشی 47",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.246+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 56,
+        "stock_before": 55
+      },
+      {
+        "id": 55,
+        "kind": "in",
+        "note": "ورود آزمایشی 48",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.246+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 57,
+        "stock_before": 56
+      },
+      {
+        "id": 56,
+        "kind": "in",
+        "note": "ورود آزمایشی 49",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.247+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 58,
+        "stock_before": 57
+      },
+      {
+        "id": 57,
+        "kind": "in",
+        "note": "ورود آزمایشی 50",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.247+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 59,
+        "stock_before": 58
+      },
+      {
+        "id": 58,
+        "kind": "in",
+        "note": "ورود آزمایشی 51",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.248+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 60,
+        "stock_before": 59
+      },
+      {
+        "id": 59,
+        "kind": "in",
+        "note": "ورود آزمایشی 52",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.248+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 61,
+        "stock_before": 60
+      },
+      {
+        "id": 60,
+        "kind": "in",
+        "note": "ورود آزمایشی 53",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.248+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 62,
+        "stock_before": 61
+      },
+      {
+        "id": 61,
+        "kind": "in",
+        "note": "ورود آزمایشی 54",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.249+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 63,
+        "stock_before": 62
+      },
+      {
+        "id": 62,
+        "kind": "in",
+        "note": "ورود آزمایشی 55",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.249+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 64,
+        "stock_before": 63
+      },
+      {
+        "id": 63,
+        "kind": "out",
+        "note": "خروج آزمایشی",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": -1,
+        "order_id": null,
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.25+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 63,
+        "stock_before": 64
+      },
+      {
+        "id": 64,
+        "kind": "adjust",
+        "note": "ویرایش سفارش",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": 1,
+        "order_id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.251+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 64,
+        "stock_before": 63
+      },
+      {
+        "id": 65,
+        "kind": "adjust",
+        "note": "ویرایش سفارش",
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "delta": -1,
+        "order_id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+        "return_id": null,
+        "created_at": "2026-12-13T21:50:07.251+00:00",
+        "product_id": "11111111-0000-0000-0000-000000000001",
+        "variant_id": null,
+        "stock_after": 63,
+        "stock_before": 64
+      }
+    ],
+    "expenses": [
+      {
+        "id": "fc851300-e22c-4d38-a689-8533426d1fa1",
+        "note": "کمپین آزمایشی",
+        "amount": 50000,
+        "voided": false,
+        "category": "تبلیغات",
+        "spent_on": "2026-12-01",
+        "created_at": "2026-12-13T21:50:07.25+00:00",
+        "created_by": "11111111-1111-1111-1111-111111111111"
+      }
+    ],
+    "settings": [
+      {
+        "key": "allow_negative_stock",
+        "value": "0"
+      },
+      {
+        "key": "expense_categories",
+        "value": "[\"بسته‌بندی\",\"پست\",\"تبلیغات\",\"حقوق\",\"سایر\"]"
+      },
+      {
+        "key": "low_stock_threshold",
+        "value": "3"
+      },
+      {
+        "key": "post_fee",
+        "value": "190000"
+      },
+      {
+        "key": "rounding_step",
+        "value": "5000"
+      },
+      {
+        "key": "snapp_multiplier",
+        "value": "1.15"
+      },
+      {
+        "key": "telegram_paused",
+        "value": "0"
+      }
+    ],
+    "profiles": [
+      {
+        "role": "admin",
+        "user_id": "11111111-1111-1111-1111-111111111111",
+        "created_at": "2026-12-13T21:50:07.188+00:00"
+      }
+    ],
+    "audit_log": [
+      {
+        "at": "2026-12-13T21:50:07.251+00:00",
+        "id": 1,
+        "actor": "11111111-1111-1111-1111-111111111111",
+        "after": {
+          "id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+          "net": 650000,
+          "sub": 650000,
+          "cogs": 500000,
+          "note": "ویرایش آزمایشی",
+          "items": [
+            {
+              "qty": 1,
+              "cost": 500000,
+              "name": "کرم مرطوب‌کننده",
+              "sale": 650000,
+              "product_id": "11111111-0000-0000-0000-000000000001",
+              "variant_id": null,
+              "variant_name": null
+            }
+          ],
+          "phone": "09120000001",
+          "total": 840000,
+          "method": "cash",
+          "payout": 840000,
+          "pinned": false,
+          "profit": 150000,
+          "status": "new",
+          "address": "تهران، خیابان اول",
+          "customer": "مشتری یک",
+          "discount": 0,
+          "pin_note": "",
+          "tracking": "",
+          "pinned_at": null,
+          "snapp_fee": 0,
+          "created_at": "2026-12-13T21:50:07.195+00:00",
+          "last_actor": "11111111-1111-1111-1111-111111111111",
+          "snapp_part": 0,
+          "cash_charge": 840000,
+          "postal_code": "1234567890",
+          "fee_in_snapp": true,
+          "shipping_fee": 190000,
+          "snapp_charge": 0,
+          "rounding_step": 5000,
+          "snapp_deposit": 0,
+          "status_history": [
+            {
+              "at": "2026-12-13T21:50:07.195+00:00",
+              "by": "11111111-1111-1111-1111-111111111111",
+              "status": "new"
+            }
+          ],
+          "stock_restored": false,
+          "shipping_method": "post",
+          "tg_channel_hash": null,
+          "snapp_multiplier": 1.15,
+          "tg_channel_msg_id": null,
+          "tracking_reminded_at": null,
+          "shipping_payment_method": "cash"
+        },
+        "action": "update",
+        "before": {
+          "id": "b5b1562b-514f-49da-b342-58e6c9c92d22",
+          "net": 650000,
+          "sub": 650000,
+          "cogs": 500000,
+          "note": "",
+          "items": [
+            {
+              "qty": 1,
+              "cost": 500000,
+              "name": "کرم مرطوب‌کننده",
+              "sale": 650000,
+              "product_id": "11111111-0000-0000-0000-000000000001",
+              "variant_id": null,
+              "variant_name": null
+            }
+          ],
+          "phone": "09120000001",
+          "total": 840000,
+          "method": "cash",
+          "payout": 840000,
+          "pinned": false,
+          "profit": 150000,
+          "status": "new",
+          "address": "تهران، خیابان اول",
+          "customer": "مشتری یک",
+          "discount": 0,
+          "pin_note": "",
+          "tracking": "",
+          "pinned_at": null,
+          "snapp_fee": 0,
+          "created_at": "2026-12-13T21:50:07.195+00:00",
+          "last_actor": "11111111-1111-1111-1111-111111111111",
+          "snapp_part": 0,
+          "cash_charge": 840000,
+          "postal_code": "1234567890",
+          "fee_in_snapp": true,
+          "shipping_fee": 190000,
+          "snapp_charge": 0,
+          "rounding_step": 5000,
+          "snapp_deposit": 0,
+          "status_history": [
+            {
+              "at": "2026-12-13T21:50:07.195+00:00",
+              "by": "11111111-1111-1111-1111-111111111111",
+              "status": "new"
+            }
+          ],
+          "stock_restored": false,
+          "shipping_method": "post",
+          "tg_channel_hash": null,
+          "snapp_multiplier": 1.15,
+          "tg_channel_msg_id": null,
+          "tracking_reminded_at": null,
+          "shipping_payment_method": "cash"
+        },
+        "entity": "order",
+        "entity_id": "b5b1562b-514f-49da-b342-58e6c9c92d22"
+      }
+    ]
+  },
+  "derived": {
+    "settings": {
+      "post_fee": 190000,
+      "snapp_multiplier": 1.15,
+      "rounding_step": 5000,
+      "telegram_paused": false,
+      "allow_negative_stock": false,
+      "low_stock_threshold": 3,
+      "expense_categories": [
+        "بسته‌بندی",
+        "پست",
+        "تبلیغات",
+        "حقوق",
+        "سایر"
+      ]
+    }
+  }
+}

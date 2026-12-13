@@ -2047,11 +2047,16 @@ begin
 end;
 $$;
 
-create or replace function public.list_customers()
+drop function if exists public.list_customers();
+create or replace function public.list_customers(p_sort text default 'last')
 returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare v_sort text := coalesce(p_sort, 'last');
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if v_sort not in ('last', 'spent', 'orders', 'name') then
+    raise exception 'ترتیب مشتریان نامعتبر است';
+  end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
       'phone', c.phone,
@@ -2059,7 +2064,11 @@ begin
       'orders', c.orders,
       'spent', c.spent,
       'avg', c.avg,
-      'last_at', c.last_at) order by c.last_at desc)
+      'last_at', c.last_at) order by
+        case when v_sort = 'spent'  then c.spent  end desc nulls last,
+        case when v_sort = 'orders' then c.orders end desc nulls last,
+        case when v_sort = 'name'   then c.name   end asc nulls last,
+        c.last_at desc)
     from (
       select right(regexp_replace(public.normalize_digits(o.phone), '[^0-9]', '', 'g'), 10) as phone,
              coalesce((array_agg(nullif(trim(o.customer), '') order by o.created_at desc))[1], '') as name,
@@ -2483,7 +2492,7 @@ do $$ begin
   execute 'grant execute on function public.adjust_stock(uuid, uuid, text, integer, text) to authenticated';
   execute 'grant execute on function public.stocktake_items(jsonb) to authenticated';
   execute 'grant execute on function public.set_setting(text, text) to authenticated';
-  execute 'grant execute on function public.list_customers() to authenticated';
+  execute 'grant execute on function public.list_customers(text) to authenticated';
   execute 'grant execute on function public.admin_list_audit(integer) to authenticated';
   execute 'grant execute on function public.admin_restore_order(bigint) to authenticated';
   execute 'grant execute on function public.admin_update_order(uuid, jsonb) to authenticated';
