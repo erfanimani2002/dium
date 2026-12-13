@@ -9,7 +9,7 @@ import { createAdminClient, createUserClient, type Admin } from '../_shared/supa
 import { sendMessage } from '../_shared/telegram.ts';
 import { pushEnabled, PushError, sendPush, type Subscription } from '../_shared/push.ts';
 
-const TEXT = '🔔 اعلان آزمایشی دلسانا';
+const TEXT = '🔔 اعلان آزمایشی دیوم منیجر';
 const BODY = 'اعلان روی گوشی درست کار می‌کند.';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };

@@ -1,8 +1,14 @@
-// Minimal Telegram Bot API client: send and edit messages, with the retry
-// behaviour section 9.2 requires (429 -> wait retry_after, at most 3 times).
+// Minimal Telegram Bot API client: send, edit and delete messages, with the
+// retry behaviour section 9.2 requires (429 -> wait retry_after, at most 3
+// times). The API base can be pointed at a local mock for the smoke test.
 
-const API = 'https://api.telegram.org';
+const DEFAULT_API = 'https://api.telegram.org';
 const MAX_RETRIES = 3;
+
+/** Read lazily so importing this module never touches Deno.env. */
+function apiBase(): string {
+  return (Deno.env.get('TELEGRAM_API_BASE') ?? DEFAULT_API).replace(/\/+$/, '');
+}
 
 export type TgResult = {
   ok: boolean;
@@ -31,7 +37,7 @@ function token(): string {
 
 /** One call to the Bot API, retrying HTTP 429 with the server's retry_after. */
 export async function callApi(method: string, payload: unknown): Promise<TgResult> {
-  const url = `${API}/bot${token()}/${method}`;
+  const url = `${apiBase()}/bot${token()}/${method}`;
   let lastError = new TelegramError(`${method} failed`, 0);
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     let res: Response;
@@ -127,6 +133,28 @@ export async function editMessageText(
       description.includes('message identifier is not specified') ||
       description.includes('message to delete not found')
     ) {
+      return { status: 'missing', messageId };
+    }
+    throw e;
+  }
+}
+
+/**
+ * Delete a message. Telegram reports "message to delete not found" when it is
+ * already gone; like `editMessageText` that is reported as `missing` rather
+ * than thrown.
+ */
+export async function deleteMessage(
+  chatId: number | string,
+  messageId: number,
+): Promise<{ status: 'deleted' | 'missing'; messageId: number }> {
+  try {
+    await callApi('deleteMessage', { chat_id: chatId, message_id: messageId });
+    return { status: 'deleted', messageId };
+  } catch (e) {
+    const err = e instanceof TelegramError ? e : null;
+    const description = err?.message ?? String(e);
+    if (description.includes('message to delete not found')) {
       return { status: 'missing', messageId };
     }
     throw e;

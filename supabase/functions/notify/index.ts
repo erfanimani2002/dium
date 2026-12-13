@@ -148,12 +148,6 @@ async function loadProfiles(admin: Admin): Promise<Profile[]> {
  * always skipped).
  */
 
-function actorRole(m: F.Merged, profiles: Profile[]): 'mahdi' | 'helia' | 'admin' | null {
-  const actor = m.actors[0];
-  if (!actor) return null;
-  return profiles.find((p) => p.user_id === actor)?.role ?? null;
-}
-
 /* ----------------------------------------------------------------- group */
 async function handleGroup(
   admin: Admin,
@@ -173,16 +167,13 @@ async function handleGroup(
       .maybeSingle();
     if (error) throw new Error(`orders: ${error.message}`);
     order = data as OrderRow | null;
-    // Part B: the three new kinds never throw for a missing order — deleted
-    // rows use only the payload (the row is gone by design).
-    if (!order && !m.has('order_deleted')) {
-      throw new Error(`order ${group[0].order_id} not found`);
-    }
+    if (!order) throw new Error(`order ${group[0].order_id} not found`);
+  } else if (!m.has('tracking_missing')) {
+    throw new Error('an order event without an order');
   }
 
   /* 1) Telegram DMs ------------------------------------------------- */
   const dm = await buildDm(admin, order, m, base);
-  const role = actorRole(m, profiles);
   const dmPeople = F.dmRecipients(m, profiles);
   const pushPeople = F.pushRecipients(m, profiles);
 
@@ -202,7 +193,7 @@ async function handleGroup(
   if (pushEnabled()) {
     for (const person of pushPeople) {
       try {
-        await deliverPush(admin, person, order, m, base, role);
+        await deliverPush(admin, person, order, m, base);
       } catch (e) {
         problems.push(`push ${person.role}: ${message(e)}`);
       }
@@ -227,14 +218,7 @@ async function handleGroup(
   }
 
   /* 2) the private channel ------------------------------------------ */
-  if (m.has('order_deleted')) {
-    // Payload-only: edit the original post (no order load — it is deleted).
-    try {
-      await syncDeletedChannel(admin, group[0], m);
-    } catch (e) {
-      problems.push(`channel: ${message(e)}`);
-    }
-  } else if (order && m.touchesChannel) {
+  if (order && m.touchesChannel) {
     try {
       await syncChannel(admin, order, m);
     } catch (e) {
@@ -254,22 +238,6 @@ async function buildDm(
   if (m.has('tracking_missing')) {
     const entries = await loadReminderEntries(admin, m.reminderOrderIds);
     return { text: F.buildTrackingMissingDm(entries), url: F.appUrl(base, 'orders') };
-  }
-  if (m.isProductEvent && m.productDeletedName === null) {
-    return { text: F.buildProductEventDm(m), url: F.appUrl(base, 'products') };
-  }
-  // Part B, payload-only (the row may be gone): never loads the order.
-  if (m.productDeletedName !== null) {
-    return {
-      text: F.buildProductDeletedDm(m.productDeletedName),
-      url: F.appUrl(base, 'products'),
-    };
-  }
-  if (m.orderDeleted) {
-    return {
-      text: F.buildOrderDeletedDm(m.orderDeleted.customer),
-      url: F.appUrl(base, 'orders'),
-    };
   }
   if (!order) throw new Error('an order event without an order');
   const built = F.buildEventDm(order, m);
@@ -298,7 +266,6 @@ async function deliverPush(
   order: OrderRow | null,
   m: F.Merged,
   base: string,
-  role: 'mahdi' | 'helia' | 'admin' | null,
 ): Promise<void> {
   const { data, error } = await admin
     .from('push_subscriptions')
@@ -308,7 +275,7 @@ async function deliverPush(
   const subs = (data ?? []) as Subscription[];
   if (subs.length === 0) return;
 
-  const payload = F.buildPush(order, m, base, role);
+  const payload = F.buildPush(order, m, base);
   for (const sub of subs) {
     try {
       await sendPush(sub, payload);
@@ -350,26 +317,6 @@ function shippedDays(o: OrderRow): number {
 }
 
 /* ------------------------------------------------------- channel message 9.3 */
-/**
- * Part B: after `admin_delete_order` the row is gone, so the channel post is
- * edited from the payload alone (`tg_channel_msg_id` saved at delete time).
- * The post keeps the customer line and gains «🗑 این سفارش حذف شد». When the
- * id is null (restored/never posted) nothing is sent to the channel.
- */
-async function syncDeletedChannel(
-  admin: Admin,
-  row: Row,
-  m: F.Merged,
-): Promise<void> {
-  void admin;
-  const payload = (row.payload ?? {}) as Record<string, unknown>;
-  const msgId = Number(payload.tg_channel_msg_id ?? 0);
-  if (!msgId) return;
-  const text = F.buildDeletedChannelText(m.orderDeleted?.customer ?? '');
-  const out = await editMessageText(channelId(), msgId, text);
-  void out; // missing (deleted post / re-added bot): nothing to recreate
-}
-
 async function syncChannel(admin: Admin, order: OrderRow, m: F.Merged): Promise<void> {  const chat = channelId();
   const text = F.buildChannelText(order, m.statusTo === 'cancelled');
   const hash = await sha256(text);

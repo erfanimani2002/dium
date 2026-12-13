@@ -1,6 +1,19 @@
-// Pure helpers for every message the notify function sends (sections 8 and 9).
-// Nothing here touches the network or Deno globals, so format.test.ts can run
-// the whole message pipeline without a database or a Telegram token.
+// Pure helpers for every message the notify / send-invoice functions send
+// (masterprompt section 7). Nothing here touches the network or Deno globals,
+// so the tests can run the whole message pipeline from captured rows without a
+// database or a Telegram token.
+
+export type OrderItem = {
+  product_id?: string;
+  variant_id?: string | null;
+  name: string;
+  variant_name?: string | null;
+  qty: number;
+  /** the resolved sale price per unit (variant override or product price) */
+  sale: number;
+  /** the resolved purchase price per unit, snapshot in the order line */
+  cost?: number;
+};
 
 export type Order = {
   id: string;
@@ -9,27 +22,33 @@ export type Order = {
   phone: string;
   address: string;
   postal_code: string;
-  items: { product_id?: string; name: string; qty: number; base: number; hp: number }[];
-  shipping_method: string;
-  shipping_fee: number;
+  items: OrderItem[];
   method: string;
-  /** how the shipping fee is paid; null on old rows = follows `method` */
+  shipping_method: string;
   shipping_payment_method?: string | null;
+  shipping_fee: number;
   discount: number;
-  discount_bearer: string;
+  /** Σ qty·sale */
+  sub: number;
+  /** sub − discount */
+  net: number;
+  /** Σ qty·cost */
+  cogs: number;
+  /** net − cogs */
+  profit: number;
+  /** snapp_charge + cash_charge */
   total: number;
-  owe: number;
-  h_share: number;
-  payout: number | null;
+  /** net + shipping_fee — what the business keeps */
+  payout: number;
+  snapp_part: number;
+  snapp_charge: number;
+  cash_charge: number;
+  fee_in_snapp?: boolean | null;
+  snapp_fee: number;
+  snapp_deposit: number;
   status: string;
   tracking: string;
   note: string;
-  snapp_part: number | null;
-  snapp_charge: number | null;
-  cash_charge: number | null;
-  snapp_fee: number | null;
-  snapp_deposit: number | null;
-  fee_in_snapp?: boolean | null; // absent = legacy row (pre-012)
 };
 
 export type OutboxRow = {
@@ -51,17 +70,8 @@ export const STATUS_LABEL: Record<string, string> = {
   cancelled: 'لغو شده',
 };
 
-export const BEARER_LABEL: Record<string, string> = {
-  helia: 'پیج',
-  mahdi: 'مغازه',
-  split: 'نصف‌نصف',
-};
-
 export function statusLabel(s: string): string {
   return STATUS_LABEL[s] ?? s;
-}
-export function bearerLabel(b: string): string {
-  return BEARER_LABEL[b] ?? b;
 }
 export function shippingLabel(s: string): string {
   return s === 'post' ? 'پست' : 'پیک';
@@ -120,16 +130,11 @@ export function jalaliDateTime(iso: string | Date): string {
   return `${jalaliDate(d)} — ${timeFmt.format(d)}`;
 }
 
-/** Hours elapsed since a timestamp, rounded down. */
-export function hoursSince(iso: string | Date): number {
-  return Math.max(0, Math.floor((Date.now() - toDate(iso).getTime()) / 3600000));
-}
-
 function toDate(v: string | Date): Date {
   return v instanceof Date ? v : new Date(v);
 }
 
-/** Escape the five characters Telegram parses as markup. */
+/** Escape the characters Telegram parses as markup. */
 export function escapeHtml(s: string | null | undefined): string {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -145,6 +150,7 @@ export function appUrl(baseUrl: string, view: 'orders' | 'products', orderId?: s
 }
 
 export const NO_TRACKING = '⏳ هنوز ثبت نشده';
+export const BRAND = 'دیوم منیجر';
 
 /* ------------------------------------------------------- outbox group merge */
 export type Merged = {
@@ -160,24 +166,16 @@ export type Merged = {
   trackingTo: string | null;
   pinned: boolean | null;
   pinNote: string | null;
-  productName: string | null;
-  productId: string | null;
-  available: boolean | null;
-  priceCount: number | null;
   reminderOrderIds: string[];
-  /** admin edit: Persian field names changed (payload.changed) */
-  orderEditedChanged: string[] | null;
-  /** admin delete: payload carries everything (the row is gone) */
-  orderDeleted: { customer: string; total: number; status: string } | null;
-  /** admin product delete: payload name */
-  productDeletedName: string | null;
   /** the channel message has to be created or edited */
   touchesChannel: boolean;
-  /** price / availability events, caused by the shop only */
-  isProductEvent: boolean;
 };
 
-/** Section 9.2 step 2: several rows of one order become ONE message. */
+/**
+ * One order, several outbox rows -> ONE message. The new trigger emits
+ * `order_created`, `status_changed`, `tracking_changed` and `pin_changed`
+ * (masterprompt 7.4); `tracking_missing` rows belong to no order.
+ */
 export function mergeEvents(rows: OutboxRow[]): Merged {
   const kinds: string[] = [];
   for (const r of rows) if (!kinds.includes(r.kind)) kinds.push(r.kind);
@@ -187,19 +185,9 @@ export function mergeEvents(rows: OutboxRow[]): Merged {
   const st = find('status_changed')?.payload ?? {};
   const tr = find('tracking_changed')?.payload ?? {};
   const pin = find('pin_changed')?.payload ?? {};
-  const av = find('availability_changed')?.payload ?? {};
-  const pr = find('prices_changed')?.payload ?? {};
   const tm = find('tracking_missing')?.payload ?? {};
-  const ed = find('order_edited')?.payload ?? {};
-  const del = find('order_deleted')?.payload ?? {};
-  const pdel = find('product_deleted')?.payload ?? {};
 
   const statusTo = typeof st.to === 'string' ? (st.to as string) : null;
-  const cancelled = statusTo === 'cancelled';
-
-  const editedChanged = Array.isArray(ed.changed)
-    ? (ed.changed as unknown[]).filter((c): c is string => typeof c === 'string')
-    : null;
 
   return {
     rows,
@@ -212,47 +200,29 @@ export function mergeEvents(rows: OutboxRow[]): Merged {
     trackingTo: typeof tr.to === 'string' ? (tr.to as string) : null,
     pinned: typeof pin.pinned === 'boolean' ? (pin.pinned as boolean) : null,
     pinNote: typeof pin.note === 'string' ? (pin.note as string) : null,
-    productName: typeof av.name === 'string' ? (av.name as string) : null,
-    productId: typeof av.product_id === 'string' ? (av.product_id as string) : null,
-    available: typeof av.available === 'boolean' ? (av.available as boolean) : null,
-    priceCount: typeof pr.count === 'number' ? (pr.count as number) : null,
     reminderOrderIds: Array.isArray(tm.order_ids) ? (tm.order_ids as string[]) : [],
-    orderEditedChanged: editedChanged,
-    orderDeleted: typeof del.customer === 'string'
-      ? {
-        customer: del.customer as string,
-        total: typeof del.total === 'number' ? (del.total as number) : 0,
-        status: typeof del.status === 'string' ? (del.status as string) : '',
-      }
-      : null,
-    productDeletedName: typeof pdel.name === 'string' ? (pdel.name as string) : null,
-    // The channel post carries customer + `وضعیت:`, so an admin edit has to
-    // refresh it; a deletion edits the post from the payload (row is gone).
-    touchesChannel: has('order_created') || has('status_changed') || has('tracking_changed') || has('order_edited') || has('order_deleted') || cancelled,
-    isProductEvent: has('prices_changed') || has('availability_changed') || has('product_deleted'),
+    // The channel post shows the customer, the status and the tracking code.
+    touchesChannel: has('order_created') || has('status_changed') || has('tracking_changed'),
   };
 }
 
-/* ------------------------------------------------- recipients (8.1) ------ */
-/** Minimal profile shape shared with notify/index.ts. */
-export type Profile = { user_id: string; role: 'mahdi' | 'helia' | 'admin' };
+/* ------------------------------------------------- recipients (7.5) ------ */
+export type Profile = { user_id: string; role: string };
 
 /**
- * 8.1: the actor is never notified — with ONE exception: whoever CREATES an
- * invoice also receives that same invoice in their own Telegram, so a new
- * invoice reaches every linked user (creator, other partner, admin).
- * Everything else still skips the actor; events without an actor (e.g. the
- * tracking reminder) reach everyone.
+ * The actor is never notified — with ONE exception: whoever CREATES an invoice
+ * also receives that same invoice in their own Telegram, so a new invoice
+ * reaches every linked user. Everything else skips the actor; an actor-less
+ * event (the tracking reminder) reaches everyone.
  *
- * Web Push keeps the old rule regardless: an actor never gets a push for
- * their own action ("you created an order" is noise — Telegram only).
+ * Web Push keeps its rule: an actor never gets a push for their own action.
  */
 export function dmRecipients(m: Merged, profiles: Profile[]): Profile[] {
   if (m.has('order_created')) return profiles;
   return pushRecipients(m, profiles);
 }
 
-/** The old 8.1 rule, unchanged: the actor is never pushed. */
+/** The actor is never pushed. */
 export function pushRecipients(m: Merged, profiles: Profile[]): Profile[] {
   if (m.actors.length === 0) return profiles;
   return profiles.filter((p) => !m.actors.includes(p.user_id));
@@ -262,8 +232,8 @@ export function pushRecipients(m: Merged, profiles: Profile[]): Profile[] {
 export type ChannelAction = 'create' | 'edit' | 'skip';
 
 /**
- * Idempotency rule of section 9.3: the final text is hashed, and Telegram is
- * only called when something actually changed.
+ * Idempotency: the final text is hashed, and Telegram is only called when
+ * something actually changed.
  *   no message yet           -> create
  *   message, same hash       -> skip
  *   message, different hash  -> edit (the caller falls back to create when
@@ -278,6 +248,10 @@ export function channelAction(
   return currentHash === nextHash ? 'skip' : 'edit';
 }
 
+/**
+ * The public channel post is customer-facing and never carries money. The
+ * profit line exists only in the invoice DM (masterprompt 7.2).
+ */
 export function buildChannelText(order: Order, cancelledLine = false): string {
   const lines = [
     `👤 مشتری: <b>${escapeHtml(order.customer)}</b>`,
@@ -289,86 +263,20 @@ export function buildChannelText(order: Order, cancelledLine = false): string {
   return lines.join('\n');
 }
 
-/**
- * Channel edit for a deleted order (part B): the row is gone, so the caller
- * passes only the payload customer. The post keeps the customer line and
- * gains the deleted line; amounts never appear on the channel.
- */
-export function buildDeletedChannelText(customer: string): string {
-  return `👤 مشتری: <b>${escapeHtml(customer)}</b>\n🗑 این سفارش حذف شد`;
-}
-
-/* --------------------------------------- admin event texts (part B, 8.1) */
-const ADMIN_FIELD_FA: Record<string, string> = {
-  customer: 'مشتری',
-  phone: 'تلفن',
-  address: 'آدرس',
-  postal_code: 'کد پستی',
-  note: 'یادداشت',
-  shipping_method: 'روش ارسال',
-  method: 'روش پرداخت کالا',
-  shipping_payment_method: 'پرداخت هزینه ارسال',
-  snapp_part: 'مبلغ اسنپ‌پی',
-  discount: 'تخفیف',
-  discount_bearer: 'بر عهده تخفیف',
-  tracking: 'کد رهگیری',
-  status: 'وضعیت',
-  shipping_fee: 'هزینه ارسال',
-  snapp_multiplier: 'ضریب اسنپ‌پی',
-  rounding_step: 'گرد کردن',
-  cash_part: 'مبلغ نقدی مشتری',
-  fee_in_snapp: 'کارمزد داخل اسنپ‌پی',
-  items: 'کالاها',
-  total: 'مبلغ کل',
-  payout: 'پرداختی',
-  owe: 'سهم مغازه',
-  h_share: 'سهم پیج',
-};
-
-export function adminFieldFa(key: string): string {
-  return ADMIN_FIELD_FA[key] ?? key;
-}
-
-/** «✏️ فاکتور {customer} توسط ادمین ویرایش شد» + up to 6 changed fields. */
-export function buildOrderEditedDm(customer: string, changed: string[] | null): string {
-  const head = `✏️ فاکتور ${customer} توسط ادمین ویرایش شد`;
-  const fields = (changed ?? []).slice(0, 6).map(adminFieldFa).filter((f) => !!f);
-  return fields.length ? `${head}\nتغییرات: ${fields.join('، ')}` : head;
-}
-
-/** «🗑 سفارش {customer} توسط ادمین حذف شد» (payload only, row is gone). */
-export function buildOrderDeletedDm(customer: string): string {
-  return `🗑 سفارش ${customer} توسط ادمین حذف شد`;
-}
-
-/** «🗑 محصول «{name}» حذف شد». */
-export function buildProductDeletedDm(name: string): string {
-  return `🗑 محصول «${escapeHtml(name)}» حذف شد`;
-}
-
-/* ------------------------------------------------------- invoice DM (8.3) */
+/* ------------------------------------------------------- invoice DM (7.2) */
+/** items with variant names, subtotal, discount, shipping, total, method
+ *  (Snapp/cash split for mixed) and a profit line. */
 export function buildInvoice(order: Order): string {
-  const lines: string[] = [];
-  const total = Number(order.total ?? 0);
+  const total = money(order.total);
   const shipFee = Math.max(0, Number(order.shipping_fee ?? 0));
   const shipPay = shippingPaymentMethod(order);
   const shipSnap = shipPay === 'snapp' ? shipFee : 0;
-  const shipCash = shipFee - shipSnap;
-  const snap = Math.max(0, Number(order.snapp_charge ?? (order.method === 'snapp' ? total : 0)));
-  const cash = Math.max(0, Number(order.cash_charge ?? (
-    order.method === 'cash' ? total : Math.max(0, total - snap)
-  )));
-  const goodsCharge = Math.max(0, total - shipFee);
+  const snap = Math.max(0, Number(order.snapp_charge ?? 0));
+  const cash = Math.max(0, Number(order.cash_charge ?? 0));
   const goodsSnap = Math.max(0, snap - shipSnap);
-  const goodsCash = Math.max(0, cash - shipCash);
-  const deposit = order.snapp_deposit !== null && order.snapp_deposit !== undefined
-    ? Number(order.snapp_deposit)
-    : order.method === 'mixed'
-      ? Math.max(0, Number(order.snapp_part ?? 0) - Number(order.snapp_fee ?? 0) + shipSnap)
-      : order.method === 'snapp'
-        ? Math.max(0, Number(order.payout ?? (total - shipFee)) - shipFee + shipSnap)
-        : shipSnap;
+  const goodsCash = Math.max(0, cash - (shipFee - shipSnap));
 
+  const lines: string[] = [];
   lines.push(`🧾 فاکتور سفارش — ${jalaliDateTime(order.created_at)}`);
   lines.push(`👤 مشتری: ${escapeHtml(order.customer)}`);
   lines.push(`📞 تلفن: ${escapeHtml(order.phone)}`);
@@ -377,71 +285,54 @@ export function buildInvoice(order: Order): string {
   lines.push('');
   lines.push('🛍 کالاها:');
   for (const it of order.items) {
-    lines.push(`• ${escapeHtml(it.name)} × ${faNum(it.qty)} — ${money((it.base ?? 0) + (it.hp ?? 0))} تومان`);
+    const variant = it.variant_name ? ` / ${escapeHtml(it.variant_name)}` : '';
+    lines.push(`• ${escapeHtml(it.name)}${variant} × ${faNum(it.qty)} — ${money(it.sale)} تومان`);
   }
-  if ((order.discount ?? 0) > 0) {
-    lines.push(`🏷 تخفیف: ${money(order.discount)} (بر عهده ${bearerLabel(order.discount_bearer)})`);
+  lines.push(`🧮 جمع کالاها: ${money(order.sub)} تومان`);
+  if (Number(order.discount ?? 0) > 0) {
+    lines.push(`🏷 تخفیف: ${money(order.discount)} تومان`);
   }
   lines.push(`🚚 ارسال: ${shippingLabel(order.shipping_method)} — ${money(shipFee)} تومان`);
-  lines.push(`💳 پرداخت کالا — ${methodLabel(order.method)}: ${money(goodsCharge)} تومان`);
+  lines.push(`💰 مبلغ کل مشتری: ${total} تومان`);
+  lines.push('');
+  lines.push(`💳 پرداخت کالا — ${methodLabel(order.method)}: ${money(order.net)} تومان`);
   lines.push(`🚚 پرداخت ارسال — ${shippingPaymentLabel(shipPay)}: ${money(shipFee)} تومان`);
   if (order.method === 'mixed') {
     if (order.fee_in_snapp) {
-      /* v5 (migration 012): the fee was collected inside the Snapp amount */
-      lines.push(`اسنپ‌پی کالا (مشتری، شامل کارمزد اسنپ‌پی ${money(order.snapp_fee ?? 0)}): ${money(goodsSnap)} تومان`);
+      lines.push(`اسنپ‌پی کالا (مشتری، شامل کارمزد اسنپ‌پی ${money(order.snapp_fee)}): ${money(goodsSnap)} تومان`);
       lines.push(`نقدی / کارت کالا (مشتری): ${money(goodsCash)} تومان`);
     } else {
-      /* legacy rows (pre-012): the fee was collected in the cash part */
       lines.push(`اسنپ‌پی کالا (مشتری): ${money(goodsSnap)} تومان`);
-      lines.push(`نقدی / کارت کالا (مشتری، شامل کارمزد اسنپ‌پی ${money(order.snapp_fee ?? 0)}): ${money(goodsCash)} تومان`);
+      lines.push(`نقدی / کارت کالا (مشتری، شامل کارمزد اسنپ‌پی ${money(order.snapp_fee)}): ${money(goodsCash)} تومان`);
     }
   }
-  lines.push(`💰 مبلغ کل مشتری: ${money(total)} تومان`);
   if (snap > 0) lines.push(`دریافتی اسنپ‌پی: ${money(snap)} تومان`);
   if (cash > 0) lines.push(`دریافتی نقدی / کارت: ${money(cash)} تومان`);
-  if (deposit > 0) lines.push(`واریزی اسنپ‌پی (به مغازه): ${money(deposit)} تومان`);
+  if (Number(order.snapp_fee ?? 0) > 0) {
+    lines.push(`کارمزد اسنپ‌پی: ${money(order.snapp_fee)} تومان`);
+  }
+  if (Number(order.snapp_deposit ?? 0) > 0) {
+    lines.push(`واریزی اسنپ‌پی (به مغازه): ${money(order.snapp_deposit)} تومان`);
+  }
   lines.push('');
-  lines.push('📊 حساب‌وکتاب');
-  lines.push(`سهم مغازه: ${money(order.owe)}`);
-  lines.push(`سهم پیج: ${money(order.h_share)}`);
-  lines.push('');
+  lines.push(`📈 سود: ${money(order.profit)} تومان`);
   lines.push(`📌 وضعیت: ${statusLabel(order.status)}`);
   lines.push(`🚚 کد رهگیری: ${order.tracking ? escapeHtml(order.tracking) : NO_TRACKING}`);
   if (order.note) lines.push(`📝 یادداشت: ${escapeHtml(order.note)}`);
   return lines.join('\n');
 }
 
-/* ------------------------------------------------------- event DM (8.2) */
+/* ------------------------------------------------------- event DM (7.3) */
 export type DmMessage =
   | { kind: 'invoice'; text: string }
   | { kind: 'event'; text: string };
 
-/** Price / availability text — these groups have no order attached. */
-export function buildProductEventDm(m: Merged): string {
-  if (m.has('prices_changed')) return `قیمت ${faNum(m.priceCount ?? 0)} محصول از مغازه به‌روز شد`;
-  if (m.has('availability_changed')) {
-    return m.available
-      ? `«${escapeHtml(m.productName)}» دوباره موجود شد`
-      : `«${escapeHtml(m.productName)}» ناموجود شد`;
-  }
-  return 'به‌روزرسانی محصولات';
-}
-
-/** One merged group produces exactly one message (9.2 step 3). */
+/** One merged group produces exactly one message. */
 export function buildEventDm(order: Order | null, m: Merged): DmMessage {
   if (m.has('order_created')) {
     if (!order) throw new Error('an order event without an order');
     return { kind: 'invoice', text: buildInvoice(order) };
   }
-  if (m.orderDeleted) return { kind: 'event', text: buildOrderDeletedDm(m.orderDeleted.customer) };
-  if (m.productDeletedName !== null) {
-    return { kind: 'event', text: buildProductDeletedDm(m.productDeletedName) };
-  }
-  if (m.has('order_edited')) {
-    if (!order) throw new Error('an order event without an order');
-    return { kind: 'event', text: buildOrderEditedDm(order.customer, m.orderEditedChanged) };
-  }
-  if (m.isProductEvent) return { kind: 'event', text: buildProductEventDm(m) };
   if (!order) throw new Error('an order event without an order');
 
   const customer = order.customer;
@@ -451,7 +342,7 @@ export function buildEventDm(order: Order | null, m: Merged): DmMessage {
     lines.push(`❌ سفارش ${customer} لغو شد`);
   } else if (m.statusTo === 'shipped') {
     lines.push(`📦 سفارش ${customer} ارسال شد`);
-    lines.push(order.tracking ? `🚚 کد رهگیری: <code>${escapeHtml(order.tracking)}</code>` : `⏳ کد رهگیری هنوز ثبت نشده`);
+    lines.push(order.tracking ? `🚚 کد رهگیری: <code>${escapeHtml(order.tracking)}</code>` : '⏳ کد رهگیری هنوز ثبت نشده');
   } else if (m.statusTo === 'delivered') {
     lines.push(`✅ سفارش ${customer} تحویل شد`);
   } else if (m.statusTo === 'settled') {
@@ -477,7 +368,7 @@ export function buildEventDm(order: Order | null, m: Merged): DmMessage {
   return { kind: 'event', text: lines.join('\n') };
 }
 
-/** Daily reminder: up to 10 customers with the days since shipping (8.2). */
+/** Daily reminder: up to 10 customers with the days since shipping. */
 export function buildTrackingMissingDm(entries: { customer: string; days: number }[]): string {
   const shown = entries.slice(0, 10);
   const list = shown.map((e) => `• ${e.customer} (${faNum(e.days)} روز)`).join('\n');
@@ -494,24 +385,14 @@ export type PushMessage = {
   orderIds: string[];
 };
 
-export function buildPush(
-  order: Order | null,
-  m: Merged,
-  baseUrl: string,
-  actorRole: 'mahdi' | 'helia' | 'admin' | null = null,
-): PushMessage {
+export function buildPush(order: Order | null, m: Merged, baseUrl: string): PushMessage {
   const customer = order?.customer ?? '';
   const orderId = order?.id ?? null;
-  const view: 'orders' | 'products' = m.isProductEvent ? 'products' : 'orders';
-  let title = 'دلسانا';
+  let title = BRAND;
   let body = '';
 
   if (m.has('order_created')) {
-    title = actorRole === 'helia'
-      ? 'سفارش جدید از پیج'
-      : actorRole === 'admin'
-        ? 'سفارش جدید از ادمین'
-        : 'سفارش جدید از مغازه';
+    title = 'سفارش جدید';
     body = customer;
   } else if (m.statusTo === 'cancelled') {
     title = 'سفارش لغو شد';
@@ -528,37 +409,16 @@ export function buildPush(
   } else if (m.pinned !== null) {
     title = m.pinned ? 'سفارش سنجاق شد' : 'سنجاق سفارش برداشته شد';
     body = customer;
-  } else if (m.has('availability_changed')) {
-    title = m.available ? 'محصول موجود شد' : 'محصول ناموجود شد';
-    body = m.productName ?? '';
-  } else if (m.has('product_deleted')) {
-    title = 'محصول حذف شد';
-    body = m.productDeletedName ?? '';
-  } else if (m.has('order_edited')) {
-    title = 'فاکتور ویرایش شد';
-    body = customer;
-  } else if (m.has('order_deleted')) {
-    title = 'سفارش حذف شد';
-    body = m.orderDeleted?.customer ?? customer;
-  } else if (m.has('prices_changed')) {
-    title = 'قیمت‌ها به‌روز شد';
-    body = `${faNum(m.priceCount ?? 0)} محصول از مغازه به‌روز شد`;
   } else {
     title = 'به‌روزرسانی';
     body = customer;
   }
 
-  const tag = m.isProductEvent
-    ? m.productId
-      ? `product:${m.productId}`
-      : 'products:update'
-    : `${orderId ?? 'order'}:${m.kinds[0] ?? 'event'}`;
-
   return {
     title,
     body,
-    tag,
-    url: appUrl(baseUrl, view, m.isProductEvent ? null : orderId),
+    tag: `${orderId ?? 'order'}:${m.kinds[0] ?? 'event'}`,
+    url: appUrl(baseUrl, 'orders', orderId),
     orderIds: orderId ? [orderId] : [],
   };
 }

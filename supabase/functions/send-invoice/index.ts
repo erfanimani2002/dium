@@ -2,8 +2,8 @@
 //
 //   POST /functions/v1/send-invoice   body { order_id }
 //
-// The caller must be one of the two partners and must have linked Telegram;
-// the full invoice (8.3) goes to their own private chat.
+// The caller must be a member and must have linked Telegram; the full invoice
+// (7.2) goes to their own private chat.
 
 import * as F from '../_shared/format.ts';
 import { createAdminClient, createUserClient, type Admin } from '../_shared/supabase.ts';

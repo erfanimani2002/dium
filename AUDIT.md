@@ -68,6 +68,45 @@ New/changed tests and harness:
 
 ---
 
+## Task 4 — Telegram bot after the rebuild (masterprompt §7)
+
+Files changed: `supabase/functions/_shared/format.ts`, `format.test.ts`, `telegram.ts`,
+`push.ts`, new `webhook.ts`; `supabase/functions/notify/index.ts`, `send-invoice/index.ts`,
+`test-notify/index.ts`, `telegram-webhook/index.ts`; new `tools/telegram-smoke.mjs`,
+`tools/telegram-smoke-deno.ts`, `tools/function-contract.mjs`,
+`tools/capture-function-fixtures.mjs`, generated `supabase/functions/_shared/captured.ts`.
+
+| Requirement (§7) | Status | Evidence |
+|---|---|---|
+| New `Order` type (`{name, variant_name, qty, sale}`, no `owe`/`h_share`/`discount_bearer`); helia/mahdi/bearer labels removed; title «دلسانا» → «دیوم» | `DONE` | `format.ts` has no `BEARER_LABEL`, `bearerLabel`, `owe`, `h_share` or `discount_bearer`; `BRAND = 'دیوم منیجر'`. |
+| Invoice lists items with variant names, subtotal, discount, shipping, total, method (Snapp/cash split for mixed) and a profit line | `DONE` | `buildInvoice` prints `• name / variant × qty — sale`, `جمع کالاها`, `تخفیف`, `ارسال`, `مبلغ کل مشتری`, `پرداخت کالا`, the mixed split lines, `دریافتی اسنپپی`/`نقدی`, `کارمزد اسنپپی`, `واریزی اسنپپی`, `📈 سود`. |
+| Channel post omits the profit line (owner confirmed in Task 4) | `DONE` | `buildChannelText` shows customer/date/tracking/status only; `format.test.ts` asserts the channel text excludes `📈 سود` and every amount. |
+| Kept events only (`order_created`, `status_changed`, `tracking_changed`, `pin_changed`, `tracking_missing`); product events removed | `DONE` | `setup.sql:2270-2301` emits exactly those four kinds; `mergeEvents`/`notify` handle only them; the product/edit/delete builders are gone. |
+| `telegram-webhook` link flow kept, texts rebranded | `DONE` | `_shared/webhook.ts` holds `/start`, `/stop`, `/help`, ignore; `telegram-webhook/index.ts` is a thin `Deno.serve`; messages name «دیوم منیجر». |
+| Fixtures from real payloads (setup.sql on PGlite; cash/Snapp/mixed with variant+discount; status/tracking) | `DONE` | `tools/capture-function-fixtures.mjs` writes `captured.ts` (3 orders, 9 outbox rows, members, settings, chats, links, push subs). |
+| Assert no message contains undefined/NaN/دلسانا/helia/mahdi and text totals equal stored values incl. the pure Snapp surcharge | `DONE` | `format.test.ts` builds every message from `captured.ts` and asserts the money invariants and the surcharge line. |
+| `tools/telegram-smoke.mjs --mock` (send/edit/delete/webhook link) | `DONE` | 15/15 checks against a local Bot API mock driving the real `telegram.ts` and `webhook.ts`. |
+| Every table/column/RPC under `supabase/functions/` exists and the RPC is executable by the role used | `DONE` | `tools/function-contract.mjs`: 7 tables, 27 columns, 1 RPC (`claim_outbox` → `service_role`). |
+| Do not deploy | `DONE` | nothing deployed; commands printed below. |
+
+Deploy commands (owner runs these; nothing was deployed here):
+
+```text
+supabase functions deploy notify --no-verify-jwt
+supabase functions deploy telegram-webhook --no-verify-jwt
+supabase functions deploy send-invoice
+supabase functions deploy test-notify
+```
+
+The Telegram webhook still points at `telegram-webhook` with the same secret header; do
+not re-register it unless it is broken.
+
+Owner assumptions (§5.3): (a) shipping fees and the Snapp surcharge stay excluded from
+net sales and profit — kept; (b) the private channel post shows profit — **overridden by
+Task 4**: the channel post omits the profit line, the invoice DM keeps it.
+
+---
+
 ## 3. Target product: six tabs
 
 ### 3.0 Cross-cutting structure
@@ -379,14 +418,45 @@ Before the fix, `node tools/run-sql-tests.mjs` failed `tests/privileges.sql` wit
 `profiles_role_check` drop line makes the migration-015 upgrade case fail with
 `violates check constraint "profiles_role_check"`, proving that assertion is live.
 
+Task 4 verification (masterprompt §7; re-run in full):
+
+```text
+node tools/capture-function-fixtures.mjs
+captured 3 orders, 9 outbox rows, 2 members, 2 chats, 1 push subs
+
+node tools/run-tests.mjs
+ALL PASSED — 211 checks
+
+deno test supabase/functions/_shared/
+ok | 12 passed | 0 failed        (exit 0; fixtures from captured.ts)
+
+node tools/run-sql-tests.mjs
+19/19 checks passed
+
+node tools/upgrade-test.mjs
+4/4 checks passed
+
+node tools/function-contract.mjs
+ALL PASSED — every table, column and RPC exists and is executable by service_role
+              (7 tables, 27 columns, 1 RPC)
+
+node tools/telegram-smoke.mjs --mock
+15/15 checks passed              (send, edit, delete, webhook /start, /stop, /help)
+
+node tools/batch-a-browser.mjs      (Chrome CDP, 390×844, mocked DB)
+36/36 checks passed; consoleErrors=[] consoleWarnings=[] exceptions=[] logErrors=[]
+```
+
+`deno check --node-modules-dir=auto` passes for all four Edge Function entry points
+(`notify`, `send-invoice`, `test-notify`, `telegram-webhook`).
+
 Not executed (therefore **UNVERIFIED** here):
 
 - Real PDF import against a post-office PDF file.
 - A real Supabase backend, real push delivery, or a real notification click on a phone.
 - A true concurrent two-connection race for the last unit; the SQL suite proves the
   sequential case only.
-- The `node tools/telegram-smoke.mjs --mock` step named in `AGENTS.md` §6: no such file
-  exists in this repository, so that harness was not run (the SQL/Edge tests cover the
-  Telegram builder logic instead).
 - PostgREST wire serialization of `bigint`/`numeric` columns: the captured shapes come
   from PGlite, not a hosted PostgREST.
+- A real Telegram Bot API / real `supabase functions deploy`: the smoke test uses a local
+  Bot API mock and the entry points were only type-checked, not deployed.
