@@ -411,22 +411,28 @@ alter table public.orders add column if not exists tg_channel_hash text;
 alter table public.orders add column if not exists tracking_reminded_at timestamptz;
 
 do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'orders_amounts_invariants_check') then
-    alter table public.orders add constraint orders_amounts_invariants_check
-      check (snapp_charge + cash_charge = total
-             and snapp_deposit + cash_charge = payout
-             and profit + cogs = net
-             and sub - discount = net
-             and (method <> 'mixed' or (
-               total = payout + snapp_fee
-               and snapp_charge = snapp_part
-                 + (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end)
-               and snapp_deposit = snapp_part - snapp_fee
-                 + (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end)))
-             and (method = 'mixed' or snapp_fee = 0)
-             and (method <> 'cash' or snapp_charge =
-               (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end)));
-  end if;
+  alter table public.orders drop constraint if exists orders_amounts_invariants_check;
+  alter table public.orders add constraint orders_amounts_invariants_check
+    check (snapp_charge + cash_charge = total
+           and snapp_deposit + cash_charge = payout
+           and profit + cogs = net
+           and sub - discount = net
+           and total = payout + snapp_fee
+           and snapp_fee >= 0
+           and snapp_charge = snapp_deposit + snapp_fee
+           and (method <> 'mixed' or (
+             snapp_charge = snapp_part
+               + (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end)
+             and snapp_deposit = snapp_part - snapp_fee
+               + (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end)))
+           and (method <> 'cash' or snapp_fee = 0)
+           and (method <> 'cash' or snapp_charge =
+             (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end))
+           and (method <> 'snapp' or (
+             snapp_charge = net + snapp_fee
+               + (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end)
+             and snapp_deposit = net
+               + (case when shipping_payment_method = 'snapp' then shipping_fee else 0 end))));
 end $$;
 
 drop policy if exists orders_select on public.orders;
@@ -521,6 +527,13 @@ begin
       raise exception 'مبلغ نقدی نباید از مبلغ کالاها پس از تخفیف بیشتر یا برابر باشد؛ برای پرداخت کامل از روش نقدی استفاده کنید';
     end if;
     v_expected := public.round_to_step(v_remaining::numeric * p_mult, 1000);
+    if v_expected < v_remaining then
+      v_expected := ((v_remaining + 999) / 1000) * 1000;
+    end if;
+    if p_snapp_part < v_remaining then
+      raise exception 'مبلغ اسنپ‌پی واردشده % تومان از باقی‌مانده کالاها (% تومان) بعد از نقدی کمتر است؛ نقدی و مبلغ اسنپ‌پی را با هم بررسی کنید',
+        p_snapp_part, v_remaining;
+    end if;
     if abs(p_snapp_part - v_expected) > 5000 then
       raise exception 'مبلغ اسنپ‌پی واردشده % تومان با نقدی % تومان هم‌خوانی ندارد؛ مبلغ مورد انتظار اسنپ‌پی % تومان است',
         p_snapp_part, p_cash_part, v_expected;
@@ -547,6 +560,10 @@ begin
       raise exception 'تنظیمات نامعتبر است';
     end if;
     v_rounded := public.round_to_step(v_net::numeric * p_mult, p_step);
+    if v_rounded < v_net then
+      v_rounded := ((v_net + p_step - 1) / p_step) * p_step;
+    end if;
+    o_snapp_fee := v_rounded - v_net;
     v_total := v_rounded + p_ship_fee;
     o_snapp_charge := v_rounded + v_ship_snap;
     o_cash_charge := p_ship_fee - v_ship_snap;
@@ -564,7 +581,10 @@ begin
 
   if o_snapp_charge + o_cash_charge <> o_total
      or o_snapp_deposit + o_cash_charge <> o_payout
-     or o_profit + p_cogs <> o_net then
+     or o_profit + p_cogs <> o_net
+     or o_total <> o_payout + o_snapp_fee
+     or o_snapp_charge <> o_snapp_deposit + o_snapp_fee
+     or o_snapp_fee < 0 then
     raise exception 'خطای محاسباتی: سهم‌ها با پرداختی برابر نیستند';
   end if;
 end;

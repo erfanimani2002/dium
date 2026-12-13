@@ -163,6 +163,8 @@
       eq('اسنپ + پست — دریافتی', r.payout, 840000);
       eq('اسنپ + پست — سهم کالا از اسنپ', r.goods_snapp_charge, 750000);
       eq('اسنپ + پست — واریز اسنپ', r.snapp_deposit, 840000);
+      eq('اسنپ + پست — کارمزد', r.snapp_fee, 100000);
+      eq('اسنپ + پست — کل = دریافتی + کارمزد', r.total, r.payout + r.snapp_fee);
 
       r = calc({ payment_method: 'snapp', shipping_method: 'courier' });
       eq('اسنپ + پیک — مبلغ کل', r.total, 750000);
@@ -185,6 +187,18 @@
       r = calc({ items: [{ qty: 1, sale: 50000, cost: 30000 }],
                  payment_method: 'snapp', shipping_method: 'courier' });
       eq('گرد شدن ۵۷۵۰۰ به ۶۰۰۰۰', r.goods_snapp_charge, 60000);
+      eq('کارمزد سفارش کوچک', r.snapp_fee, 10000);
+
+      r = calc({ items: [{ qty: 1, sale: 1976, cost: 1000 }],
+                 payment_method: 'snapp', shipping_method: 'post',
+                 shipping_payment_method: 'cash' });
+      eq('سفارش ۱۹۷۶ — سهم کالای اسنپ', r.goods_snapp_charge, 5000);
+      eq('سفارش ۱۹۷۶ — کل', r.total, 195000);
+      eq('سفارش ۱۹۷۶ — دریافتی', r.payout, 191976);
+      eq('سفارش ۱۹۷۶ — کارمزد', r.snapp_fee, 3024);
+      eq('سفارش ۱۹۷۶ — سود', r.profit, 976);
+      ok('سفارش ۱۹۷۶ — کل ≥ دریافتی', r.total >= r.payout);
+      ok('سفارش ۱۹۷۶ — اتحادها', r.invariant_ok);
 
       r = calc({ items: [line(3), { qty: 2, sale: 100000, cost: 60000 }] });
       eq('جمع کالاها', r.sub, 3 * 650000 + 2 * 100000);
@@ -241,6 +255,20 @@
       eq('ترکیبی با ارسال اسنپ — واریز', r.snapp_deposit, (650000 - C) + 190000);
       ok('ترکیبی با ارسال اسنپ — اتحادها', r.invariant_ok);
 
+      var tiny = { items: [{ qty: 1, sale: 400, cost: 100 }],
+        payment_method: 'mixed', shipping_method: 'courier',
+        cash_part: 0, snapp_part: 1000, fee_in_snapp: true };
+      eq('ترکیبی کوچک — مبلغ مورد انتظار', Calc.expectedSnappPart(400, 0, 1.15), 1000);
+      r = calc(tiny);
+      eq('ترکیبی کوچک — کل', r.total, 1000);
+      eq('ترکیبی کوچک — دریافتی', r.payout, 400);
+      eq('ترکیبی کوچک — کارمزد', r.snapp_fee, 600);
+      ok('ترکیبی کوچک — اتحادها', r.invariant_ok);
+      throws('ترکیبی — اسنپ کمتر از باقی‌مانده',
+        function () { calc({ items: tiny.items, payment_method: 'mixed',
+          shipping_method: 'courier', cash_part: 0, snapp_part: 300, fee_in_snapp: true }); },
+        'کمتر است');
+
       throws('نقدی مساوی خالص', function () { mixed(650000, { P: 374000 }); }, 'بیشتر یا برابر');
       throws('مبلغ اسنپ ناهم‌خوان', function () { mixed(325000, { P: 500000 }); }, 'هم‌خوانی');
       throws('کارمزد منفی', function () { mixed(640000, { P: 7000 }); }, 'کمتر است');
@@ -275,8 +303,7 @@
           if (net < 2) continue;
           var C = ri(1, net - 1);
           if (C >= net) continue;
-          var P = Calc.snappRound(net - C, mult, 1000);
-          if (P < 1 || C + P - net < 0) continue;
+          var P = Calc.expectedSnappPart(net, C, mult);
           inp.cash_part = C; inp.snapp_part = P;
         }
         var r;
@@ -293,7 +320,10 @@
           r.payout === net2 + shipFee &&
           r.invariant_ok === true &&
           Number.isInteger(r.total) && Number.isInteger(r.profit) &&
-          (method !== 'mixed' || r.total === r.payout + r.snapp_fee);
+          r.total >= r.payout &&
+          r.snapp_fee >= 0 &&
+          r.total === r.payout + r.snapp_fee &&
+          r.snapp_charge === r.snapp_deposit + r.snapp_fee;
         if (!good) bad++;
         var want = (method === 'snapp' || method === 'mixed' || shipPay === 'snapp')
           ? 'awaiting_snapp' : 'new';

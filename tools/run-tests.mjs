@@ -106,7 +106,8 @@ section('1) money examples — cash, snapp, discount, shipping channels');
   eq('3 snapp+post payout', r.payout, 840000);
   eq('3 snapp goods charge', r.goods_snapp_charge, 750000);
   eq('3 snapp deposit', r.snapp_deposit, 840000);
-  eq('3 snapp fee', r.snapp_fee, 0);
+  eq('3 snapp fee', r.snapp_fee, 100000);
+  eq('3 total = payout + fee', r.total, r.payout + r.snapp_fee);
   ok('3 invariants', r.invariant_ok);
 }
 {
@@ -148,6 +149,35 @@ section('1) money examples — cash, snapp, discount, shipping channels');
   });
   eq('9 snapp goods (57500 -> 60000)', r.goods_snapp_charge, 60000);
   eq('9 total', r.total, 60000);
+  eq('9 snapp fee', r.snapp_fee, 10000);
+}
+{
+  /* regression: a 1,976 toman goods value under Snapp must not charge the
+     customer 190,000 while paying the shop 191,976 */
+  const r = calc({
+    items: [{ qty: 1, sale: 1976, cost: 1000 }],
+    payment_method: 'snapp', shipping_method: 'post',
+    shipping_payment_method: 'cash',
+  });
+  eq('tiny snapp goods = 5000', r.goods_snapp_charge, 5000);
+  eq('tiny snapp total = 195000', r.total, 195000);
+  eq('tiny snapp payout = 191976', r.payout, 191976);
+  eq('tiny snapp fee = 3024', r.snapp_fee, 3024);
+  eq('tiny snapp profit = 976', r.profit, 976);
+  ok('tiny snapp total >= payout', r.total >= r.payout);
+  eq('tiny snapp total = payout + fee', r.total, r.payout + r.snapp_fee);
+  ok('tiny snapp invariants', r.invariant_ok);
+}
+{
+  const r = calc({
+    items: [{ qty: 1, sale: 1976, cost: 1000 }],
+    payment_method: 'snapp', shipping_method: 'post',
+    shipping_payment_method: 'snapp',
+  });
+  eq('tiny snapp+snapp-shipping total = 195000', r.total, 195000);
+  eq('tiny snapp+snapp-shipping deposit = 191976', r.snapp_deposit, 191976);
+  eq('tiny snapp+snapp-shipping fee = 3024', r.snapp_fee, 3024);
+  ok('tiny snapp+snapp-shipping invariants', r.invariant_ok);
 }
 {
   const r = calc({ items: [line(3), { qty: 2, sale: 100000, cost: 60000 }] });
@@ -250,6 +280,24 @@ function mixed(C, opts = {}) {
   ok('M4 invariants', r.invariant_ok);
 }
 
+/* tiny mixed: S = 400, normal round1000(460) = 0 < S, expected = 1000 */
+{
+  const tinyMixed = {
+    items: [{ qty: 1, sale: 400, cost: 100 }],
+    payment_method: 'mixed', shipping_method: 'courier',
+    cash_part: 0, snapp_part: 1000, fee_in_snapp: true,
+  };
+  eq('mixed tiny expected part', Calc.expectedSnappPart(400, 0, 1.15), 1000);
+  const r = calc(tinyMixed);
+  eq('mixed tiny total = 1000', r.total, 1000);
+  eq('mixed tiny payout = 400', r.payout, 400);
+  eq('mixed tiny fee = 600', r.snapp_fee, 600);
+  eq('mixed tiny deposit = 400', r.snapp_deposit, 400);
+  eq('mixed tiny total = payout + fee', r.total, r.payout + r.snapp_fee);
+  ok('mixed tiny invariants', r.invariant_ok);
+  throws('mixed entered part below S', () => calc({ ...tinyMixed, snapp_part: 300 }), 'کمتر است');
+}
+
 throws('mixed cash_part >= net', () => mixed(650000, { P: 374000 }), 'بیشتر یا برابر باشد');
 throws('mixed P mismatch', () => mixed(325000, { P: 500000 }), 'هم‌خوانی ندارد');
 throws('mixed negative fee (P too small)', () => mixed(640000, { P: 7000 }), 'کمتر است');
@@ -296,9 +344,7 @@ section('4) invariants — 5,000+ combination sweep (all methods)');
       if (net < 2) continue;
       const C = ri(1, net - 1);
       if (C >= net) continue;
-      const P = Calc.snappRound(net - C, mult, 1000);
-      if (P < 1) continue;
-      if (C + P - net < 0) continue;
+      const P = Calc.expectedSnappPart(net, C, mult);
       inp.cash_part = C;
       inp.snapp_part = P;
       mixedCount++;
@@ -319,7 +365,10 @@ section('4) invariants — 5,000+ combination sweep (all methods)');
       r.payout === net + shipFee,
       r.invariant_ok === true,
       Number.isInteger(r.total) && Number.isInteger(r.profit),
-      method !== 'mixed' || r.total === r.payout + r.snapp_fee,
+      r.total >= r.payout,
+      r.snapp_fee >= 0,
+      r.total === r.payout + r.snapp_fee,
+      r.snapp_charge === r.snapp_deposit + r.snapp_fee,
     ];
     if (checks.some((c) => !c)) bad++;
     if (Calc.initialStatus(method, shipPay) !==

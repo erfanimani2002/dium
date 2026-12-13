@@ -37,7 +37,9 @@ begin
       cash_part := 1 + (((i::bigint * 1237) % (net - 1)));
       if cash_part >= net then continue; end if;
       snapp_part := public.round_to_step((net - cash_part) * mult, 1000);
-      if snapp_part < 1 or cash_part + snapp_part - net < 0 then continue; end if;
+      if snapp_part < (net - cash_part) then
+        snapp_part := (((net - cash_part) + 999) / 1000) * 1000;
+      end if;
     end if;
 
     select * into a from public.order_amounts(
@@ -49,10 +51,15 @@ begin
        or a.o_snapp_deposit + a.o_cash_charge <> a.o_payout
        or a.o_profit + cogs <> a.o_net
        or a.o_payout <> net + ship
-       or (method = 'mixed' and a.o_total <> a.o_payout + a.o_snapp_fee)
+       or a.o_total <> a.o_payout + a.o_snapp_fee
+       or a.o_total < a.o_payout
+       or a.o_snapp_fee < 0
+       or a.o_snapp_charge <> a.o_snapp_deposit + a.o_snapp_fee
+       or (method = 'cash' and a.o_snapp_fee <> 0)
        or (method = 'cash' and a.o_snapp_charge <>
              (case when ship_pay = 'snapp' then ship else 0 end))
-       or (method <> 'mixed' and a.o_snapp_fee <> 0)
+       or (method = 'snapp' and a.o_snapp_fee <>
+             a.o_snapp_charge - (case when ship_pay = 'snapp' then ship else 0 end) - net)
        or a.o_total < 0
        or a.o_snapp_deposit < 0 then
       bad := bad + 1;

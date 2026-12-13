@@ -47,8 +47,10 @@ begin
     'اسنپ', '09121234567', 'تهران', '1234567890', 'post', 'snapp',
     p_snapp_multiplier => 1.15);
   select * into o from public.orders where id = v_order;
-  if o.total <> 765000 or o.payout <> 690000 or o.snapp_deposit <> 690000 then
-    raise exception 'snapp money wrong: total %, payout %, deposit %', o.total, o.payout, o.snapp_deposit;
+  if o.total <> 765000 or o.payout <> 690000 or o.snapp_deposit <> 690000
+     or o.snapp_fee <> 75000 then
+    raise exception 'snapp money wrong: total %, payout %, deposit %, fee %',
+      o.total, o.payout, o.snapp_deposit, o.snapp_fee;
   end if;
   if o.status <> 'awaiting_snapp' then raise exception 'snapp order must await settlement'; end if;
 

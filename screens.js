@@ -963,7 +963,7 @@
         var c = Math.floor(net / 2);
         cashPart.value = String(c);
         d.cash_part = cashPart.value;
-        snappPart.value = String(Calc.snappRound(net - c, Number(mult.value) || 1.15, 1000));
+        snappPart.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15));
         d.snapp_part = snappPart.value;
       }
       toggleMixed();
@@ -975,7 +975,7 @@
       var net = cartNet();
       var c = UI.parseInt10(cashPart.value);
       if (c != null && c > 0 && c < net) {
-        var p = Calc.snappRound(net - c, Number(mult.value) || 1.15, 1000);
+        var p = Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15);
         snappPart.value = String(p);
         d.snapp_part = snappPart.value;
       }
@@ -1004,7 +1004,7 @@
           addBtn('محاسبه اسنپ‌پی', '', 'small ghost', function () {
             var net = cartNet(); var c = UI.parseInt10(cashPart.value);
             if (c == null || c <= 0 || c >= net) { UI.toast('مبلغ نقدی باید بین ۱ و مبلغ کالاها باشد', 'warn'); return; }
-            var p = Calc.snappRound(net - c, Number(mult.value) || 1.15, 1000);
+            var p = Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15);
             snappPart.value = String(p); d.snapp_part = String(p); paintSummary();
           }))),
       mixedBox,
@@ -1502,7 +1502,7 @@
         var net = Math.max(0, Number(o.net) || 0);
         var sn = Number(o.snapp_part) || 0;
         var c = Math.max(1, Math.min(net - 1, net - sn + (Number(o.snapp_fee) || 0)));
-        if (net > 1) { cash.value = String(c); snapp.value = String(Calc.snappRound(net - c, Number(mult.value) || 1.15, 1000)); }
+        if (net > 1) { cash.value = String(c); snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15)); }
       }
       toggleMixedEdit();
     });
@@ -1541,7 +1541,7 @@
             var net = Math.max(0, Number(o.net) || 0);
             var c = UI.parseInt10(cash.value);
             if (c == null || c <= 0 || c >= net) { UI.toast('مبلغ نقدی معتبر نیست', 'warn'); return; }
-            snapp.value = String(Calc.snappRound(net - c, Number(mult.value) || 1.15, 1000));
+            snapp.value = String(Calc.expectedSnappPart(net, c, Number(mult.value) || 1.15));
           }))),
       mixedFields,
       field('یادداشت', note));

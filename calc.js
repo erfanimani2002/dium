@@ -45,6 +45,15 @@
     return Math.round(x / s + 1e-9) * s;
   }
 
+  /* Smallest multiple of step that is >= x (integer, never below x). */
+  function ceilToStep(x, step) {
+    var n = requireInt(x, 'ceilToStep: مقدار باید عدد صحیح باشد');
+    var s = Math.floor(Number(step));
+    if (!isFinite(s) || s <= 0) throw new Error('گرد کردن باید عدد مثبت باشد');
+    if (n < 0 || n > MAX_SAFE) throw new Error('ceilToStep: مقدار باید عدد صحیح نامنفی باشد');
+    return Math.ceil(n / s) * s;
+  }
+
   /* Exact rational from the decimal string of the multiplier (1.15 is
      115/100, never 1.149999...). Cached. */
   var multCache = {};
@@ -77,6 +86,28 @@
     var r = parseMultiplierRational(multiplier);
     var q = (2n * BigInt(n) * r.a + r.b * BigInt(s)) / (2n * r.b * BigInt(s));
     return Number(q * BigInt(s));
+  }
+
+  /* Goods amount charged through Snapp for a pure-Snapp order. The normal
+     rounded value is used unless it would leave the customer paying less
+     than the goods are worth; then the smallest rounding step >= net is
+     used. Shipping is added by the caller and never enters this formula. */
+  function snappGoodsCharge(net, multiplier, step) {
+    var rounded = snappRound(net, multiplier, step);
+    return rounded < net ? ceilToStep(net, step) : rounded;
+  }
+
+  /* Expected Snapp part for a mixed order: S = net - cash. If the normal
+     rounded charge is below S, the smallest multiple of 1000 >= S is used.
+     The entered part may never be below S (the fee would be negative). */
+  function expectedSnappPart(net, cashPart, multiplier) {
+    var remaining = requireInt(net, 'expectedSnappPart: مبلغ باید عدد صحیح باشد') -
+      requireInt(cashPart, 'expectedSnappPart: مبلغ نقدی باید عدد صحیح باشد');
+    if (remaining <= 0) {
+      throw new Error('مبلغ نقدی نباید از مبلغ کالاها پس از تخفیف بیشتر یا برابر باشد؛ برای پرداخت کامل از روش نقدی استفاده کنید');
+    }
+    var rounded = snappRound(remaining, multiplier, MIXED_ROUND);
+    return rounded < remaining ? ceilToStep(remaining, MIXED_ROUND) : rounded;
   }
 
   /* round(amount × b / a), half up: the goods value inside a Snapp charge. */
@@ -335,16 +366,16 @@
       if (remaining <= 0) {
         throw new Error('مبلغ نقدی نباید از مبلغ کالاها پس از تخفیف بیشتر یا برابر باشد؛ برای پرداخت کامل از روش نقدی استفاده کنید');
       }
-      var expected = snappRound(remaining, mult, MIXED_ROUND);
+      var expected = expectedSnappPart(net, C, mult);
+      if (P < remaining) {
+        throw new Error('مبلغ اسنپ‌پی واردشده ' + P + ' تومان از باقی‌مانده کالاها (' +
+          remaining + ' تومان) بعد از نقدی کمتر است؛ نقدی و مبلغ اسنپ‌پی را با هم بررسی کنید');
+      }
       if (Math.abs(P - expected) > MIXED_TOLERANCE) {
         throw new Error('مبلغ اسنپ‌پی واردشده ' + P + ' تومان با نقدی ' + C +
           ' تومان هم‌خوانی ندارد؛ مبلغ مورد انتظار اسنپ‌پی ' + expected + ' تومان است');
       }
       snapp_fee = C + P - net;
-      if (snapp_fee < 0) {
-        throw new Error('مبلغ اسنپ‌پی واردشده ' + P + ' تومان از باقی‌مانده کالاها (' +
-          remaining + ' تومان) بعد از نقدی کمتر است؛ نقدی و مبلغ اسنپ‌پی را با هم بررسی کنید');
-      }
       snapp_part = P;
       cash_part = C;
       remaining_goods = remaining;
@@ -380,14 +411,14 @@
       snapp_deposit = (S - snapp_fee) + shipping_snapp;
       total = snapp_charge + cash_charge;
     } else if (method === 'snapp') {
-      var goods_snapp = snappRound(net, mult, step);
+      var goods_snapp = snappGoodsCharge(net, mult, step);
       goods_snapp_charge = goods_snapp;
       goods_cash_charge = 0;
       snapp_charge = goods_snapp + shipping_snapp;
       cash_charge = shipping_cash;
       snapp_deposit = net + shipping_snapp;
       total = goods_snapp + shipping_fee;
-      snapp_fee = 0;
+      snapp_fee = goods_snapp - net;
     } else {
       goods_snapp_charge = 0;
       goods_cash_charge = net;
@@ -404,9 +435,13 @@
       snapp_deposit + cash_charge === payout &&
       goods_charge + shipping_fee === total &&
       profit + cogs === net &&
-      (method !== 'mixed' || total === payout + snapp_fee) &&
+      total === payout + snapp_fee &&
+      snapp_charge === snapp_deposit + snapp_fee &&
+      total >= payout &&
       (method !== 'cash' || snapp_charge === shipping_snapp) &&
+      (method !== 'cash' || snapp_fee === 0) &&
       (method !== 'snapp' || cash_charge === shipping_cash) &&
+      (method !== 'snapp' || snapp_fee === goods_snapp_charge - net) &&
       snapp_fee >= 0;
     if (!invariant_ok) throw new Error('خطای محاسباتی داخلی: پرداختی برابر با سهم‌ها نیست');
 
@@ -591,7 +626,7 @@
   }
 
   var Calc = {
-    VERSION: 8,
+    VERSION: 9,
     SHIPPING: SHIPPING,
     METHODS: METHODS,
     SHIPPING_PAYMENTS: SHIPPING_PAYMENTS,
@@ -599,7 +634,10 @@
     MIXED_ROUND: MIXED_ROUND,
     MIXED_TOLERANCE: MIXED_TOLERANCE,
     roundToStep: roundToStep,
+    ceilToStep: ceilToStep,
     snappRound: snappRound,
+    snappGoodsCharge: snappGoodsCharge,
+    expectedSnappPart: expectedSnappPart,
     snappInverseRound: snappInverseRound,
     parseMoney: parseMoney,
     parseSnappPart: parseSnappPart,

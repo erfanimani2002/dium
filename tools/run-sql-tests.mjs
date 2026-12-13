@@ -109,9 +109,10 @@ record('settings seeded', ['post_fee', 'rounding_step', 'snapp_multiplier'].ever
     let snappPart = null, cashPart = null;
 
     if (method === 'mixed') {
-      cashPart = 1 + ((i * 1237) % Math.max(1, net - 1));
-      snappPart = Calc.snappRound(net - cashPart, mult, 1000);
-      if (snappPart < 1 || cashPart + snappPart - net < 0) continue;
+      if (net < 2) continue;
+      cashPart = 1 + ((i * 1237) % (net - 1));
+      if (cashPart >= net) continue;
+      snappPart = Calc.expectedSnappPart(net, cashPart, mult);
     }
 
     // the discount is folded into net; SQL order_amounts receives net only
@@ -153,11 +154,51 @@ record('settings seeded', ['post_fee', 'rounding_step', 'snapp_multiplier'].ever
     }
     const inv = Number(row.o_snapp_charge) + Number(row.o_cash_charge) === Number(row.o_total)
       && Number(row.o_snapp_deposit) + Number(row.o_cash_charge) === Number(row.o_payout)
-      && Number(row.o_profit) + cogs === Number(row.o_net);
+      && Number(row.o_profit) + cogs === Number(row.o_net)
+      && Number(row.o_total) >= Number(row.o_payout)
+      && Number(row.o_snapp_fee) >= 0
+      && Number(row.o_total) === Number(row.o_payout) + Number(row.o_snapp_fee)
+      && Number(row.o_snapp_charge) === Number(row.o_snapp_deposit) + Number(row.o_snapp_fee);
     if (!inv) mismatches++;
   }
   record(`calc.js ↔ order_amounts parity (${checked} cases)`, mismatches === 0,
     `${mismatches} mismatches${first ? ' — ' + first : ''}`);
+}
+
+// explicit tiny-order parity, including the reported net=1976 case
+{
+  const cases = [
+    { net: 1976, cogs: 1000, ship: 190000, method: 'snapp', shipPay: 'cash', mult: 1.15, step: 5000 },
+    { net: 1976, cogs: 1000, ship: 190000, method: 'snapp', shipPay: 'snapp', mult: 1.15, step: 5000 },
+    { net: 650000, cogs: 500000, ship: 190000, method: 'snapp', shipPay: 'cash', mult: 1.15, step: 5000 },
+    { net: 400, cogs: 100, ship: 0, method: 'mixed', shipPay: 'cash', mult: 1.15, step: 5000,
+      cashPart: 0, snappPart: 1000 },
+  ];
+  let bad = 0, first = '';
+  for (const c of cases) {
+    const expected = Calc.calcOrder({
+      items: [{ qty: 1, sale: c.net, cost: c.cogs }], discount: 0,
+      shipping_method: c.ship ? 'post' : 'courier', payment_method: c.method,
+      shipping_payment_method: c.shipPay, post_fee: 190000,
+      snapp_multiplier: c.mult, rounding_step: c.step,
+      snapp_part: c.snappPart ?? null, cash_part: c.cashPart ?? null, fee_in_snapp: true,
+    });
+    const r = await db.query(
+      `select * from public.order_amounts($1::bigint,$2::bigint,$3::bigint,$4::bigint,
+        $5::text,$6::bigint,$7::bigint,$8::numeric,$9::bigint,$10::text)`,
+      [c.net, c.cogs, 0, c.ship, c.method, c.snappPart ?? null, c.cashPart ?? null, c.mult, c.step, c.shipPay]);
+    const row = r.rows[0];
+    const same = Number(row.o_total) === expected.total
+      && Number(row.o_payout) === expected.payout
+      && Number(row.o_snapp_fee) === expected.snapp_fee
+      && Number(row.o_snapp_charge) === expected.snapp_charge
+      && Number(row.o_cash_charge) === expected.cash_charge
+      && Number(row.o_snapp_deposit) === expected.snapp_deposit
+      && Number(row.o_profit) === expected.profit;
+    if (!same) { bad++; first = JSON.stringify({ c, js: expected, sql: row }); }
+  }
+  record('tiny-case parity (4 hand-picked cases)', bad === 0,
+    `${bad} mismatches${first ? ' — ' + first : ''}`);
 }
 
 // exact rounding parity (Snapp): SQL round_to_step vs Calc.snappRound
