@@ -1,4 +1,4 @@
--- tests/reports.sql â€” seeded dataset vs hand-calculated reports
+-- tests/reports.sql — seeded dataset vs hand-calculated reports
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 
 do $$
@@ -15,31 +15,31 @@ declare
   v_to date := v_today + 1;
 begin
   insert into public.products (name, sale_price, purchase_price, stock)
-  values ('Ú©Ø±Ù… Ú¯Ø²Ø§Ø±Ø´', 500000, 300000, 10) returning id into p;
+  values ('کرم گزارش', 500000, 300000, 10) returning id into p;
   insert into public.products (name, sale_price, purchase_price, stock)
-  values ('Ø±ÙˆØºÙ† Ú¯Ø²Ø§Ø±Ø´', 250000, 150000, 0) returning id into b;
+  values ('روغن گزارش', 250000, 150000, 0) returning id into b;
   insert into public.product_variants (product_id, name, sale_price, purchase_price, stock)
-  values (b, 'Û±Û° Ù…ÛŒÙ„ÛŒâ€ŒÙ„ÛŒØªØ±', 300000, 180000, 2) returning id into bv;
+  values (b, '۱۰ میلی‌لیتر', 300000, 180000, 2) returning id into bv;
 
   -- order 1: cash, no discount -> net 500000 / cogs 300000
   o1 := public.create_order(
     jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1)),
-    'Ú¯Ø²Ø§Ø±Ø´ ÛŒÚ©', '09121110001', 'ØªÙ‡Ø±Ø§Ù†', '1234567890', 'courier', 'cash');
+    'گزارش یک', '09121110001', 'تهران', '1234567890', 'courier', 'cash');
   -- order 2: cash with 50k discount -> net 450000 / cogs 300000
   perform public.create_order(
     jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1)),
-    'Ú¯Ø²Ø§Ø±Ø´ Ø¯Ùˆ', '09121110002', 'ØªÙ‡Ø±Ø§Ù†', '1234567890', 'courier', 'cash', 50000);
+    'گزارش دو', '09121110002', 'تهران', '1234567890', 'courier', 'cash', 50000);
   -- order 3: snapp -> net 500000 / cogs 300000, awaiting settlement
   o3 := public.create_order(
     jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1)),
-    'Ú¯Ø²Ø§Ø±Ø´ Ø³Ù‡', '09121110003', 'ØªÙ‡Ø±Ø§Ù†', '1234567890', 'courier', 'snapp');
+    'گزارش سه', '09121110003', 'تهران', '1234567890', 'courier', 'snapp');
 
   -- a full return of order 1 (restocked)
   perform public.create_return(o1,
     jsonb_build_array(jsonb_build_object('item_index', 0, 'qty', 1, 'restock', true)));
 
   -- one expense in the period
-  perform public.add_expense(v_today, 100000, 'ØªØ¨Ù„ÛŒØºØ§Øª', 'ØªØ³Øª Ú¯Ø²Ø§Ø±Ø´');
+  perform public.add_expense(v_today, 100000, 'تبلیغات', 'تست گزارش');
 
   s := public.report_summary(v_from, v_to);
   if (s->>'net_sales')::bigint <> 950000 then
@@ -97,7 +97,7 @@ begin
   -- product report: sold 3, returned 1 -> 2 units, 1,000,000 sales, 400,000 profit
   s := public.report_products(v_from, v_to);
   if jsonb_array_length(s->'top') = 0 then raise exception 'top products is empty'; end if;
-  if (s->'top'->0->>'name') not like 'Ú©Ø±Ù… Ú¯Ø²Ø§Ø±Ø´%' then
+  if (s->'top'->0->>'name') not like 'کرم گزارش%' then
     raise exception 'top product name wrong: %', s->'top'->0->>'name';
   end if;
   if (s->'top'->0->>'qty')::int <> 2
@@ -157,4 +157,3 @@ begin
     raise exception 'cancel must clear the Snapp receivable';
   end if;
 end $$;
-
