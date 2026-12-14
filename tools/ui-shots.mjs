@@ -1,4 +1,4 @@
-/* tools/ui-shots.mjs — dev-only screenshot runner for the redesign.
+﻿/* tools/ui-shots.mjs â€” dev-only screenshot runner for the redesign.
    Serves the repo over http, drives Chrome/Edge over the DevTools Protocol and
    captures each shot at a given viewport, theme, glass mode and system-sim.
    Not a runtime dependency. Usage: node tools/ui-shots.mjs [preset] */
@@ -54,9 +54,10 @@ function appPreset() {
   shots.push({ name: 'app/390-light-products', path: '/index.html', w: 390, h: 844, theme: 'light', eval: "window.Screens&&Screens.show('products')" });
   shots.push({ name: 'app/1440-light-accounting', path: '/index.html', w: 1440, h: 900, theme: 'light', eval: "window.Screens&&Screens.show('accounting')" });
   shots.push({ name: 'app/390-dark-orders-customers', path: '/index.html', w: 390, h: 844, theme: 'dark', eval: "Screens.state.ordersTab='customers';window.Screens&&Screens.show('orders')" });
-  shots.push({ name: 'app/390-dark-settings-probe', path: '/index.html', w: 390, h: 844, theme: 'dark', eval: "window.Screens&&Screens.show('settings')", probe: "JSON.stringify({cats:(Screens.state.settings||{}).expense_categories, low:(Screens.state.settings||{}).low_stock_threshold, orders:Screens.state.orders.length, catalog:Screens.state.catalog.length})" });
   return shots;
 }
+
+const TRACK_SUBMIT = "document.getElementById('track-phone').value='09121234567';document.getElementById('track-name').value='Ù…Ø±ÛŒÙ… Ø§Ø­Ù…Ø¯ÛŒ';document.getElementById('track-form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));";
 
 const PRESETS = {
   kit: [
@@ -66,8 +67,29 @@ const PRESETS = {
     { name: 'kit/light-contrast', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'light', sim: 'contrast' },
     { name: 'kit/phone-dark', path: '/ui-kit.html', w: 390, h: 3600, theme: 'dark' }
   ],
-  app: appPreset()
+  app: appPreset(),
+  track: trackPreset()
 };
+function trackPreset() {
+  return [
+    { name: 'track/390-dark-form', path: '/track.html', w: 390, h: 900, theme: 'dark' },
+    { name: 'track/390-dark-results', path: '/track.html', w: 390, h: 1500, theme: 'dark', eval: TRACK_SUBMIT },
+    { name: 'track/390-light-results', path: '/track.html', w: 390, h: 1500, theme: 'light', eval: TRACK_SUBMIT },
+    { name: 'track/1440-dark-results', path: '/track.html', w: 1440, h: 1000, theme: 'dark', eval: TRACK_SUBMIT },
+    { name: 'track/390-dark-notfound', path: '/track.html', w: 390, h: 900, theme: 'dark', eval: "window.__trackMode='not_found';" + TRACK_SUBMIT }
+  ];
+}
+function trackMockSource() {
+  return `(function(){
+    window.__trackMode = 'ok';
+    var OK = { status: 'ok', orders: [
+      { stage: 'shipped', created_at: '2026-12-02T09:00:00Z', shipped_at: '2026-12-04T12:00:00Z', delivered_at: null, shipping_method: 'post', tracking: '12345678901234567890', items: [{ name: 'Ø³Ø±Ù… ÙˆÛŒØªØ§Ù…ÛŒÙ† Ø³ÛŒ Û³Û° Ù…ÛŒÙ„ÛŒâ€ŒÙ„ÛŒØªØ±', qty: 2 }, { name: 'Ú©Ø±Ù… Ù…Ø±Ø·ÙˆØ¨â€ŒÚ©Ù†Ù†Ø¯Ù‡', qty: 1 }] },
+      { stage: 'preparing', created_at: '2026-12-09T10:00:00Z', shipped_at: null, delivered_at: null, shipping_method: 'courier', tracking: null, items: [{ name: 'Ù…Ø§Ø³Ú© ÙˆØ±Ù‚Ù‡â€ŒØ§ÛŒ', qty: 3 }] }
+    ] };
+    var NF = { status: 'not_found' };
+    window.fetch = function(){ return Promise.resolve({ ok: true, status: 200, json: function(){ return Promise.resolve(window.__trackMode === 'not_found' ? NF : OK); } }); };
+  })();`;
+}
 
 function mockSource() {
   const fixture = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'rpc-shapes.json'), 'utf8');
@@ -177,6 +199,9 @@ if (preset === 'app') {
   await send('Network.setBlockedURLs', { urls: ['*cdn.jsdelivr.net*'] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: mockSource() });
 }
+if (preset === 'track') {
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: trackMockSource() });
+}
 
 const saved = [];
 for (const shot of SHOTS) {
@@ -190,7 +215,10 @@ for (const shot of SHOTS) {
   if (shot.sim) await evalJS(`document.documentElement.setAttribute('data-sim',${JSON.stringify(shot.sim)})`);
   if (shot.eval) await evalJS(shot.eval);
   await delay(600);
-  const png = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, fromSurface: true });
+  /* full-page capture mis-positions fixed chrome (top bar/sidebar) on some
+     desktop screens, so desktop shots capture the real viewport instead. */
+  const viewportOnly = shot.viewportOnly !== undefined ? shot.viewportOnly : shot.w >= 900;
+  const png = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !viewportOnly, fromSurface: true });
   const file = path.join(OUT, shot.name + '.png');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, Buffer.from(png.data, 'base64'));
