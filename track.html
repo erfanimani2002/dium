@@ -2,7 +2,18 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+  /* Keep the tracking page layout stable: block pinch-zoom and double-tap zoom
+     (iOS Safari ignores user-scalable=no, so also cancel its gesture events). */
+  (function () {
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchmove', function (e) {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+  })();
+</script>
 <title>پیگیری سفارش | دیوم</title>
 <meta name="description" content="پیگیری وضعیت سفارش‌های دیوم با شماره موبایل و نام">
 <!-- a public page: never indexed, no referrer leakage -->

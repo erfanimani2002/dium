@@ -1214,3 +1214,12 @@
     .no-grid { grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); }
   }
 }
+
+/* mobile: keep the layout stable — no pinch/double-tap zoom, and 16px inputs
+   so iOS does not auto-zoom when a field is focused (owner request). */
+@layer base {
+  html, body { touch-action: pan-x pan-y; }
+}
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
+}
