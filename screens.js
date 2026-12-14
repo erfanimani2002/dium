@@ -310,24 +310,32 @@
     var stock = UI.moneyInput({ value: '0', placeholder: '۰' });
     var manual = E('input', { type: 'checkbox', checked: !!(p && p.manual_unavailable) });
     var archived = E('input', { type: 'checkbox', checked: !!(p && p.archived) });
-    var photoInput = E('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
+    /* Gallery input has NO capture attribute: on phones `capture` forces the camera and hides the gallery. */
+    var photoInput = E('input', { type: 'file', accept: 'image/*', hidden: true });
+    var cameraInput = E('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true });
     var preview = thumb(photo.preview, p ? p.name : '?', 96);
     var progress = E('div', { class: 'progress', hidden: true }, E('span', { class: 'progress__fill', style: 'width:0' }));
     var variantsBox = E('div', { class: 'stack' });
 
-    var pickBtn = btn('انتخاب عکس', { icon: 'camera', cls: 'btn--secondary btn--sm', onClick: function () { photoInput.click(); } });
+    var pickBtn = E('div', { class: 'cluster' },
+      btn('گالری', { icon: 'image', cls: 'btn--secondary btn--sm', onClick: function () { photoInput.click(); } }),
+      btn('دوربین', { icon: 'camera', cls: 'btn--secondary btn--sm', onClick: function () { cameraInput.click(); } }),
+      photoInput, cameraInput);
     var photoRow = E('div', { class: 'cluster', style: 'gap:12px;align-items:center' }, preview,
       E('div', { class: 'stack', style: 'gap:6px' },
         E('div', { class: 'cluster' }, pickBtn, photo.preview ? E('label', { class: 'checkbox' }, E('input', { type: 'checkbox', onchange: function (e) { photo.remove = e.target.checked; if (e.target.checked) { preview.src = ''; preview.className = 'thumb thumb--placeholder'; preview.textContent = '×'; } } }), 'حذف عکس') : null),
         progress,
         E('span', { class: 'field__hint', text: 'عکس روی گوشی فشرده می‌شود (حداکثر ۸۰۰ پیکسل، زیر ۱۵۰ کیلوبایت).' })));
 
-    photoInput.addEventListener('change', function () {
-      var file = photoInput.files && photoInput.files[0]; if (!file) return;
+    function onPhotoPicked(inp) {
+      var file = inp.files && inp.files[0]; if (!file) return;
       photo.file = file; photo.remove = false;
       preview.src = URL.createObjectURL(file); preview.className = 'thumb';
       preview.style.width = '96px'; preview.style.height = '96px';
-    });
+      inp.value = ''; /* allow picking the same file again */
+    }
+    photoInput.addEventListener('change', function () { onPhotoPicked(photoInput); });
+    cameraInput.addEventListener('change', function () { onPhotoPicked(cameraInput); });
 
     function paintRows() {
       clear(variantsBox);
