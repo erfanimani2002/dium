@@ -829,13 +829,16 @@
 
     var addBtnFab = btn('افزودن کالا', { cls: 'btn--secondary btn--block', icon: 'plus', onClick: openPicker });
 
-    var host2 = E('div', { class: 'stack' }, custCard, E('div', { class: 'grid grid--2' }, addBtnFab, E('span')), cartBox, payCard);
     var submitBtn = btn('ثبت سفارش', { cls: 'btn--primary btn--lg', icon: 'check', onClick: function () { return submit(); } });
     var bar = E('div', { id: 'no-submit-bar', class: 'glass glass--thick submit-bar' },
       E('span', { class: 'stack', style: 'gap:0' }, E('span', { class: 'row__sub', text: 'مبلغ کل' }), E('span', { class: 'no-total strong num', text: money(0) })),
       submitBtn);
-    host.appendChild(host2);
-    host.appendChild(bar);
+    /* phone: one column, the summary bar floats above the tab bar.
+       desktop: master-detail — customer + cart on the leading side,
+       payment + summary on a sticky trailing column. */
+    var colMain = E('div', { class: 'stack' }, custCard, E('div', { class: 'grid grid--2' }, addBtnFab, E('span')), cartBox);
+    var colSide = E('div', { class: 'stack' }, payCard, bar);
+    host.appendChild(E('div', { class: 'no-grid' }, colMain, colSide));
 
     async function submit() {
       return UI.withBusy(submitBtn, async function () {
