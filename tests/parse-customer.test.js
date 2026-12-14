@@ -30,123 +30,147 @@ if (!parseCustomerText) {
   process.exit(0);
 }
 
+var failures = 0;
+
+function run(label, fn) {
+  try {
+    fn();
+    console.log('PASS: ' + label);
+  } catch (e) {
+    failures++;
+    console.log('FAIL: ' + label + ' - ' + e.message);
+  }
+}
+
 /// ---------- Core assertions ----------
 
-// Test 1: Sample A multi-line
-try {
-  var r1 = parseCustomerText('سارا محمدی\n09121234567\nمازندران،zano the county، rostای Nominee\nکد پستی: 4812345678');
-  assert.strictEqual(r1.name, 'سارا محمدی', 'Sample A multi-line: name');
-  assert.strictEqual(r1.phone, '09121234567', 'Sample A multi-line: phone');
-  assert.strictEqual(r1.postalCode, '4812345678', 'Sample A multi-line: postal');
-  assert.strictEqual(r1.province, 'مازندران', 'Sample A multi-line: province');
-  console.log('PASS: Sample A multi-line');
-} catch (e) {
-  console.log('FAIL: Sample A multi-line - ' + e.message);
-}
+run('Sample A multi-line', function () {
+  var r = parseCustomerText('سارا محمدی\n09121234567\nمازندران،zano the county، rostای Nominee\nکد پستی: 4812345678');
+  assert.strictEqual(r.name, 'سارا محمدی', 'name');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal');
+  assert.strictEqual(r.province, 'مازندران', 'province');
+});
 
-// Test 2: Sample A collapsed (the exact bug fix)
-try {
-  var r2 = parseCustomerText('سارا محمدی 09121234567 مازندران،zano the county، rostای Nominee کد پستی: 4812345678');
-  assert.strictEqual(r2.name, 'سارا محمدی', 'Sample A collapsed: name');
-  assert.strictEqual(r2.phone, '09121234567', 'Sample A collapsed: phone');
-  assert.strictEqual(r2.postalCode, '4812345678', 'Sample A collapsed: postal');
-  assert.strictEqual(r2.province, 'مازندران', 'Sample A collapsed: province');
-  console.log('PASS: Sample A collapsed (bug fix)');
-} catch (e) {
-  console.log('FAIL: Sample A collapsed - ' + e.message);
-}
+run('Sample A collapsed (the exact bug fix)', function () {
+  var r = parseCustomerText('سارا محمدی 09121234567 مازندران،zano the county، rostای Nominee کد پستی: 4812345678');
+  assert.strictEqual(r.name, 'سارا محمدی', 'name');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal');
+  assert.strictEqual(r.province, 'مازندران', 'province');
+});
 
-// Test 3: Sample C unlabeled
-try {
-  var r3 = parseCustomerText('رضا کریمی\n09141234567\nبوشهر برازجان خیابان مجاهد خیابان لاله\n756 177 7797');
-  assert.strictEqual(r3.name, 'رضا کریمی', 'Sample C: name');
-  assert.strictEqual(r3.phone, '09141234567', 'Sample C: phone');
-  assert.strictEqual(r3.postalCode, '7561777797', 'Sample C: postal');
-  assert.strictEqual(r3.province, 'بوشهر', 'Sample C: province');
-  console.log('PASS: Sample C unlabeled');
-} catch (e) {
-  console.log('FAIL: Sample C - ' + e.message);
-}
+run('Sample C unlabeled', function () {
+  var r = parseCustomerText('رضا کریمی\n09141234567\nبوشهر برازجان خیابان مجاهد خیابان لاله\n756 177 7797');
+  assert.strictEqual(r.name, 'رضا کریمی', 'name');
+  assert.strictEqual(r.phone, '09141234567', 'phone');
+  assert.strictEqual(r.postalCode, '7561777797', 'postal');
+  assert.strictEqual(r.province, 'بوشهر', 'province');
+});
 
-// Test 4: Persian digits normalization
-try {
-  var r4 = parseCustomerText('سارا محمدی\n۰۹۱۲۱۲۳۴۵۶۷\nمازندران\n۴۸۱۲۳۴۵۶۷۸');
-  assert.strictEqual(r4.name, 'سارا محمدی', 'Persian digits: name');
-  assert.strictEqual(r4.phone, '09121234567', 'Persian digits: phone');
-  assert.strictEqual(r4.postalCode, '4812345678', 'Persian digits: postal');
-  console.log('PASS: Persian digits normalization');
-} catch (e) {
-  console.log('FAIL: Persian digits - ' + e.message);
-}
+run('Persian digits normalization', function () {
+  var r = parseCustomerText('سارا محمدی\n۰۹۱۲۱۲۳۴۵۶۷\nمازندران\n۴۸۱۲۳۴۵۶۷۸');
+  assert.strictEqual(r.name, 'سارا محمدی', 'name');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal');
+});
 
-// Test 5: Emoji + labeled
-try {
-  var r5 = parseCustomerText('👤 علی رضایی\n📞 09131234567\n📍 زاهدان');
-  assert.strictEqual(r5.name, 'علی رضایی', 'Emoji labeled: name');
-  assert.strictEqual(r5.phone, '09131234567', 'Emoji labeled: phone');
-  console.log('PASS: Emoji labeled');
-} catch (e) {
-  console.log('FAIL: Emoji labeled - ' + e.message);
-}
+run('Arabic-Indic digits normalization', function () {
+  var r = parseCustomerText('سارا محمدی\n٠٩١٢١٢٣٤٥٦٧\nمازندران\n٤٨١٢٣٤٥٦٧٨');
+  assert.strictEqual(r.name, 'سارا محمدی', 'name');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal');
+});
 
-// Test 6: Missing name warning
-try {
-  var r6 = parseCustomerText('09121234567\nمازندران\nکد پستی: 4812345678');
-  assert.strictEqual(r6.name, '', 'Missing name: name is empty');
-  assert.strictEqual(r6.warnings.includes('نام پیدا نشد'), true, 'Missing name: warning');
-  console.log('PASS: Missing name warning');
-} catch (e) {
-  console.log('FAIL: Missing name - ' + e.message);
-}
+run('+98 country code with spaces', function () {
+  var r = parseCustomerText('سارا محمدی\n+98 912 123 4567\nمازندران، بابل، خیابان لاله\nکد پستی: 4812345678');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal');
+  assert.strictEqual(r.address.indexOf('98'), -1, 'no country code left in address');
+});
 
-// Test 7: Missing postal warning
-try {
-  var r7 = parseCustomerText('سارا محمدی\n09121234567\nمازندران');
-  assert.strictEqual(r7.postalCode, '', 'Missing postal: postal is empty');
-  assert.strictEqual(r7.warnings.includes('کد پستی پیدا نشد'), true, 'Missing postal: warning');
-  console.log('PASS: Missing postal warning');
-} catch (e) {
-  console.log('FAIL: Missing postal - ' + e.message);
-}
+run('0098 country code', function () {
+  var r = parseCustomerText('سارا محمدی\n00989121234567\nبوشهر برازجان خیابان لاله\n7561777797');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.address, 'بوشهر برازجان خیابان لاله', 'address has no stray digits');
+});
 
-// Test 8: Empty input
-try {
-  var r8 = parseCustomerText('');
-  assert.strictEqual(r8.name, '', 'Empty: name is empty');
-  assert.strictEqual(r8.warnings.includes('کد پستی پیدا نشد'), true, 'Empty: warning');
-  console.log('PASS: Empty input');
-} catch (e) {
-  console.log('FAIL: Empty input - ' + e.message);
-}
+run('Dashed / spaced local number', function () {
+  var r = parseCustomerText('سارا محمدی\n0912-123-4567\nمازندران، بابل\n48123-45678');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal (5-5 grouping)');
+  assert.strictEqual(r.address, 'مازندران، بابل', 'address has no stray digits');
+});
 
-// Test 9: Only phone number
-try {
-  var r9 = parseCustomerText('09121234567');
-  assert.strictEqual(r9.phone, '09121234567', 'Only phone: phone extracted');
-  assert.strictEqual(r9.name, '', 'Only phone: name is empty');
-  console.log('PASS: Only phone number');
-} catch (e) {
-  console.log('FAIL: Only phone - ' + e.message);
-}
+run('Single-line comma separated paste', function () {
+  var r = parseCustomerText('سارا محمدی، 09121234567، مازندران، بابل، خیابان لاله، پلاک ۱۲، کد پستی ۴۸۱۲۳۴۵۶۷۸');
+  assert.strictEqual(r.name, 'سارا محمدی', 'name');
+  assert.strictEqual(r.phone, '09121234567', 'phone');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal');
+  assert.strictEqual(r.province, 'مازندران', 'province');
+  assert.strictEqual(r.address, 'مازندران، بابل، خیابان لاله، پلاک 12', 'address');
+});
 
-// Test 10: All 31 provinces at address start
-try {
+run('Single-line comma separated, trailing comma on name line', function () {
+  var r = parseCustomerText('سارا محمدی،\n09121234567\nمازندران، بابل\nکد پستی: 4812345678');
+  assert.strictEqual(r.name, 'سارا محمدی', 'name');
+  assert.strictEqual(r.address, 'مازندران، بابل', 'address');
+});
+
+run('Single-word first field is not taken as a name', function () {
+  var r = parseCustomerText('بابل، 09121234567، مازندران، کد پستی: 4812345678');
+  assert.strictEqual(r.name, '', 'name stays empty');
+  assert.strictEqual(r.warnings.indexOf('نام پیدا نشد') >= 0, true, 'name warning');
+  assert.strictEqual(r.phone, '09121234567', 'phone still filled');
+  assert.strictEqual(r.postalCode, '4812345678', 'postal still filled');
+});
+
+run('Emoji labeled', function () {
+  var r = parseCustomerText('👤 علی رضایی\n📞 09131234567\n📍 زاهدان');
+  assert.strictEqual(r.name, 'علی رضایی', 'name');
+  assert.strictEqual(r.phone, '09131234567', 'phone');
+});
+
+run('Missing name warning', function () {
+  var r = parseCustomerText('09121234567\nمازندران\nکد پستی: 4812345678');
+  assert.strictEqual(r.name, '', 'name is empty');
+  assert.strictEqual(r.warnings.indexOf('نام پیدا نشد') >= 0, true, 'warning');
+});
+
+run('Missing postal warning', function () {
+  var r = parseCustomerText('سارا محمدی\n09121234567\nمازندران');
+  assert.strictEqual(r.postalCode, '', 'postal is empty');
+  assert.strictEqual(r.warnings.indexOf('کد پستی پیدا نشد') >= 0, true, 'warning');
+});
+
+run('Empty input', function () {
+  var r = parseCustomerText('');
+  assert.strictEqual(r.name, '', 'name is empty');
+  assert.strictEqual(r.warnings.indexOf('کد پستی پیدا نشد') >= 0, true, 'warning');
+});
+
+run('Only phone number', function () {
+  var r = parseCustomerText('09121234567');
+  assert.strictEqual(r.phone, '09121234567', 'phone extracted');
+  assert.strictEqual(r.name, '', 'name is empty');
+});
+
+run('All 31 provinces at address start', function () {
   var provinces = ['آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'اصفهان', 'البرز',
-    'ایلام', 'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خرم',
-    'خرسانه', 'خراسان جنوبی', 'خراسان رضوی', 'خراسان شمالی',
+    'ایلام', 'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خراسان',
+    'خراسان جنوبی', 'خراسان رضوی', 'خراسان شمالی',
     'خوزستان', 'زنجان', 'سمنان', 'سیستان و بلوچستان',
     'فارس', 'قزوین', 'قم', 'کردستان', 'کرمان', 'کرمانشاه',
-    'کهگیلویه و بویراحمد', 'گیلانی', 'لرستان', 'مازندران', 'هرمزگان', 'همدان', 'یزد'];
-  
+    'کهگیلویه و بویراحمد', 'گیلان', 'لرستان', 'مازندران', 'هرمزگان', 'همدان', 'یزد'];
+
   provinces.forEach(function (prov) {
     var r = parseCustomerText(prov + '\nتهران\nکد پستی: 1234567890');
-    if (r.province !== prov) {
-      console.log('FAIL: Province ' + prov + ' expected=' + prov + ' got=' + r.province);
-    }
+    assert.strictEqual(r.province, prov, 'province ' + prov);
   });
-  console.log('PASS: All 31 provinces at address start');
-} catch (e) {
-  console.log('FAIL: Provinces - ' + e.message);
-}
+});
 
 console.log('=== tests complete ===');
+if (failures > 0) {
+  console.log(failures + ' test(s) failed');
+  process.exit(1);
+}

@@ -11,11 +11,11 @@
   /* ---------- 31 Iranian province names (with a few aliases) ---------- */
   var PROVINCES = {
     'آذربایجان شرقی': 1, 'آذربایجان غربی': 1, 'اردبیل': 1, 'اصفهان': 1, 'البرز': 1,
-    'ایلام': 1, 'بوشهر': 1, 'تهران': 1, 'چهارمحال و بختیاری': 1, 'خرم': 1,
-    'خرسانه': 1, 'خراسان جنوبی': 1, 'خراسان رضوی': 1, 'خراسان شمالی': 1,
+    'ایلام': 1, 'بوشهر': 1, 'تهران': 1, 'چهارمحال و بختیاری': 1, 'خراسان': 1,
+    'خراسان جنوبی': 1, 'خراسان رضوی': 1, 'خراسان شمالی': 1,
     'خوزستان': 1, 'زنجان': 1, 'سمنان': 1, 'سیستان و بلوچستان': 1,
     'فارس': 1, 'قزوین': 1, 'قم': 1, 'کردستان': 1, 'کرمان': 1, 'کرمانشاه': 1,
-    'کهگیلویه و بویراحمد': 1, 'گیلانی': 1, 'لرستان': 1, 'مازندران': 1, 'هرمزگان': 1,
+    'کهگیلویه و بویراحمد': 1, 'گیلان': 1, 'لرستان': 1, 'مازندران': 1, 'هرمزگان': 1,
     'همدان': 1, 'یزد': 1
   };
 
@@ -34,7 +34,7 @@
     if (s === null || s === undefined) return '';
     return String(s)
       .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
-      .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣۴۵۶۷۸۹'.indexOf(d)); });
+      .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
   }
 
   /* strip bidi/zero-width marks, unify Persian letter variants,
@@ -73,25 +73,38 @@
   }
 
   /* ---------- find Iranian mobile number ---------- */
+  /* Country-code forms are tried before local forms, so «00989121234567»
+     is not mistaken for the local number «09891212345». A match that touches
+     another digit is rejected, so «98…» never matches inside «0098…». */
   function extractPhoneAndRemainder(text) {
     var patterns = [
-      /09\d{9}/,
-      /\+98[-\s]*9\d{3}[-\s]*\d{4}/,
-      /00989\d{9}/,
-      /98[-\s]*9\d{9}/,
-      /9\d{2}[-\s]?\d{3}[-\s]?\d{4}/
+      /\+98[\s\-]*9\d{2}[\s\-]*\d{3}[\s\-]*\d{4}/,      /* +98 912 123 4567 */
+      /0098[\s\-]*9\d{2}[\s\-]*\d{3}[\s\-]*\d{4}/,      /* 0098 912 123 4567 */
+      /98[\s\-]*9\d{2}[\s\-]*\d{3}[\s\-]*\d{4}/,        /* 98 912 123 4567 */
+      /09\d{2}[\s\-]*\d{3}[\s\-]*\d{4}/,                /* 0912 123 4567 */
+      /9\d{2}[\s\-]*\d{3}[\s\-]*\d{4}/                  /* 912 123 4567 */
     ];
 
     for (var p = 0; p < patterns.length; p++) {
-      var m = text.match(patterns[p]);
-      if (!m) continue;
-      var phone = String(m[0]).replace(/[\s\-]/g, '');
-      if (phone.indexOf('+98') === 0) phone = '09' + phone.substring(3);
-      else if (phone.indexOf('0098') === 0) phone = '09' + phone.substring(4);
-      else if (phone.indexOf('98') === 0 && phone.length === 12) phone = '09' + phone.substring(2);
-      if (/^9\d{9}$/.test(phone)) phone = '0' + phone;
-      if (/^09\d{9}$/.test(phone)) {
-        return [phone, removeSubstring(text, m[0])];
+      var re = new RegExp(patterns[p].source, 'g');
+      var m;
+      while ((m = re.exec(text)) !== null) {
+        /* reject a partial hit glued to other digits */
+        var before = text.charAt(m.index - 1);
+        var after = text.charAt(m.index + m[0].length);
+        if (/\d/.test(before) || /\d/.test(after)) continue;
+
+        var digits = m[0].replace(/[\s\-]/g, '');
+        var phone;
+        if (digits.indexOf('+98') === 0) phone = '0' + digits.substring(3);
+        else if (digits.indexOf('0098') === 0) phone = '0' + digits.substring(4);
+        else if (digits.indexOf('98') === 0 && digits.length === 12) phone = '0' + digits.substring(2);
+        else if (digits.charAt(0) === '9') phone = '0' + digits;
+        else phone = digits;
+
+        if (/^09\d{9}$/.test(phone)) {
+          return [phone, removeSubstring(text, m[0])];
+        }
       }
     }
     return [null, text];
@@ -102,7 +115,7 @@
     /* Pattern 1: labeled postal code
        e.g. «کد پستی: 4812345678», «پستی- 48123 45678», "Postal: 1234567890" */
     var labelPattern =
-      /(?:کد[\s\u200C]*پستی|کدپستی|پستی|پست|postal\s*code|post\s*code)\s*[:：\-]?\s*(\d{3}[-\s]?\d{3}[-\s]?\d{4}|\d{10})/i;
+      /(?:کد[\s\u200C]*پستی|کدپستی|پستی|پست|postal\s*code|post\s*code)\s*[:：\-]?\s*(\d{3}[-\s]?\d{3}[-\s]?\d{4}|\d{5}[-\s]?\d{5}|\d{10})/i;
     var m = text.match(labelPattern);
     if (m) {
       var norm = m[1].replace(/[\s\-]/g, '');
@@ -112,9 +125,9 @@
       /* invalid digits under a label — fall through to standalone matching */
     }
 
-    /* Pattern 2: standalone 10-digit run (groups 3-3-4 or plain)
+    /* Pattern 2: standalone 10-digit run (groups 3-3-4, 5-5 or plain)
        e.g. 756 177 7797, 4812345678, 48123 45678, 48123-45678 */
-    var postalRegex = /(\d{3}[-\s]?\d{3}[-\s]?\d{4}|\d{10})/g;
+    var postalRegex = /(\d{3}[-\s]?\d{3}[-\s]?\d{4}|\d{5}[-\s]?\d{5}|\d{10})/g;
     var candidates = [];
     var c;
     while ((c = postalRegex.exec(text)) !== null) {
@@ -199,6 +212,21 @@
     return false;
   }
 
+  /* measure the name span at the start of a segment.
+     spanEnd is the exclusive end (0 when the segment starts with address-ish
+     content); `comma` is true when the span was cut by a glued comma, which
+     usually means the paste is one «field, field, field» line. */
+  function nameSpanIn(seg) {
+    var toks = tokenize(seg);
+    var spanEnd = toks.length;
+    var comma = false;
+    for (var t = 0; t < toks.length; t++) {
+      if (isBreakToken(toks, t)) { spanEnd = t; break; }
+      if (commaAfter(seg, toks[t])) { spanEnd = t + 1; comma = true; break; }
+    }
+    return { toks: toks, spanEnd: spanEnd, comma: comma };
+  }
+
   /* ---------- main parser ---------- */
   function parseCustomerText(text) {
     var warnings = [];
@@ -250,32 +278,32 @@
 
     /* name: the first segment/span that reads like a person name.
        A span runs from the segment start and ends at the first break token
-       (address keyword / digit / province start); a comma glued to a token
-       inside the span disqualifies the segment as a name. Spans longer than
-       5 words are capped and the tail goes to the address. */
+       (address keyword / digit / province start). When the span is cut by a
+       glued comma the segment is probably a single «field, field, …» line, so
+       the words before the comma are kept as a fallback name (at least two
+       words, otherwise a lone city word would be mistaken for a name).
+       Spans longer than 5 words are capped and the tail goes to the address. */
     var name = '';
     var nameSegIdx = -1;
     var addrStartOffset = 0;
+    var fallback = null;
+
+    function takeName(segIdx, info) {
+      var cap = Math.min(info.spanEnd, 5);
+      var words = [];
+      for (var w = 0; w < cap; w++) words.push(info.toks[w].w);
+      name = words.join(' ');
+      addrStartOffset = (cap < info.toks.length) ? info.toks[cap].i : segments[segIdx].length;
+      nameSegIdx = segIdx;
+    }
 
     for (var i = 0; i < segments.length; i++) {
-      var nseg = segments[i];
-      var ntoks = tokenize(nseg);
-      var spanEnd = ntoks.length; /* exclusive end index of the name span */
-      var notName = false;
-      for (var t = 0; t < ntoks.length; t++) {
-        if (isBreakToken(ntoks, t)) { spanEnd = t; break; }
-        if (commaAfter(nseg, ntoks[t])) { notName = true; break; }
-      }
-      if (notName || spanEnd === 0) continue; /* not a name segment */
-
-      var cap = Math.min(spanEnd, 5);
-      var words = [];
-      for (var w = 0; w < cap; w++) words.push(ntoks[w].w);
-      name = words.join(' ');
-      addrStartOffset = (cap < ntoks.length) ? ntoks[cap].i : nseg.length;
-      nameSegIdx = i;
-      break;
+      var info = nameSpanIn(segments[i]);
+      if (info.spanEnd === 0) continue; /* starts with address-ish content */
+      if (!info.comma) { takeName(i, info); break; }
+      if (!fallback && info.spanEnd >= 2) fallback = { segIdx: i, info: info };
     }
+    if (name === '' && fallback) takeName(fallback.segIdx, fallback.info);
 
     /* address = everything except the name span
        (segments before the name segment also belong to the address) */
@@ -288,6 +316,9 @@
       for (var n = 0; n < segments.length; n++) addressParts.push(segments[n]);
     }
     var address = addressParts.filter(function (s) { return s.length > 0; }).join('\n');
+    /* tidy leftover separators (e.g. an empty field between two commas) */
+    address = address.replace(/[ \t]*([،,])[ \t]*/g, '$1 ');
+    address = address.replace(/([،,])(?:[ \t]*[،,])+/g, '$1');
     address = address.replace(/^[،,\s]+/, '');
     address = address.replace(/[،,\s]+$/, '');
 
