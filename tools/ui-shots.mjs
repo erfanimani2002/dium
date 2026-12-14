@@ -44,6 +44,20 @@ function chromePath() {
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------------- presets ---------------- */
+const VIEWS = ['products', 'inventory', 'neworder', 'orders', 'accounting', 'settings'];
+function appPreset() {
+  const shots = [];
+  for (const v of VIEWS) {
+    shots.push({ name: `app/390-dark-${v}`, path: '/index.html', w: 390, h: 844, theme: 'dark', eval: `window.Screens&&Screens.show('${v}')` });
+    shots.push({ name: `app/1440-dark-${v}`, path: '/index.html', w: 1440, h: 900, theme: 'dark', eval: `window.Screens&&Screens.show('${v}')` });
+  }
+  shots.push({ name: 'app/390-light-products', path: '/index.html', w: 390, h: 844, theme: 'light', eval: "window.Screens&&Screens.show('products')" });
+  shots.push({ name: 'app/1440-light-accounting', path: '/index.html', w: 1440, h: 900, theme: 'light', eval: "window.Screens&&Screens.show('accounting')" });
+  shots.push({ name: 'app/390-dark-orders-customers', path: '/index.html', w: 390, h: 844, theme: 'dark', eval: "Screens.state.ordersTab='customers';window.Screens&&Screens.show('orders')" });
+  shots.push({ name: 'app/390-dark-settings-probe', path: '/index.html', w: 390, h: 844, theme: 'dark', eval: "window.Screens&&Screens.show('settings')", probe: "JSON.stringify({cats:(Screens.state.settings||{}).expense_categories, low:(Screens.state.settings||{}).low_stock_threshold, orders:Screens.state.orders.length, catalog:Screens.state.catalog.length})" });
+  return shots;
+}
+
 const PRESETS = {
   kit: [
     { name: 'kit/dark', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'dark' },
@@ -51,8 +65,54 @@ const PRESETS = {
     { name: 'kit/dark-rt', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'dark', sim: 'rt' },
     { name: 'kit/light-contrast', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'light', sim: 'contrast' },
     { name: 'kit/phone-dark', path: '/ui-kit.html', w: 390, h: 3600, theme: 'dark' }
-  ]
+  ],
+  app: appPreset()
 };
+
+function mockSource() {
+  const fixture = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'rpc-shapes.json'), 'utf8');
+  return `(function(){
+    var F = ${fixture};
+    var session = { user: { id: 'owner-test', email: 'owner@dium.co' } };
+    function rowsFor(table){
+      if (table === 'products') { var vs = F.tables.product_variants || []; return (F.tables.products || []).map(function(p){ var c = Object.assign({}, p); c.variants = vs.filter(function(v){ return v.product_id === p.id; }); return c; }); }
+      if (table === 'profiles') return [{ user_id: 'owner-test', role: 'admin' }];
+      return (F.tables[table] || []).slice();
+    }
+    function builder(table){
+      var data = rowsFor(table); var b = {};
+      ['select','range','order','limit','eq','gte','lte','neq','in','is','filter'].forEach(function(m){ b[m] = function(){ return b; }; });
+      b.maybeSingle = function(){ return Promise.resolve({ data: data[0] || null, error: null }); };
+      b.single = b.maybeSingle;
+      b.then = function(res, rej){ return Promise.resolve({ data: data, error: null }).then(res, rej); };
+      return b;
+    }
+    function rpc(name, params){
+      if (name === 'list_customers') { var s = params && params.p_sort; return { data: F.rpc['list_customers' + (s ? ' ' + s : '')] || F.rpc.list_customers || [], error: null }; }
+      if (name === 'my_notification_status') return { data: F.rpc.my_notification_status || { telegram_connected: true, push_devices: 1 }, error: null };
+      var d = F.rpc[name];
+      if (d === undefined) { if (name.indexOf('report_') === 0) d = {}; else d = []; }
+      return { data: d, error: null };
+    }
+    window.supabase = { createClient: function(){
+      return {
+        auth: {
+          getSession: function(){ return Promise.resolve({ data: { session: session }, error: null }); },
+          onAuthStateChange: function(cb){ setTimeout(function(){ cb('SIGNED_IN', session); }, 0); return { data: { subscription: { unsubscribe: function(){} } } }; },
+          signInWithPassword: function(){ return Promise.resolve({ data: { session: session }, error: null }); },
+          signOut: function(){ return Promise.resolve({ error: null }); }
+        },
+        from: function(t){ return builder(t); },
+        rpc: function(n, p){ return Promise.resolve(rpc(n, p)); },
+        channel: function(){ var ch = { on: function(){ return ch; }, subscribe: function(cb){ if (cb) setTimeout(function(){ cb('SUBSCRIBED'); }, 0); return ch; } }; return ch; },
+        removeChannel: function(){},
+        storage: { from: function(){ return { getPublicUrl: function(){ return { data: { publicUrl: 'assets/logos/dium-tache-icon.svg' } }; }, upload: function(){ return Promise.resolve({ data: { path: '' }, error: null }); } }; } },
+        functions: { invoke: function(){ return Promise.resolve({ data: { updated: 0, skipped: [] }, error: null }); } }
+      };
+    } };
+  })();`;
+}
+
 
 const preset = process.argv[2] || 'kit';
 const SHOTS = PRESETS[preset];
@@ -108,6 +168,15 @@ async function waitFor(expr, timeout) {
 
 await send('Page.enable');
 await send('Runtime.enable');
+/* stable screenshots: freeze motion so no view-transition snapshot or drift
+   animation can be captured mid-flight (motion is verified separately). */
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+
+if (preset === 'app') {
+  await send('Network.enable');
+  await send('Network.setBlockedURLs', { urls: ['*cdn.jsdelivr.net*'] });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: mockSource() });
+}
 
 const saved = [];
 for (const shot of SHOTS) {
@@ -134,7 +203,8 @@ for (const shot of SHOTS) {
       glassBg: cs ? cs.backgroundColor : null
     };
   })()`);
-  saved.push({ file: path.relative(ROOT, file), probe });
+  const extra = shot.probe ? await evalJS(shot.probe) : undefined;
+  saved.push({ file: path.relative(ROOT, file), probe, extra });
 }
 
 try { chrome.kill(); } catch (e) {}

@@ -1,24 +1,25 @@
 {
   "id": "./index.html",
-  "name": "مدیریت دیوم",
+  "name": "دیوم منیجر",
   "short_name": "دیوم",
-  "description": "مدیریت محصولات، انبار، سفارش‌ها و حساب‌های دیوم",
+  "description": "مدیریت محصولات، انبار، سفارش‌ها و حسابداری دیوم",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F6F0E1",
-  "theme_color": "#4A3627",
+  "background_color": "#33251B",
+  "theme_color": "#33251B",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     { "name": "سفارش جدید", "short_name": "جدید", "url": "./index.html#neworder" },
+    { "name": "سفارش‌ها", "short_name": "سفارش‌ها", "url": "./index.html#orders" },
     { "name": "حسابداری", "short_name": "حساب", "url": "./index.html#accounting" }
   ]
 }

@@ -1,23 +1,34 @@
-/* app.js — boot, authentication, navigation, realtime and the service worker.
-   Screens own the product; this file owns the shell. */
+/* app.js — the shell: boot, auth, navigation, command palette, keyboard
+   shortcuts, realtime, deep links, the service worker and the network chip.
+   Screens own the content (screens.js); this file owns everything around it. */
 
 /* -------------------------------------------------------------- CONFIG --- */
 const CONFIG = {
   /* Supabase Dashboard -> Project Settings -> API */
   supabaseUrl: 'https://vrcgudrfndkikcczuwec.supabase.co',
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyY2d1ZHJmbmRraWtjY3p1d2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MTMxNTksImV4cCI6MjExMTM4OTE1OX0.YT2D3FTmAn5lx2r4-4bCVWz1g90jpJnLkBb-HNLiyM8',
-  /* Telegram bot of the app (no @), Dashboard -> Edge Functions -> Secrets */
+  /* Telegram bot of the app (no @) */
   telegramBotUsername: 'diummanager_bot',
-  /* Web Push: npx web-push generate-vapid-keys -> the PUBLIC key */
+  /* Web Push: the PUBLIC key */
   vapidPublicKey: 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0'
 };
 
 (function () {
   'use strict';
 
+  var NAV = [
+    { view: 'products', label: 'محصولات', icon: 'products' },
+    { view: 'inventory', label: 'انبار', icon: 'inventory' },
+    { view: 'neworder', label: 'سفارش جدید', icon: 'plus' },
+    { view: 'orders', label: 'سفارش‌ها', icon: 'orders' },
+    { view: 'accounting', label: 'حسابداری', icon: 'accounting' },
+    { view: 'settings', label: 'تنظیمات', icon: 'settings' }
+  ];
+  var TITLES = { products: 'محصولات', inventory: 'انبار', neworder: 'سفارش جدید', orders: 'سفارش‌ها', accounting: 'حسابداری', settings: 'تنظیمات' };
+
   var boot = document.getElementById('boot');
   var login = document.getElementById('screen-login');
-  var main = document.getElementById('main');
+  var app = document.getElementById('app');
   var form = document.getElementById('login-form');
   var loginBtn = document.getElementById('login-btn');
   var loginError = document.getElementById('login-error');
@@ -25,84 +36,70 @@ const CONFIG = {
   var hiddenAt = Date.now();
   var realtimeTimer = null;
   var pendingDeepLink = null;
+  var lastView = 'products';
 
   function showLogin(message) {
-    boot.hidden = true;
-    main.hidden = true;
-    login.hidden = false;
-    if (message) {
-      loginError.textContent = message;
-      loginError.hidden = false;
-    }
+    boot.hidden = true; app.hidden = true; login.hidden = false;
+    if (message) { loginError.textContent = message; loginError.hidden = false; }
     var email = document.getElementById('login-email');
-    if (email) setTimeout(function () { email.focus(); }, 80);
+    if (email && !email.value) setTimeout(function () { email.focus(); }, 80);
   }
+  function showApp() { boot.hidden = true; login.hidden = true; app.hidden = false; }
 
-  function showMain() {
-    boot.hidden = true;
-    login.hidden = true;
-    main.hidden = false;
-  }
-
-  /* ----------------------------------------------------------- deep links */
-  /* Push notifications carry ?view=<view>&order=<id>. The same route is
-     used on a cold start, from a hash change, and from a notification click
-     while the app is already open (the service worker sends a message). */
+  /* ------------------------------------------------------------ deep links */
   function readDeepLink(source) {
     try {
       var url = source ? new URL(source, location.href) : new URL(location.href);
       return { view: url.searchParams.get('view'), order: url.searchParams.get('order') };
-    } catch (e) {
-      return { view: null, order: null };
-    }
+    } catch (e) { return { view: null, order: null }; }
   }
-
   function clearDeepLink() {
-    try {
-      if (!location.search) return;
-      history.replaceState(null, '', location.pathname + location.hash);
-    } catch (e) { /* private mode */ }
+    try { if (location.search) history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
   }
-
   function applyDeepLink(link) {
     link = link || readDeepLink();
     if (!link.view && !link.order) { pendingDeepLink = null; return; }
     if (!App.user || !started || !window.Screens) { pendingDeepLink = link; return; }
     var view = link.view || 'orders';
-    if (['products', 'inventory', 'neworder', 'orders', 'customers', 'accounting', 'settings'].indexOf(view) === -1) {
-      view = link.order ? 'orders' : 'products';
-    }
-    /* revealOrder scrolls to the card; don't let show() schedule a second
-       scroll-to-top that would cancel it on the next frame. */
+    if (['products', 'inventory', 'neworder', 'orders', 'customers', 'accounting', 'settings'].indexOf(view) === -1) view = link.order ? 'orders' : 'products';
     Screens.show(view, { keepScroll: !!link.order });
-    clearDeepLink();
-    pendingDeepLink = null;
+    clearDeepLink(); pendingDeepLink = null;
     if (link.order && Screens.revealOrder) Screens.revealOrder(link.order);
   }
+
+  /* ---------------------------------------------------------------- login */
+  var toggle = document.getElementById('login-toggle');
+  if (toggle) {
+    toggle.appendChild(UI.icon('eye', { size: 20 }));
+    toggle.addEventListener('click', function () {
+      var p = document.getElementById('login-password');
+      var show = p.type === 'password';
+      p.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+      toggle.setAttribute('aria-label', show ? 'پنهان‌کردن رمز عبور' : 'نمایش رمز عبور');
+      toggle.innerHTML = ''; toggle.appendChild(UI.icon(show ? 'eye-off' : 'eye', { size: 20 }));
+      p.focus();
+    });
+  }
+  try { var savedEmail = localStorage.getItem('dium-email'); if (savedEmail) document.getElementById('login-email').value = savedEmail; } catch (e) {}
 
   function setBusy(btn, busy) {
     if (!btn) return;
     btn.disabled = !!busy;
-    btn.classList.toggle('busy', !!busy);
+    btn.classList.toggle('is-loading', !!busy);
     btn.textContent = busy ? 'در حال ورود…' : 'ورود';
   }
-
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     loginError.hidden = true;
     var email = document.getElementById('login-email').value.trim();
     var password = document.getElementById('login-password').value;
-    if (!email || !password) {
-      loginError.textContent = 'ایمیل و رمز عبور را وارد کنید';
-      loginError.hidden = false;
-      return;
-    }
+    if (!email || !password) { loginError.textContent = 'ایمیل و رمز عبور را وارد کنید'; loginError.hidden = false; return; }
     setBusy(loginBtn, true);
     DB.signIn(email, password).then(function () {
-      /* onAuthStateChange starts the app; nothing else to do here */
+      try { localStorage.setItem('dium-email', email); } catch (e2) {}
     }).catch(function (err) {
-      loginError.textContent = UI.errMessage(err);
-      loginError.hidden = false;
+      loginError.textContent = UI.errMessage(err); loginError.hidden = false;
     }).then(function () { setBusy(loginBtn, false); });
   });
 
@@ -114,96 +111,215 @@ const CONFIG = {
     try {
       var profile = await DB.loadProfile();
       if (!profile) {
-        await DB.signOut();
-        started = false;
-        showLogin('این حساب به مدیریت دیوم دسترسی ندارد. با مالک برنامه تماس بگیرید.');
+        await DB.signOut(); started = false;
+        showLogin('این حساب به دیوم منیجر دسترسی ندارد. با مالک برنامه تماس بگیرید.');
         return;
       }
       App.settings = await DB.loadSettings();
       Screens.state.settings = App.settings;
-      /* Capture the query before Screens.init rewrites the URL to #view. */
       if (!pendingDeepLink) pendingDeepLink = readDeepLink();
       await Screens.init();
-      showMain();
+      showApp();
       wireShell();
       wireRealtime();
       syncPush();
       applyDeepLink(pendingDeepLink);
     } catch (err) {
-      started = false;
-      console.error(err);
+      started = false; console.error(err);
       showLogin(UI.errMessage(err));
     }
   }
 
-  function wireShell() {
-    UI.qsa('.tab').forEach(function (tab) {
-      tab.addEventListener('click', function () { Screens.show(tab.dataset.view); });
+  /* ---------------------------------------------------------------- shell */
+  function fillNav() {
+    UI.qsa('.tab, .sidebar__item[data-view]').forEach(function (node) {
+      var view = node.dataset.view;
+      var def = NAV.filter(function (n) { return n.view === view; })[0];
+      if (!def) return;
+      if (node.classList.contains('tab')) {
+        if (node.classList.contains('tab--primary')) {
+          node.innerHTML = '';
+          node.appendChild(UI.el('span', { class: 'tab__fab' }, UI.icon('plus', { size: 26 })));
+          node.appendChild(UI.el('span', { text: def.label }));
+        } else {
+          node.insertAdjacentHTML('afterbegin', UI.iconHtml(def.icon));
+          node.appendChild(UI.el('span', { text: def.label }));
+        }
+      } else {
+        node.insertAdjacentHTML('afterbegin', UI.iconHtml(def.icon));
+        node.appendChild(UI.el('span', { class: 'sidebar__label', text: def.label }));
+      }
+      node.addEventListener('click', function () { Screens.show(view); });
     });
-    var settings = document.getElementById('btn-settings');
-    if (settings) settings.addEventListener('click', function () { Screens.show('settings'); });
-    var refresh = document.getElementById('btn-refresh');
-    if (refresh) {
-      refresh.addEventListener('click', function () {
-        UI.withBusy(refresh, function () { return Screens.refresh({ toast: true }); });
+    var iconFor = { refresh: 'refresh', palette: 'search', account: 'user', rail: 'chevron-start' };
+    Object.keys(iconFor).forEach(function (id) {
+      var b = document.getElementById('btn-' + id) || document.getElementById('rail-toggle');
+      if (id === 'rail') return;
+      if (b) b.insertAdjacentHTML('afterbegin', UI.iconHtml(iconFor[id], { size: 20 }));
+    });
+    var railBtn = document.getElementById('rail-toggle');
+    if (railBtn) {
+      railBtn.insertAdjacentHTML('afterbegin', UI.iconHtml('chevron-start', { size: 20 }));
+      railBtn.appendChild(UI.el('span', { class: 'sidebar__label', text: 'بزرگ‌کردن منو' }));
+      railBtn.addEventListener('click', function () {
+        var expanded = document.documentElement.getAttribute('data-rail') === 'expanded';
+        if (expanded) { document.documentElement.removeAttribute('data-rail'); railBtn.setAttribute('aria-label', 'بزرگ‌کردن منو'); }
+        else { document.documentElement.setAttribute('data-rail', 'expanded'); railBtn.setAttribute('aria-label', 'جمع‌کردن منو'); }
+        try { localStorage.setItem('dium-rail', expanded ? '' : 'expanded'); } catch (e) {}
       });
     }
-    var logout = document.getElementById('btn-logout');
-    if (logout) {
-      logout.addEventListener('click', function () {
-        UI.confirm('از حساب خارج شوید؟').then(function (yes) {
-          if (!yes) return;
-          DB.signOut().then(function () { location.reload(); });
-        });
-      });
+  }
+
+  function wireShell() {
+    fillNav();
+    var refresh = document.getElementById('btn-refresh');
+    if (refresh) refresh.addEventListener('click', function () { UI.withBusy(refresh, function () { return Screens.refresh({ toast: true }); }); });
+    var pal = document.getElementById('btn-palette');
+    if (pal) pal.addEventListener('click', openPalette);
+    var account = document.getElementById('btn-account');
+    if (account) {
+      account.innerHTML = '';
+      account.appendChild(UI.el('span', { class: 'avatar avatar--sm', text: ((App.user && App.user.email) || 'دیوم').trim().charAt(0).toUpperCase() }));
+      account.addEventListener('click', openAccountMenu);
     }
     updateSyncChip();
-    setInterval(updateSyncChip, 30000);
+    setInterval(updateSyncChip, 20000);
+    wireShortcuts();
+    setActive(Screens.state.view);
+  }
+
+  function setActive(view) {
+    UI.qsa('.tab').forEach(function (t) { t.classList.toggle('is-active', t.dataset.view === view); t.setAttribute('aria-current', t.dataset.view === view ? 'page' : 'false'); });
+    UI.qsa('.sidebar__item[data-view]').forEach(function (t) { t.classList.toggle('is-active', t.dataset.view === view); });
+    var title = document.getElementById('topbar-title');
+    if (title) title.textContent = TITLES[view] || 'دیوم';
   }
 
   function updateSyncChip() {
     var chip = document.getElementById('sync-chip');
     if (!chip) return;
-    if (!App.online) {
-      chip.hidden = false;
-      chip.textContent = 'آفلاین';
-      chip.className = 'chip off';
-      return;
-    }
+    if (!App.online) { chip.hidden = false; chip.textContent = 'آفلاین'; chip.className = 'sync-chip sync-chip--off'; return; }
     if (!App.syncedAt) { chip.hidden = true; return; }
-    var age = Math.round((Date.now() - new Date(App.syncedAt).getTime()) / 1000);
-    if (age < 15) {
-      chip.hidden = false;
-      chip.textContent = 'همگام';
-      chip.className = 'chip on';
-    } else {
-      chip.hidden = true;
-    }
+    var age = (Date.now() - new Date(App.syncedAt).getTime()) / 1000;
+    if (age < 20) { chip.hidden = false; chip.textContent = 'همگام'; chip.className = 'sync-chip sync-chip--on'; }
+    else { chip.hidden = true; }
   }
 
+  /* ------------------------------------------------------------ account menu */
+  function openAccountMenu(e) {
+    var theme = UI.theme.stored() || 'system';
+    var glass = UI.glass.stored();
+    UI.menu(e.currentTarget, [
+      { label: 'پوسته: سیستم', icon: 'monitor', hint: theme === 'system' ? '✓' : '', onClick: function () { UI.theme.setSystem(); } },
+      { label: 'پوسته: روشن', icon: 'sun', hint: theme === 'light' ? '✓' : '', onClick: function () { UI.theme.set('light'); } },
+      { label: 'پوسته: تیره', icon: 'moon', hint: theme === 'dark' ? '✓' : '', onClick: function () { UI.theme.set('dark'); } },
+      { sep: true },
+      { label: 'جلوه شیشه‌ای: کامل', icon: 'sparkles', hint: glass === 'full' ? '✓' : '', onClick: function () { UI.glass.set('full'); } },
+      { label: 'جلوه شیشه‌ای: ساده', icon: 'layers', hint: glass === 'reduced' ? '✓' : '', onClick: function () { UI.glass.set('reduced'); } },
+      { sep: true },
+      { label: 'تنظیمات', icon: 'settings', onClick: function () { Screens.show('settings'); } },
+      { label: 'خروج از حساب', icon: 'logout', danger: true, onClick: function () {
+        UI.confirm('از حساب خارج شوید؟').then(function (yes) { if (yes) DB.signOut().then(function () { location.reload(); }); });
+      } }
+    ], { label: 'حساب کاربری' });
+  }
+
+  /* --------------------------------------------------------- command palette */
+  var palette = document.getElementById('palette');
+  var paletteInput = document.getElementById('palette-input');
+  var paletteList = document.getElementById('palette-list');
+  var paletteActive = 0;
+  var paletteItems = [];
+  document.getElementById('palette-icon').appendChild(UI.icon('search', { size: 20 }));
+  document.getElementById('palette-close').appendChild(UI.icon('close', { size: 18 }));
+  document.getElementById('palette-close').addEventListener('click', closePalette);
+
+  function paletteCommands(q) {
+    q = (q || '').trim().toLowerCase();
+    var items = [];
+    NAV.forEach(function (n) { items.push({ kind: 'صفحه', label: n.label, icon: n.icon, run: function () { Screens.show(n.view); } }); });
+    if (!q) return items;
+    var out = items.filter(function (i) { return i.label.toLowerCase().indexOf(q) !== -1; });
+    (Screens.state.catalog || []).forEach(function (p) {
+      if ((p.name || '').toLowerCase().indexOf(q) !== -1) out.push({ kind: 'محصول', label: p.name, icon: 'products', run: function () { Screens.show('products'); } });
+    });
+    (Screens.state.orders || []).forEach(function (o) {
+      if ((String(o.customer || '') + ' ' + String(o.phone || '')).toLowerCase().indexOf(q) !== -1) {
+        out.push({ kind: 'سفارش', label: (o.customer || 'بدون نام') + ' · ' + UI.fmtMoney(o.total), icon: 'orders', run: function () { Screens.revealOrder(o.id); } });
+      }
+    });
+    return out.slice(0, 30);
+  }
+  function renderPalette(q) {
+    paletteItems = paletteCommands(q);
+    paletteActive = 0;
+    paletteList.innerHTML = '';
+    if (!paletteItems.length) { paletteList.appendChild(UI.el('p', { class: 'muted small', style: 'padding:12px', text: 'نتیجه‌ای پیدا نشد' })); return; }
+    paletteItems.forEach(function (it, i) {
+      var b = UI.el('button', { class: 'palette__item' + (i === 0 ? ' is-active' : ''), type: 'button', role: 'option' });
+      b.appendChild(UI.icon(it.icon, { size: 20 }));
+      b.appendChild(UI.el('span', { text: it.label }));
+      b.appendChild(UI.el('span', { class: 'menu__hint', text: it.kind }));
+      b.addEventListener('click', function () { runPalette(i); });
+      paletteList.appendChild(b);
+    });
+  }
+  function runPalette(i) { var it = paletteItems[i]; closePalette(); if (it && it.run) it.run(); }
+  function openPalette() {
+    palette.hidden = false;
+    renderPalette('');
+    paletteInput.value = '';
+    requestAnimationFrame(function () { paletteInput.focus(); });
+  }
+  function closePalette() { palette.hidden = true; }
+  paletteInput.addEventListener('input', function () { renderPalette(paletteInput.value); });
+  paletteInput.addEventListener('keydown', function (e) {
+    var nodes = UI.qsa('.palette__item', paletteList);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      paletteActive = Math.max(0, Math.min(nodes.length - 1, paletteActive + (e.key === 'ArrowDown' ? 1 : -1)));
+      nodes.forEach(function (n, i) { n.classList.toggle('is-active', i === paletteActive); });
+      if (nodes[paletteActive]) nodes[paletteActive].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') { e.preventDefault(); runPalette(paletteActive); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
+  });
+
+  /* ------------------------------------------------------------- shortcuts */
+  function isTyping() {
+    var a = document.activeElement;
+    return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
+  }
+  function wireShortcuts() {
+    document.addEventListener('keydown', function (e) {
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); palette.hidden ? openPalette() : closePalette(); return; }
+      if (isTyping()) return;
+      if (e.key === '/') { e.preventDefault(); openPalette(); }
+      else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); Screens.show('neworder'); }
+    });
+  }
+
+  /* -------------------------------------------------------------- realtime */
   function wireRealtime() {
     DB.watchNetwork();
+    document.addEventListener('online', updateSyncChip);
+    document.addEventListener('offline', updateSyncChip);
     DB.subscribe(function (table) {
       if (!App.user) return;
       clearTimeout(realtimeTimer);
       realtimeTimer = setTimeout(async function () {
         try {
-          if (table === 'settings') {
-            App.settings = await DB.loadSettings();
-            Screens.state.settings = App.settings;
-          } else {
-            await Screens.reloadCatalog();
-          }
-          if (Screens.state.view === 'neworder') return; /* don't wipe the form */
+          if (table === 'settings') { App.settings = await DB.loadSettings(); Screens.state.settings = App.settings; }
+          else await Screens.reloadCatalog();
+          if (Screens.state.view === 'neworder') return;
           await Screens.refresh({ silent: false });
-        } catch (e) { /* realtime is best effort */ }
+        } catch (e) { /* best effort */ }
       }, 900);
     });
   }
-
   function syncPush() {
     if (!DB.pushSupported() || DB.pushPermission() !== 'granted') return;
-    DB.syncPushSubscription().catch(function () { /* no VAPID key or SW not ready */ });
+    DB.syncPushSubscription().catch(function () {});
   }
 
   document.addEventListener('visibilitychange', function () {
@@ -211,53 +327,34 @@ const CONFIG = {
     if (!App.user) return;
     if (Date.now() - hiddenAt > 60000) Screens.refresh({ silent: true });
   });
-
-  window.addEventListener('error', function (e) {
-    if (e && e.error) console.error(e.error);
-  });
-  window.addEventListener('unhandledrejection', function (e) {
-    if (e && e.reason) console.error(e.reason);
-  });
+  window.addEventListener('error', function (e) { if (e && e.error) console.error(e.error); });
+  window.addEventListener('unhandledrejection', function (e) { if (e && e.reason) console.error(e.reason); });
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function (event) {
       var data = event.data || {};
-      if (data.type === 'dium:deep-link' && data.url) {
-        applyDeepLink(readDeepLink(data.url));
-      }
+      if (data.type === 'dium:deep-link' && data.url) applyDeepLink(readDeepLink(data.url));
     });
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function (err) {
-        console.warn('service worker', err);
-      });
-    });
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (err) { console.warn('service worker', err); }); });
   }
-
   window.addEventListener('hashchange', function () {
     if (!App.user || !started || !window.Screens) return;
     var view = (location.hash || '').replace(/^#/, '');
     if (view) Screens.show(view);
   });
 
-  /* ---------------------------------------------------------------- boot */
-
-  try {
-    DB.init({ url: CONFIG.supabaseUrl, anonKey: CONFIG.supabaseAnonKey });
-  } catch (e) {
-    showLogin(UI.errMessage(e));
-    return;
-  }
+  /* ------------------------------------------------------------------ boot */
+  try { DB.init({ url: CONFIG.supabaseUrl, anonKey: CONFIG.supabaseAnonKey }); }
+  catch (e) { showLogin(UI.errMessage(e)); return; }
 
   DB.onAuth(function (event, session) {
     if (event === 'SIGNED_OUT') { started = false; showLogin(); return; }
     if (session) start(session);
   });
+  DB.session().then(function (session) { if (session) start(session); else showLogin(); })
+    .catch(function (e) { showLogin(UI.errMessage(e)); });
 
-  DB.session().then(function (session) {
-    if (session) start(session);
-    else showLogin();
-  }).catch(function (e) {
-    showLogin(UI.errMessage(e));
-  });
-
+  /* expose for screens.js navigation highlighting */
+  window.App.setActive = setActive;
+  window.App.openPalette = openPalette;
 })();

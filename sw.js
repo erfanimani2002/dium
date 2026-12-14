@@ -4,7 +4,7 @@
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'dium-v2';
+var CACHE = 'dium-v3';
 var VAPID_PUBLIC_KEY = 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0';
 var SHELL = [
   './index.html',
@@ -12,6 +12,7 @@ var SHELL = [
   './style.css',
   './track.css',
   './calc.js',
+  './icons.js',
   './ui.js',
   './track.js',
   './db.js',
@@ -20,15 +21,12 @@ var SHELL = [
   './app.js',
   './parse-customer.js',
   './manifest.json',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png',
-  './fonts/Kufam-Variable.ttf',
-  './fonts/Lalezar-Regular.ttf',
-  './fonts/InstrumentSerif-Regular.ttf',
-  './fonts/InstrumentSerif-Italic.ttf',
-  './fonts/DMMono-Regular.ttf',
-  './fonts/DMMono-Medium.ttf'
+  './assets/logos/dium-tache-icon.svg',
+  './assets/logos/dium-tache-stacked.svg',
+  './assets/logos/dium-tache-dark.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/fonts/Vazirmatn[wght].woff2'
 ];
 
 self.addEventListener('install', function (event) {
@@ -125,8 +123,8 @@ self.addEventListener('push', function (event) {
     tag: data.tag || undefined,
     lang: 'fa',
     dir: 'rtl',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    icon: 'assets/icons/icon-192.png',
+    badge: 'assets/icons/icon-192.png',
     data: { url: data.url || './' }
   };
   event.waitUntil(self.registration.showNotification(title, options));
