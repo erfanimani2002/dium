@@ -1,4 +1,4 @@
-﻿/* tools/ui-shots.mjs â€” dev-only screenshot runner for the redesign.
+/* tools/ui-shots.mjs — dev-only screenshot runner for the redesign.
    Serves the repo over http, drives Chrome/Edge over the DevTools Protocol and
    captures each shot at a given viewport, theme, glass mode and system-sim.
    Not a runtime dependency. Usage: node tools/ui-shots.mjs [preset] */
@@ -57,7 +57,7 @@ function appPreset() {
   return shots;
 }
 
-const TRACK_SUBMIT = "document.getElementById('track-phone').value='09121234567';document.getElementById('track-name').value='Ù…Ø±ÛŒÙ… Ø§Ø­Ù…Ø¯ÛŒ';document.getElementById('track-form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));";
+const TRACK_SUBMIT = "document.getElementById('track-phone').value='09121234567';document.getElementById('track-name').value='مریم احمدی';document.getElementById('track-form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));";
 
 const PRESETS = {
   kit: [
@@ -83,8 +83,8 @@ function trackMockSource() {
   return `(function(){
     window.__trackMode = 'ok';
     var OK = { status: 'ok', orders: [
-      { stage: 'shipped', created_at: '2026-12-02T09:00:00Z', shipped_at: '2026-12-04T12:00:00Z', delivered_at: null, shipping_method: 'post', tracking: '12345678901234567890', items: [{ name: 'Ø³Ø±Ù… ÙˆÛŒØªØ§Ù…ÛŒÙ† Ø³ÛŒ Û³Û° Ù…ÛŒÙ„ÛŒâ€ŒÙ„ÛŒØªØ±', qty: 2 }, { name: 'Ú©Ø±Ù… Ù…Ø±Ø·ÙˆØ¨â€ŒÚ©Ù†Ù†Ø¯Ù‡', qty: 1 }] },
-      { stage: 'preparing', created_at: '2026-12-09T10:00:00Z', shipped_at: null, delivered_at: null, shipping_method: 'courier', tracking: null, items: [{ name: 'Ù…Ø§Ø³Ú© ÙˆØ±Ù‚Ù‡â€ŒØ§ÛŒ', qty: 3 }] }
+      { stage: 'shipped', created_at: '2026-12-02T09:00:00Z', shipped_at: '2026-12-04T12:00:00Z', delivered_at: null, shipping_method: 'post', tracking: '12345678901234567890', items: [{ name: 'سرم ویتامین سی ۳۰ میلی‌لیتر', qty: 2 }, { name: 'کرم مرطوب‌کننده', qty: 1 }] },
+      { stage: 'preparing', created_at: '2026-12-09T10:00:00Z', shipped_at: null, delivered_at: null, shipping_method: 'courier', tracking: null, items: [{ name: 'ماسک ورقه‌ای', qty: 3 }] }
     ] };
     var NF = { status: 'not_found' };
     window.fetch = function(){ return Promise.resolve({ ok: true, status: 200, json: function(){ return Promise.resolve(window.__trackMode === 'not_found' ? NF : OK); } }); };

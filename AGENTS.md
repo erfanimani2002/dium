@@ -132,35 +132,37 @@ Never use pure `#000`, `#fff`, `#f00` or any default browser blue.
 
 ### 2.3 Typography
 
-Source: `ref/brand-kit/typography/dium-typography.svg` (Latin) and
-`dium-typography-persian.svg` (Persian).
+Source: the app uses a single self-hosted variable typeface, **Vazirmatn** (weights
+300–800), declared once with `@font-face` (`font-display: swap`) and shipped as
+`assets/fonts/Vazirmatn[wght].woff2`. The brand-kit display faces (`Lalezar`,
+`Instrument Serif`, `Kufam`, `DM Mono`) are **not** used in the app; they stay in
+`ref/brand-kit/` as reference only.
 
-| Role | Persian | Latin | Notes |
-|---|---|---|---|
-| **Display / headlines** | `Lalezar` | `Instrument Serif` | kit samples: 66 px & 48 px Persian; 64 px Latin, 48 px italic accent |
-| **Body & captions** | `Kufam` 400/500/600 | `DM Mono` 300/400/500 | kit samples: 26 px display body, 17 px body; 30 px / 16 px / 14 px Latin |
-| **Captions, labels, numbers** | `Kufam` | `DM Mono` | see the caption rule below |
+| Role | Typeface | Notes |
+|---|---|---|
+| **Headlines / display** | Vazirmatn 800 | `line-height: 1.4`, no letter-spacing |
+| **Body** | Vazirmatn 400–600 | `line-height: 1.75` for Persian paragraphs |
+| **Captions, labels** | Vazirmatn 600 | 11–12 px, `letter-spacing: 0`, opacity `.62` |
+| **Money** | Vazirmatn, `fa-IR` digits | `font-variant-numeric: tabular-nums` |
+| **Codes, phones, SKUs, tracking** | `ui-monospace, "Cascadia Mono", Consolas, monospace` | `dir="ltr"`, unicode-bidi isolated |
 
 ```css
---font-display: 'Lalezar', 'Instrument Serif', serif;         /* Persian headlines */
---font-display-latin: 'Instrument Serif', 'Times New Roman', serif;
---font-body: 'Kufam', 'DM Mono', ui-sans-serif, system-ui, sans-serif;
---font-mono: 'DM Mono', ui-monospace, monospace;              /* numerals, captions */
+--font-body: 'Vazirmatn', ui-sans-serif, system-ui, sans-serif;   /* everything */
+--font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;  /* LTR codes only */
 ```
 
-**The caption rule** (appears on every section eyebrow in the kit): DM Mono, `11px`,
-`letter-spacing: 2.4px`, `text-transform: uppercase`, opacity `.62`.
-For Persian captions use Kufam at `11–12px` with `letter-spacing: 0` (Latin spacing
-destroys Persian letter joining) and the same `.62` opacity.
+**Captions:** 11–12 px, weight 600, `letter-spacing: 0` (Latin tracking destroys Persian
+letter joining), opacity `.62`. **Never** add letter-spacing to Persian text.
+
 
 **Type scale** (mobile-first; the app is used on a phone):
 
 | Token | Size | Use |
 |---|---|---|
 | `--fs-display` | 34 / 44 px | login + empty-state heroes |
-| `--fs-h1` | 26 px | screen titles (Lalezar) |
-| `--fs-h2` | 20 px | card titles (Lalezar) |
-| `--fs-h3` | 17 px | sub-card titles (Kufam 600) |
+| `--fs-h1` | 26 px | screen titles (Vazirmatn 800) |
+| `--fs-h2` | 20 px | card titles (Vazirmatn 800) |
+| `--fs-h3` | 17 px | sub-card titles (Vazirmatn 600) |
 | `--fs-body` | 15 px | default |
 | `--fs-sm` | 13 px | secondary rows, hints |
 | `--fs-caption` | 11 px | uppercase mono captions |
@@ -234,7 +236,7 @@ Buttons (`primary`, `ghost`, `quiet`, `danger`), chips / filter pills (`.chip-fi
 status pills (`.pill` + tone), cards (`.card`), list rows, segmented controls, form fields
 (label above, helper below, error in `--danger`), toasts (bottom, `aria-live="polite"`),
 modals (sheet on mobile), KPI tiles, money grids, progress bars, empty states (blob
-illustration + Lalezar title), skeletons, avatar circle, badges.
+illustration + heavy Vazirmatn title), skeletons, avatar circle, badges.
 
 **Accessibility (non-negotiable):** every icon-only button has `aria-label`; focus returns
 to the trigger when a modal closes; all interactive targets ≥ 44×44 px; contrast ≥ 4.5:1

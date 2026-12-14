@@ -1,3 +1,31 @@
+## UI redesign / 2026-12 — Liquid Glass front-end (dium manager)
+
+The entire front-end was rebuilt from scratch on a new design system while every product,
+data and money contract stayed frozen (`setup.sql`, `soft-reset.sql`, `supabase/functions/**`,
+`tests/*.sql`, `db.js`, `calc.js`, `parse-customer.js`, `postimport.js` untouched; the logic
+suite stays at 211 checks and the SQL suite at 19/19).
+
+- `style.css` — layered design system (`@layer tokens, base, ambient, glass, components,
+  screens, utilities`): light/dark tokens, status fills vs text, concentric radii, spacing
+  scale, type scale, motion, z-index, and the glass materials (thin / regular / thick /
+  tint) with edge light, sheen, noise and an optional Chromium refraction filter.
+- `index.html` / `app.js` / `ui.js` / `screens.js` — new shell (boot, sign-in, glass top bar,
+  phone floating tab bar, desktop sidebar, command palette, shortcuts) and all six screens
+  rebuilt: products, inventory, new order, orders (customers, returns, post-PDF import,
+  edit/delete/restore), accounting, settings.
+- `track.html` / `track.css` — the public tracking page rebuilt in the same language; the
+  logic (`track.js`) is unchanged.
+- Fonts — self-hosted **Vazirmatn** variable (300–800); the brand-kit display faces were
+  removed from the app. `assets/fonts/Vazirmatn[wght].woff2` is the single UI font.
+- `icons.js` — one inline stroke icon family with RTL mirroring.
+- `ui-kit.html` — a living style guide (both themes, reduced transparency, high contrast).
+- `manifest.json` / `sw.js` — new name/colours/icons; cache renamed `dium-v3`.
+- Dev tools — `tools/contrast.mjs` (WCAG, 96/96) and `tools/ui-shots.mjs` (CDP screenshots
+  for the app and the tracking page, with a mocked Supabase).
+- Evidence per phase: `UI_REPORT.md`; the 78-row requirement matrix: `UI_PARITY.md`.
+
+---
+
 ## track / 2026-11 — Public order-tracking page for customers («پیگیری سفارش»)
 
 A separate public page, `track.html`, for CUSTOMERS: mobile number AND name (the name

@@ -7,6 +7,16 @@
    Money is integer toman formatted with Intl.NumberFormat('fa-IR').
    ========================================================================== */
 
+/* Vazirmatn — the single UI typeface. Self-hosted variable font (wght 100–900),
+   no CDN, no Google Fonts. */
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("assets/fonts/Vazirmatn[wght].woff2") format("woff2");
+}
+
 @layer tokens, base, ambient, glass, components, screens, utilities;
 
 /* ============================================================================

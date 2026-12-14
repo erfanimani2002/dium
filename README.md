@@ -1,11 +1,22 @@
-# Delsana Management
+# dium manager / دیوم منیجر
 
-A small, production-ready PWA for the Delsana cosmetics business (Mahdi's wholesale shop + Helia's Instagram store).
-Plain HTML/CSS/vanilla JavaScript, no framework, no build step, no `npm`. Backend is **Supabase** (Postgres + RLS + Realtime).
+A small, production-ready PWA for a single-owner retail business — inventory, stock,
+purchase prices, profit, orders, cash-flow, and a Telegram bot + channel.
+Plain HTML/CSS/vanilla JavaScript, no framework, no build step, no `npm`. Backend is
+**Supabase** (Postgres + RLS + Realtime + Edge Functions).
 
-- Persian UI, RTL, light/dark theme, mobile-first (works on phone and desktop).
-- Three roles: `admin` (full access, «ادمین»), `mahdi` (store, full access) and `helia` (page, own profit only).
-- All money math lives in **one** pure file, `calc.js`, reused by the UI, by `tests.html`, and mirrored by the server-side `create_order` RPC.
+- Persian UI, RTL, dark cocoa / light cream themes, mobile-first with a real desktop layout
+  (glass sidebar, master-detail, data tables).
+- Single owner role (`admin`); any number of logins. The old Helia/Mahdi two-party model is
+  removed — see `AGENTS.md` §3.
+- All money math lives in **one** pure file, `calc.js`, reused by the UI, by `tests.html`, and
+  mirrored by the server-side `create_order` RPC.
+
+> **UI redesign (2026-12).** The whole front-end was rebuilt on a "Liquid Glass" design system
+> with a self-hosted Vazirmatn variable font, a layered `style.css`, and a living style guide
+> (`ui-kit.html`). Every product/data/money contract is unchanged. See `AGENTS.md` for the
+> design + product source of truth, `UI_REPORT.md` for per-phase evidence, and `UI_PARITY.md`
+> for the 78-requirement matrix.
 
 ---
 
