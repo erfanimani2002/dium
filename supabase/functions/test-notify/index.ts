@@ -19,7 +19,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 function appUrl(view: string): string {
-  const base = (Deno.env.get('APP_URL') ?? '').replace(/\/+$/, '');
+  const base = (Deno.env.get('APP_URL') ?? Deno.env.get('app_url') ?? '').replace(/\/+$/, '');
   return base ? `${base}/?view=${view}` : `/?view=${view}`;
 }
 

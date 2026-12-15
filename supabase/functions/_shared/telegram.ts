@@ -30,7 +30,8 @@ export class TelegramError extends Error {
 }
 
 function token(): string {
-  const t = Deno.env.get('TELEGRAM_BOT_TOKEN');
+  // accept the legacy lowercase name too (case-sensitive env vars)
+  const t = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? Deno.env.get('bot_token');
   if (!t) throw new TelegramError('TELEGRAM_BOT_TOKEN is not configured', 0);
   return t;
 }
@@ -163,7 +164,8 @@ export async function deleteMessage(
 
 /** Channel chat id, e.g. -1001234567890 */
 export function channelId(): string {
-  const id = Deno.env.get('TELEGRAM_CHANNEL_ID');
+  // accept the legacy lowercase name too (case-sensitive env vars)
+  const id = Deno.env.get('TELEGRAM_CHANNEL_ID') ?? Deno.env.get('channel_id');
   if (!id) throw new TelegramError('TELEGRAM_CHANNEL_ID is not configured', 0);
   return id;
 }

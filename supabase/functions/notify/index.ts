@@ -37,7 +37,8 @@ function json(body: unknown, status = 200): Response {
 }
 
 function baseUrl(): string {
-  return (Deno.env.get('APP_URL') ?? '').replace(/\/+$/, '');
+  // accept the legacy lowercase name too (case-sensitive env vars)
+  return (Deno.env.get('APP_URL') ?? Deno.env.get('app_url') ?? '').replace(/\/+$/, '');
 }
 
 /**
