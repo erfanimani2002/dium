@@ -18,10 +18,12 @@
   i18n/formatters, no-JS fallback, `prefers-reduced-motion`).
 - `soft-reset.sql`/`reset.sql` now drop the new storefront tables.
 - Tests: SQL suite **22/22**; `run-tests` 232; Deno 13; all `tests/*.test.js` pass.
-- Staging note: the free Supabase plan's 2-active-project limit blocked creating
-  `dium-staging`; the migrations were validated on PGlite and are **not applied to
-  production** yet. Apply on staging (after freeing a slot/upgrading) or after a verified
-  backup, in this order.
+- Applied 2026-12-16: `dium-staging` (`nsygoapifyliagfzklir`) got the pre-storefront
+  schema + 002 + 003; both `_down` rollbacks and `tests/storefront.sql` passed there.
+  Production (`vrcgudrfndkikcczuwec`) then got 002 + 003 after a verified logical backup
+  (`dium-prod-backup-*.json`, 15 tables); the anon `storefront_catalog` RPC returns 200
+  `[]` and an anon table read returns 401. `authenticated` keeps SELECT only; anon has
+  zero table grants.
 
 ## metadata / 2026-12-15 — Open Graph + Twitter cards for `/` and `/track`
 
