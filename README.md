@@ -29,6 +29,7 @@ Plain HTML/CSS/vanilla JavaScript, no framework, no build step, no `npm`. Backen
 | `app.js` | **Config object**, auth, navigation, realtime, service worker registration |
 | `db.js` | Supabase data layer (queries + RPC calls) |
 | `calc.js` | Pure money calculations (single source of truth) |
+| `brands.js` | Pure brand helpers (name-key normalization, display labels, strip, cleanup suggestions, Persian collation) |
 | `ui.js` | DOM helpers, formatting, toasts, dialogs, validation, CSV |
 | `screens.js` | The seven screens (products, new order, orders, accounts, reports, settings, post-list import) |
 | `track.html`, `track.css`, `track.js` | The PUBLIC order-tracking page for customers («پیگیری سفارش», section 14) — no admin code, no login |
@@ -302,6 +303,51 @@ Requires migration `004_bulk_set_tracking.sql` (section 12). No data ever leaves
 
 ---
 
+### 8.2 Brands (برند)
+
+A product name is the name **without** the brand; the brand is its own record
+(`public.brands`) and every product may point at one (`products.brand_id`, optional —
+a product without a brand shows as «بدون برند»). Wherever one line is needed the app
+prints «{نام} {برند}», brand last, the shop's own convention («کانسیلر شارلوت»); inside
+cards and lists the brand is a small muted caption instead.
+
+* **محصولات** — brand caption on every tile, a horizontally scrollable brand filter
+  (همه برندها / each brand / بدون برند) with counts, search across name **and** brand,
+  a «برند» sort (Persian collation, brand then name) and a brand field in the product
+  form with autocomplete, «افزودن برند جدید» inline and an explicit «بدون برند» state.
+* **انبار** — rows grouped under collapsible brand headers with subtotals (units, value
+  at cost, value at sale); «گروه‌بندی بر اساس برند» turns that off. Stocktake can be
+  filtered by brand so one shelf is counted at a time.
+* **سفارش جدید** — the picker has brand chips and searches brand and name; cart lines
+  read «{نام} {برند} / {نوع}».
+* **سفارش‌ها / مرجوعی‌ها / فاکتور تلگرام / صفحه پیگیری** — the same combined text.
+* **حسابداری** — a «گزارش برند» card (sales, cost of goods, gross profit, margin %,
+  units, share of profit, stock value at cost, low-stock count) with a profit-by-brand
+  chart and CSV, plus a «برند» column in the product reports and in every product CSV.
+* **مدیریت برندها** (from تنظیمات and محصولات; ⌘K/Ctrl+K finds brands too) — the brand
+  list with product counts, rename, merge, archive and a guarded delete, and a guided
+  cleanup: it suggests candidate brands from the most frequent leading/trailing word
+  groups of the unbranded names (e.g. «شارلوت» in several products), pre-selects the
+  matching products, previews the new names, and with «حذف نام برند از نام محصول» on
+  strips the brand out of each name. Nothing changes before you confirm, and one
+  «بازگردانی آخرین تغییر» undoes the whole batch from the audit log.
+
+Order lines are **snapshots**: a new order stores `brand_id` + `brand` (text) next to the
+name, and reports/invoices read the snapshot, so renaming or archiving a brand never
+rewrites history. Lines captured before this feature carry `legacy_name = true` and keep
+exactly the text they were stored with — an old invoice or report never changes, and the
+migration asserts that (section 13).
+
+RPCs (member-only, all audited): `save_brand`, `archive_brand`, `merge_brands`,
+`delete_brand`, `set_products_brand`, `undo_brand_batch`, `report_brands`.
+`save_product` gained `p_brand_id` (null means *keep*, so the availability/archive
+toggles can never wipe a brand) and `p_clear_brand` for an explicit removal.
+
+The normalization behind every brand comparison (`public.brand_name_key`, mirrored in
+`brands.js`) is: NFKC, lower case, Arabic yeh/kaf → Persian, ZWNJ/ZWJ, tatweel, harakat
+and all whitespace removed, Persian/Arabic digits folded to ASCII — so «شارلوت», «شارلوت »
+and «شار‌لوت» collide.
+
 ## 9. Assumptions (decisions taken where the spec was open)
 
 1. **Order lines are stored once** in `orders.items` as `{product_id, name, qty, base, hp}` — there is
@@ -540,7 +586,8 @@ Notes:
    `migrations/007_admin_role.sql` → `migrations/008_mixed_payment.sql` →
    `migrations/009_mixed_snapp_charge.sql` → `migrations/010_admin_edit_delete.sql` →
    `migrations/011_split_shipping_payment.sql` → `migrations/012_snap_fee_in_snapp.sql` →
-   `migrations/013_page_claims.sql`.
+   `migrations/013_page_claims.sql` →
+   `migrations/001_brands.sql` (brands as a first-class entity, section 8.2).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -565,11 +612,31 @@ Notes:
    Migration 014 adds the public order-tracking page backend (`track_orders`,
    `normalize_person_name`, `track_attempts`); until it is applied
    `track.html` reports a server error — run it before deploying the frontend.
+   `migrations/001_brands.sql` adds brands as a first-class entity (section 8.2):
+   `public.brands`, `products.brand_id`, the brand RPCs and `report_brands`, plus a
+   metadata-only backfill of old order lines (`legacy_name = true`, name untouched).
+   It never splits a product name and never recalculates money; the owner does the
+   name splitting in «مدیریت برندها» after confirming the suggestions.
 3. Supabase Dashboard → **Authentication → Providers → Email** → turn **OFF** «Allow new users to
    sign up» (the app has only its hand-created users, section 5.4 of the spec).
 4. Set the secrets (10.2), deploy the four functions (10.3, 10.6, 10.7), register the Telegram
    webhook (10.6) and fill `app_private.config` (10.4).
 5. Push the new frontend files — GitHub Pages republishes itself on every push.
+
+**Brands upgrade (section 8.2) — exact owner steps**
+
+1. Export a CSV backup from the app (سفارش‌ها → «خروجی CSV»).
+2. In the Supabase SQL Editor run `migrations/001_brands.sql`. It is idempotent and
+   ends with a summary query (brands, products with a brand, backfilled lines). It does
+   **not** touch any total, stock number or old order line.
+3. Deploy the frontend (push; the service worker cache name is bumped, so close and
+   reopen the PWA twice to activate the new shell).
+4. `supabase functions deploy notify --no-verify-jwt`, then `send-invoice` and
+   `test-notify` the same way (run them from a terminal; do not call the test endpoints
+   from the app).
+5. Open «مدیریت برندها» (تنظیمات or محصولات) and confirm the suggested brands; then
+   run the guided cleanup with «حذف نام برند از نام محصول» on. One «بازگردانی آخرین
+   تغییر» undoes the whole batch.
 
 ---
 
@@ -580,12 +647,15 @@ Notes:
 | Where | What |
 |-------|------|
 | `tests.html` in a browser | Money examples, rounding regressions, number parsing, post-list import fixtures, mixed payment (OWNER/M1–M9, error cases, 5,000-combo sweep, parity loop, `snappDeposit`, input parsing, reports identity), the admin client section ۶ (line-list totals, typed-«حذف» rule, snapshot override) and the `pageSplit` section ۷ (T1–T10, shape parity, a seeded 500-combo sweep). |
-| `deno test supabase/functions/_shared/format.test.ts` | 12 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`) and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`). |
+| `deno test supabase/functions/_shared/format.test.ts` | 13 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`) and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`). |
 | `tests/mixed_payment.sql` in the SQL Editor | OWNER/M1–M9, all error cases, all 13 old examples and a 500-combo invariant sweep against `public.order_amounts` (no login needed; ends with `ALL PASSED`). |
 | `tests/admin_edit_delete.sql` in the SQL Editor | Admin RPCs on throw-away rows (rolled back): non-admin block on all 7 RPCs, delivered-order edit (2 cases + invariants), cash → mixed OWNER numbers, unknown-key rejection, delete (audit + `order_deleted` + pending processed), restore (same id, double-restore fails), product delete count + snapshots. Ends with `ALL PASSED`. |
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite**, plus the SQL ↔ JS `brand_name_key` parity table. 21 checks. |
+| `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
+| `node tests/brands.test.js` | 43 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort). |
 
 **Manual checklist — run once after every deploy**
 

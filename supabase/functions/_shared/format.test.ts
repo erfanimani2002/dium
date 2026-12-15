@@ -18,6 +18,7 @@ import {
   dmRecipients,
   escapeHtml,
   faNum,
+  itemLabel,
   jalaliDate,
   jalaliDateTime,
   mergeEvents,
@@ -190,6 +191,39 @@ Deno.test('real outbox rows merge into one message per order', () => {
   // a shipped + tracking group shows the code
   const shipped = buildEventDm(CASH, mergeEvents([createdBy(M1), OUTBOX.find((r) => r.kind === 'tracking_changed')!]));
   includes(shipped.text, '🧾 فاکتور سفارش', 'order_created still wins over tracking');
+});
+
+Deno.test('invoice lines carry the brand; pre-brand snapshots keep their text', () => {
+  // itemLabel: new snapshots join name + brand, old snapshots pass through
+  assertEquals(itemLabel({ name: 'کانسیلر', brand: 'شارلوت', qty: 1, sale: 1 }), 'کانسیلر شارلوت', 'new line joins the brand');
+  assertEquals(itemLabel({ name: 'کانسیلر', brand: 'لورآل پاریس', qty: 1, sale: 1 }), 'کانسیلر لورآل پاریس', 'a multi-word brand');
+  assertEquals(itemLabel({ name: 'کانسیلر شارلوت', brand: 'شارلوت', legacy_name: true, qty: 1, sale: 1 }), 'کانسیلر شارلوت', 'a legacy line is never doubled');
+  assertEquals(itemLabel({ name: 'کرم', brand: null, qty: 1, sale: 1 }), 'کرم', 'no brand, no trailing space');
+  assertEquals(itemLabel({ name: 'کانسیلر', brand: '', qty: 1, sale: 1 }), 'کانسیلر', 'empty brand, no trailing space');
+
+  const withItems = (items: Order['items']): Order => ({ ...CASH, items });
+  const branded = buildInvoice(withItems([
+    { product_id: 'p1', variant_id: null, name: 'کانسیلر', brand: 'شارلوت', legacy_name: false, qty: 1, sale: 500000, cost: 300000 },
+  ]));
+  includes(branded, '• کانسیلر شارلوت × ۱ — ۵۰۰٬۰۰۰ تومان', 'the invoice line shows name + brand');
+  excludes(branded, 'شارلوت شارلوت', 'the brand is not doubled');
+
+  const variantBranded = buildInvoice(withItems([
+    { product_id: 'p2', variant_id: 'v1', name: 'سرم', brand: 'لورآل پاریس', legacy_name: false, variant_name: '۳۰ میلی‌لیتر', qty: 2, sale: 400000, cost: 300000 },
+  ]));
+  includes(variantBranded, '• سرم لورآل پاریس / ۳۰ میلی‌لیتر × ۲ — ۴۰۰٬۰۰۰ تومان', 'brand before the variant');
+
+  const legacy = buildInvoice(withItems([
+    { product_id: 'p3', variant_id: null, name: 'کانسیلر شارلوت', brand: 'شارلوت', legacy_name: true, qty: 1, sale: 650000, cost: 500000 },
+  ]));
+  includes(legacy, '• کانسیلر شارلوت × ۱ — ۶۵۰٬۰۰۰ تومان', 'an old snapshot prints exactly its stored name');
+  excludes(legacy, 'کانسیلر شارلوت شارلوت', 'no doubling on a legacy line');
+
+  const evil = buildInvoice(withItems([
+    { product_id: 'p4', variant_id: null, name: 'کرم', brand: '<b>خطر</b>', legacy_name: false, qty: 1, sale: 1, cost: 1 },
+  ]));
+  includes(evil, '• کرم &lt;b&gt;خطر&lt;/b&gt; ×', 'the brand is html escaped');
+  clean(evil, 'branded invoice');
 });
 
 /* ------------------------------------------------------- recipient rules --- */

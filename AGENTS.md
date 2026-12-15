@@ -283,6 +283,12 @@ These override the original Delsana spec wherever they conflict.
    migrations ported. Secrets are pasted in later by the owner.
 10. **App name:** `dium manager` / «دیوم منیجر» in the manifest, login, invoices and
     Telegram texts (replacing «مدیریت دلسانا» / «دلسانا»).
+11. **Brands are first-class.** `public.brands` + optional `products.brand_id`; the
+    product name never contains the brand. One line reads «{name} {brand}» (brand last),
+    cards show the brand as a caption. Order lines snapshot `brand_id` + `brand` text, so
+    renaming or archiving a brand never rewrites history; pre-brand lines carry
+    `legacy_name = true` and keep their stored text forever. Every comparison goes through
+    `public.brand_name_key`. See README 8.2.
 
 ---
 
@@ -325,6 +331,7 @@ CHANGELOG.md         released + unreleased entries (English)
 index.html           app shell
 style.css            design system built from the tokens in §2
 calc.js              pure money + profit maths (single source of truth, browser)
+brands.js            pure brand helpers (name key, labels, strip, suggestions, collation)
 ui.js                DOM, formatting, toasts, dialogs, dictionaries, CSV, theme
 db.js                Supabase data layer (queries, RPCs, realtime, push)
 parse-customer.js    pure pasted-text → customer fields
@@ -353,6 +360,12 @@ supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, _share
   not scattered through markup where avoidable.
 - New behaviour gets a test: `calc.js`/pure helpers → `tests.html` + `tools/`, SQL →
   `tests/*.sql`, Edge Functions → `deno test`.
+- **Live upgrades ship as `migrations/NNN_*.sql`**: idempotent, `create ... if not exists`
+  / `create or replace`, one transaction, ending in a summary query; the same function
+  bodies must exist in `setup.sql` (`tests/brand-sql-parity.test.js` guards that). Never
+  recalculate money or rewrite a historical order line in a migration.
+- The service worker **cache name must be bumped** (`sw.js`) on every deploy that
+  changes a static file.
 
 ---
 
@@ -364,7 +377,9 @@ Run, in order, and paste the real output — never a claim:
 2. `deno test supabase/functions/_shared/` — invoice/channel/push/recipient builders.
 3. `node tools/run-sql-tests.mjs` — `setup.sql` + every `tests/*.sql` on **PGlite**.
 4. Open `tests.html` in a browser — all rows `PASS`.
-5. `node tools/telegram-smoke.mjs --mock` — bot send/edit/delete/webhook flow against the
+5. `node tools/test-brand-migration.mjs` — the brands migration against a real pre-brand
+   database (every total, stock and visible line text must be byte-identical).
+6. `node tools/telegram-smoke.mjs --mock` — bot send/edit/delete/webhook flow against the
    local mock API (no real credentials needed).
 6. Manual pass on a phone-width viewport: both themes, all 8 tabs, create an order with a
    variation, watch the stock move, see the profit, receive the Telegram mock message.
@@ -389,3 +404,4 @@ generate VAPID keys → deploy the frontend.
 | Date | Change |
 |---|---|
 | 2026-11-27 | Initial: brand kit documented, product decisions locked, conventions set. |
+| 2026-12-15 | Brands are first-class: `public.brands`, `products.brand_id`, snapshot rules, the live migration + parity test, and the SW cache-bump rule. |

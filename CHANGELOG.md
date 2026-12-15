@@ -1,3 +1,45 @@
+## brands / 2026-12 — brand as a first-class entity (برند)
+
+Products used to carry the brand inside their name («کانسیلر شارلوت»), which made
+grouping, filtering, searching and reporting by brand impossible. The brand is now its
+own record; the product name is the name without it.
+
+1. Schema — `public.brands` (name + `name_key`, unique, archive flag, RLS read-only for
+   members, every write through a security-definer RPC) and `products.brand_id`
+   (nullable, `on delete restrict`). One normalizer, `public.brand_name_key`, mirrored in
+   `brands.js` and compared by a parity test on 22 tricky inputs.
+2. RPCs — `save_brand`, `archive_brand`, `merge_brands` (moves products, archives the
+   source, never touches order history), `delete_brand` (guarded while a product uses it),
+   `set_products_brand` (bulk assign with an optional strip, one audit row) and
+   `undo_brand_batch` (one undo read from the audit log). `save_product` gained
+   `p_brand_id` (null = keep, so partial updates never wipe a brand) and `p_clear_brand`.
+3. Snapshots — `create_order` / `admin_update_order` store `brand_id` + `brand` (text) on
+   every line; `report_brands` and the invoice read the snapshot, so renaming or archiving
+   a brand never rewrites history. Lines created before this feature get
+   `legacy_name = true` and keep exactly the text they had.
+4. Migration — `migrations/001_brands.sql`: idempotent, one transaction, no name
+   splitting, backfills only the metadata. `tools/test-brand-migration.mjs` proves on
+   PGlite that every order total, the stock, the stock movements and the visible line text
+   are byte-identical before and after, and that a second run is a no-op.
+5. UI — brand captions and a chip rail on محصولات (with a brand sort and a search that
+   covers the brand), brand groups with subtotals in انبار, a stocktake brand filter, brand
+   chips in the سفارش جدید picker, the combined text in every order/return/invoice/tracking
+   line, «گزارش برند» in حسابداری (with chart and CSV) and برند columns in every product
+   CSV. New «مدیریت برندها» screen with the guided cleanup and a one-click undo. The
+   command palette finds pages, brands and products (by brand too).
+6. Tests — `tests/brands.sql` (normalization, CRUD, merge/archive/delete guards, partial
+   vs explicit brand clearing, strip start/end/never-empty, order snapshots, hand-calculated
+   `report_brands` numbers with a return and the brandless group, rename history, RLS),
+   `tests/brands.test.js`, `tests/brand-sql-parity.test.js`, a brands section in
+   `tests.html` and `tools/run-tests.mjs`, and the brand invoice case in
+   `format.test.ts`.
+
+Owner steps are in README section 8.2 / 12: export a CSV backup, run
+`migrations/001_brands.sql`, deploy the frontend, redeploy the functions, then open
+«مدیریت برندها» and confirm the suggested brands.
+
+---
+
 ## UI redesign / 2026-12 — Liquid Glass front-end (dium manager)
 
 The entire front-end was rebuilt from scratch on a new design system while every product,

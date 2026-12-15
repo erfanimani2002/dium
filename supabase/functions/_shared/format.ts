@@ -8,12 +8,28 @@ export type OrderItem = {
   variant_id?: string | null;
   name: string;
   variant_name?: string | null;
+  /** brand snapshot text (new orders). Absent on rows captured before brands. */
+  brand?: string | null;
+  /** true for snapshots taken before brands: `name` already contains the brand */
+  legacy_name?: boolean;
   qty: number;
   /** the resolved sale price per unit (variant override or product price) */
   sale: number;
   /** the resolved purchase price per unit, snapshot in the order line */
   cost?: number;
 };
+
+/**
+ * The one-line product name of an order line. New snapshots join «{name} {brand}»
+ * (brand last, the shop's own convention); snapshots taken before brands existed
+ * keep exactly the text they were stored with, so an old invoice never changes.
+ */
+export function itemLabel(it: OrderItem): string {
+  const name = String(it.name ?? '');
+  if (it.legacy_name) return name;
+  const brand = String(it.brand ?? '').trim();
+  return brand ? `${name} ${brand}`.trim() : name;
+}
 
 export type Order = {
   id: string;
@@ -286,7 +302,7 @@ export function buildInvoice(order: Order): string {
   lines.push('🛍 کالاها:');
   for (const it of order.items) {
     const variant = it.variant_name ? ` / ${escapeHtml(it.variant_name)}` : '';
-    lines.push(`• ${escapeHtml(it.name)}${variant} × ${faNum(it.qty)} — ${money(it.sale)} تومان`);
+    lines.push(`• ${escapeHtml(itemLabel(it))}${variant} × ${faNum(it.qty)} — ${money(it.sale)} تومان`);
   }
   lines.push(`🧮 جمع کالاها: ${money(order.sub)} تومان`);
   if (Number(order.discount ?? 0) > 0) {
