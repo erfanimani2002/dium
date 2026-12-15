@@ -1,3 +1,28 @@
+## storefront phase 1 / 2026-12-16 — foundation: storefront sidecars, anon read RPCs, `/shop` scaffold
+
+- Added `migrations/002_storefront_foundation.sql` (+ `_down`): sidecar tables for
+  categories, product ↔ category, product storefront identity/SEO/details, ordered media,
+  brand storefront presentation and variant swatch columns; a non-granted
+  `storefront_visible_products` view; and six `SECURITY DEFINER` read RPCs
+  (`storefront_catalog/product/brands/brand/category/home`). Publication defaults to
+  **false**; archived/unpublished products and archived brands never leak; the projection
+  excludes cost, profit, exact stock and customer data.
+- Added `migrations/003_harden_public_table_grants.sql` (+ `_down`): the live project had
+  Supabase's default ALL grants on public tables for `anon`/`authenticated`. This revokes
+  `anon` entirely and keeps only SELECT for `authenticated` (all writes stay in
+  security-definer RPCs). The PGlite bootstrap now mirrors Supabase's default table ACL so
+  `tests/rls.sql` actually exercises it. `tests/storefront.sql` covers visibility, the safe
+  projection, archived/hidden products and the anon surface.
+- Added the Phase 1 storefront scaffold at `/shop`: `site/shop.html` + `site/shop/shop.css`,
+  `shop.js`, `shop-i18n.js` (light-only, shared tokens, sticky header, mobile drawer, footer,
+  i18n/formatters, no-JS fallback, `prefers-reduced-motion`).
+- `soft-reset.sql`/`reset.sql` now drop the new storefront tables.
+- Tests: SQL suite **22/22**; `run-tests` 232; Deno 13; all `tests/*.test.js` pass.
+- Staging note: the free Supabase plan's 2-active-project limit blocked creating
+  `dium-staging`; the migrations were validated on PGlite and are **not applied to
+  production** yet. Apply on staging (after freeing a slot/upgrading) or after a verified
+  backup, in this order.
+
 ## metadata / 2026-12-15 — Open Graph + Twitter cards for `/` and `/track`
 
 The storefront and the public tracker had only a `<title>`/`<meta name="description">`,

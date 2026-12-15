@@ -14,7 +14,13 @@ begin
   ---------------------------------------------------------------- allowlist
   with expected(role, sig) as (
     values
-      -- public tracking (anon + everyone signed in + the backend)
+      -- public tracking + public storefront reads (anon + signed in + backend)
+      ('anon',          'storefront_brand(text)'),
+      ('anon',          'storefront_brands()'),
+      ('anon',          'storefront_catalog(integer,integer)'),
+      ('anon',          'storefront_category(text)'),
+      ('anon',          'storefront_home()'),
+      ('anon',          'storefront_product(text)'),
       ('anon',          'track_orders(text,text)'),
 
       -- RLS helpers + every application RPC
@@ -59,6 +65,12 @@ begin
       ('authenticated', 'set_setting(text,text)'),
       ('authenticated', 'set_tracking(uuid,text)'),
       ('authenticated', 'stocktake_items(jsonb)'),
+      ('authenticated', 'storefront_brand(text)'),
+      ('authenticated', 'storefront_brands()'),
+      ('authenticated', 'storefront_catalog(integer,integer)'),
+      ('authenticated', 'storefront_category(text)'),
+      ('authenticated', 'storefront_home()'),
+      ('authenticated', 'storefront_product(text)'),
       ('authenticated', 'track_orders(text,text)'),
       ('authenticated', 'undo_brand_batch(bigint)'),
       ('authenticated', 'update_expense(uuid,date,bigint,text,text)'),
@@ -73,6 +85,12 @@ begin
       ('service_role',  'claim_outbox(integer)'),
       ('service_role',  'wake_notifier()'),
       ('service_role',  'queue_tracking_missing()'),
+      ('service_role',  'storefront_brand(text)'),
+      ('service_role',  'storefront_brands()'),
+      ('service_role',  'storefront_catalog(integer,integer)'),
+      ('service_role',  'storefront_category(text)'),
+      ('service_role',  'storefront_home()'),
+      ('service_role',  'storefront_product(text)'),
       ('service_role',  'track_orders(text,text)')
   ),
   actual as (

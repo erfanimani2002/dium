@@ -27,6 +27,7 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | Path | Purpose |
 |------|---------|
 | `site/index.html` | Public storefront at `/` (a temporary branded «coming soon» page) |
+| `site/shop.html`, `site/shop/` | Public storefront scaffold at `/shop` (Phase 1: light-only, shared tokens, header/footer, i18n module) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
 | `site/app.js` | **Config object**, auth, navigation, realtime, service worker registration |
@@ -136,6 +137,7 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | URL | What it serves | Source file |
 |---|---|---|
 | `/` | public storefront — a temporary «coming soon» page | `site/index.html` |
+| `/shop` | public storefront scaffold (Phase 1) | `site/shop.html` |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -176,6 +178,15 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   no trailing slash. The functions append `/manager?view=…` themselves.
 - `file://` is no longer a supported way to open the admin app: the service worker and the
   clean URLs assume http(s). `tests.html` still works from `file://` (it loads `site/*.js`).
+- The storefront scaffold lives at `/shop` (`site/shop.html` + `site/shop/`): light-only,
+  outside the `/manager` service worker, and using the shared tokens from `/style.css`.
+  Public catalog reads go only through the `storefront_*` RPCs; anon has **no table
+  grants**. Products are private until `product_storefront.storefront_visible` is true.
+- Apply `migrations/002_storefront_foundation.sql` (additive: categories, slug/SEO/media,
+  brand presentation, swatches, safe read RPCs) and `migrations/003_harden_public_table_grants.sql`
+  (revokes Supabase's default anon/authenticated table grants, keeping SELECT for
+  `authenticated`) on **staging first**, then production after a backup. Rollbacks are the
+  matching `_down.sql` files.
 
 ---
 
@@ -633,7 +644,9 @@ Notes:
    `migrations/009_mixed_snapp_charge.sql` → `migrations/010_admin_edit_delete.sql` →
    `migrations/011_split_shipping_payment.sql` → `migrations/012_snap_fee_in_snapp.sql` →
    `migrations/013_page_claims.sql` →
-   `migrations/001_brands.sql` (brands as a first-class entity, section 8.2).
+   `migrations/001_brands.sql` (brands as a first-class entity, section 8.2) →
+   `migrations/002_storefront_foundation.sql` (storefront sidecars + safe read RPCs) →
+   `migrations/003_harden_public_table_grants.sql` (table-grant hardening).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the

@@ -61,6 +61,11 @@ exception when others then
 end $$;
 
 -- business tables only (the notification tables and profiles stay)
+drop table if exists public.product_media cascade;
+drop table if exists public.product_categories cascade;
+drop table if exists public.product_storefront cascade;
+drop table if exists public.brand_storefront cascade;
+drop table if exists public.categories cascade;
 drop table if exists public.order_returns cascade;
 drop table if exists public.orders cascade;
 drop table if exists public.stock_movements cascade;

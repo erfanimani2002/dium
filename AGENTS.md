@@ -379,6 +379,7 @@ Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: 
 | URL | Source | Notes |
 |---|---|---|
 | `/` | `site/index.html` | public coming-soon; bridges old `/?view=…` links to `/manager` |
+| `/shop` | `site/shop.html` + `site/shop/` | public storefront scaffold (Phase 1, light-only) |
 | `/manager` | `site/manager.html` | the admin PWA; service-worker scope `"/manager"` |
 | `/track` | `site/track.html` | public tracker; never controlled by the service worker |
 
@@ -402,6 +403,22 @@ Conventions:
 - `APP_URL` (Edge Functions secret) is the site **origin only** — no path, no trailing
   slash. `format.ts:appUrl()` appends `/manager?view=…` and strips an accidental
   `/manager`, so it is idempotent and can never produce `/manager/manager`.
+
+### 5.2 Storefront (Phase 1 foundation)
+
+- Layout: `site/shop.html` (the `/shop` page) + `site/shop/shop.css`, `shop.js`,
+  `shop-i18n.js`. It links the shared `/style.css` and **never redefines a token or
+  colour**. The storefront is **light-only** in v1 (`data-theme="light"`), outside the
+  `/manager` service worker.
+- All strings and number/date formatting live in `shop-i18n.js` (`ShopI18n`); Persian text
+  is inline in the HTML with `data-i18n` keys as the central dictionary.
+- Public data: anon reads **only** the `storefront_catalog/product/brands/brand/category/home`
+  RPCs. Anon has **no table grants** (migration 003); `authenticated` keeps SELECT only.
+- Publication: `product_storefront.storefront_visible` defaults **false**; archived or
+  unpublished products, and products of archived brands, never appear. The internal
+  `storefront_visible_products` view is not granted to any client role.
+- Safety: the migration is additive with a `_down.sql`; apply it on staging first, then
+  production after a backup. Never grant `SELECT` on `products`/`orders` to `anon`.
 
 ---
 

@@ -50,6 +50,12 @@ alter table storage.objects enable row level security;
 create extension if not exists pgcrypto with schema extensions;
 alter default privileges in schema public
   grant execute on functions to anon, authenticated, service_role;
+-- Supabase also grants ALL on new tables/sequences by default. Mirror it so
+-- setup.sql's REVOKE/GRANT block is actually exercised (tests/rls.sql).
+alter default privileges in schema public
+  grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant all on sequences to anon, authenticated, service_role;
 insert into auth.users (id, email) values ('${ADMIN}', 'owner@example.com')
   on conflict (id) do nothing;
 insert into auth.users (id, email) values ('${OUTSIDER}', 'outsider@example.com')
