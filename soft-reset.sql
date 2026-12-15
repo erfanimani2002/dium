@@ -24,6 +24,7 @@ declare
   confirm_data_loss boolean := false;
   v_orders bigint := 0;
   v_products bigint := 0;
+  v_brands bigint := 0;
   v_audit bigint := 0;
 begin
   begin
@@ -33,11 +34,14 @@ begin
     select count(*) into v_products from public.products;
   exception when undefined_table then v_products := 0; end;
   begin
+    select count(*) into v_brands from public.brands;
+  exception when undefined_table then v_brands := 0; end;
+  begin
     select count(*) into v_audit from public.audit_log;
   exception when undefined_table then v_audit := 0; end;
-  if not confirm_data_loss and (v_orders + v_products + v_audit) > 0 then
-    raise exception 'soft reset refused: business rows exist (orders=%, products=%, audit=%). Export CSV first, then set confirm_data_loss = true.',
-      v_orders, v_products, v_audit;
+  if not confirm_data_loss and (v_orders + v_products + v_brands + v_audit) > 0 then
+    raise exception 'soft reset refused: business rows exist (orders=%, products=%, brands=%, audit=%). Export CSV first, then set confirm_data_loss = true.',
+      v_orders, v_products, v_brands, v_audit;
   end if;
 end $$;
 
@@ -62,6 +66,7 @@ drop table if exists public.orders cascade;
 drop table if exists public.stock_movements cascade;
 drop table if exists public.product_variants cascade;
 drop table if exists public.products cascade;
+drop table if exists public.brands cascade;
 drop table if exists public.expenses cascade;
 drop table if exists public.audit_log cascade;
 drop table if exists public.settings cascade;

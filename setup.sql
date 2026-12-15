@@ -140,9 +140,42 @@ end;
 $$;
 
 -- --------------------------------------------------------------- 1. catalog
+-- Brand normalization: NFKC, lower case, Arabic yeh/kaf -> Persian, drop
+-- ZWNJ/ZWJ, tatweel, harakat and all whitespace, fold Persian + Arabic digits
+-- to ASCII. Mirrored in brands.js (parity test).
+create or replace function public.brand_name_key(p_name text)
+returns text language sql immutable set search_path = public as $$
+  select regexp_replace(
+    translate(
+      lower(normalize(coalesce(p_name, ''), NFKC)),
+      U&'\064A\0643\0660\0661\0662\0663\0664\0665\0666\0667\0668\0669\06F0\06F1\06F2\06F3\06F4\06F5\06F6\06F7\06F8\06F9',
+      U&'\06CC\06A9' || '01234567890123456789'),
+    '[' || chr(8204) || chr(8205) || chr(1600) ||
+      U&'\064B-\0652\0670\06D6-\06ED' ||
+      '\s' || chr(160) || U&'\2000-\200A\202F\205F\3000' || ']', '', 'g');
+$$;
+
+create table if not exists public.brands (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  name_key   text not null,
+  archived   boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.brands add column if not exists updated_at timestamptz not null default now();
+create unique index if not exists brands_name_key_idx on public.brands (name_key);
+create index if not exists brands_archived_idx on public.brands (archived);
+alter table public.brands enable row level security;
+
+drop policy if exists brands_select on public.brands;
+create policy brands_select on public.brands
+  for select to authenticated using (public.is_member());
+
 create table if not exists public.products (
   id                 uuid primary key default gen_random_uuid(),
   name               text not null,
+  brand_id           uuid references public.brands(id) on delete restrict,
   photo_path         text not null default '',
   sale_price         bigint not null default 0 check (sale_price >= 0),
   purchase_price     bigint not null default 0 check (purchase_price >= 0),
@@ -154,6 +187,16 @@ create table if not exists public.products (
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
 );
+alter table public.products add column if not exists brand_id uuid;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'products_brand_id_fkey') then
+    alter table public.products
+      add constraint products_brand_id_fkey
+      foreign key (brand_id) references public.brands(id) on delete restrict;
+  end if;
+end $$;
+create index if not exists products_brand_idx on public.products (brand_id);
 alter table public.products enable row level security;
 
 create table if not exists public.product_variants (
@@ -653,6 +696,7 @@ declare
   v_sale bigint;
   v_cost bigint;
   v_qty integer;
+  v_brand text;
   v_allow boolean := public.setting_bool('allow_negative_stock', false);
 begin
   if v_uid is null then raise exception 'ابتدا وارد شوید'; end if;
@@ -750,6 +794,12 @@ begin
     if pr.archived then raise exception 'محصول «%» بایگانی شده است', pr.name; end if;
     if pr.manual_unavailable then raise exception 'محصول «%» ناموجود است', pr.name; end if;
 
+    -- snapshot the brand text: renaming/archiving a brand never rewrites history
+    v_brand := null;
+    if pr.brand_id is not null then
+      select b.name into v_brand from public.brands b where b.id = pr.brand_id;
+    end if;
+
     if rec.vid is not null then
       select * into vr from public.product_variants
        where id = rec.vid and product_id = pr.id for update;
@@ -766,6 +816,7 @@ begin
       v_items := v_items || jsonb_build_array(jsonb_build_object(
         'product_id', pr.id, 'variant_id', vr.id,
         'name', pr.name, 'variant_name', vr.name,
+        'brand_id', pr.brand_id, 'brand', v_brand, 'legacy_name', false,
         'qty', v_qty, 'sale', v_sale, 'cost', v_cost));
     else
       if exists (select 1 from public.product_variants
@@ -783,6 +834,7 @@ begin
       v_items := v_items || jsonb_build_array(jsonb_build_object(
         'product_id', pr.id, 'variant_id', null,
         'name', pr.name, 'variant_name', null,
+        'brand_id', pr.brand_id, 'brand', v_brand, 'legacy_name', false,
         'qty', v_qty, 'sale', v_sale, 'cost', v_cost));
     end if;
 
@@ -1305,6 +1357,7 @@ declare
   v_postal text;
   v_mult numeric; v_step bigint; v_post_fee bigint;
   v_qty integer; v_sale bigint; v_cost bigint;
+  v_brand text;
   v_allow boolean := public.setting_bool('allow_negative_stock', false);
   v_before jsonb;
   v_after jsonb;
@@ -1357,6 +1410,12 @@ begin
     select * into pr from public.products where id = rec.pid for update;
     if not found then raise exception 'یکی از محصولات انتخاب‌شده وجود ندارد'; end if;
     if pr.archived then raise exception 'محصول «%» بایگانی شده است', pr.name; end if;
+
+    v_brand := null;
+    if pr.brand_id is not null then
+      select b.name into v_brand from public.brands b where b.id = pr.brand_id;
+    end if;
+
     if rec.vid is not null then
       select * into vr from public.product_variants
        where id = rec.vid and product_id = pr.id for update;
@@ -1367,6 +1426,7 @@ begin
       v_items := v_items || jsonb_build_array(jsonb_build_object(
         'product_id', pr.id, 'variant_id', vr.id,
         'name', pr.name, 'variant_name', vr.name,
+        'brand_id', pr.brand_id, 'brand', v_brand, 'legacy_name', false,
         'qty', v_qty, 'sale', v_sale, 'cost', v_cost));
     else
       v_sale := pr.sale_price;
@@ -1375,6 +1435,7 @@ begin
       v_items := v_items || jsonb_build_array(jsonb_build_object(
         'product_id', pr.id, 'variant_id', null,
         'name', pr.name, 'variant_name', null,
+        'brand_id', pr.brand_id, 'brand', v_brand, 'legacy_name', false,
         'qty', v_qty, 'sale', v_sale, 'cost', v_cost));
     end if;
     v_sub := v_sub + v_qty * v_sale;
@@ -1530,6 +1591,7 @@ $$;
 
 -- ------------------------------------- 5.6 catalog writes (single owner)
 
+drop function if exists public.save_product(uuid, text, text, bigint, bigint, boolean, boolean, integer, integer);
 create or replace function public.save_product(
   p_id uuid default null,
   p_name text default '',
@@ -1539,13 +1601,16 @@ create or replace function public.save_product(
   p_manual_unavailable boolean default false,
   p_archived boolean default false,
   p_sort integer default 0,
-  p_initial_stock integer default 0
+  p_initial_stock integer default 0,
+  p_brand_id uuid default null,
+  p_clear_brand boolean default false
 ) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
   v_id uuid;
   v_name text := trim(coalesce(p_name, ''));
   v_before jsonb;
+  v_brand uuid;
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
   if char_length(v_name) = 0 then raise exception 'نام محصول الزامی است'; end if;
@@ -1556,13 +1621,20 @@ begin
     raise exception 'موجودی اولیه نباید منفی باشد';
   end if;
 
+  if p_brand_id is not null then
+    select b.id into v_brand from public.brands b
+     where b.id = p_brand_id and not b.archived;
+    if not found then raise exception 'برند انتخاب‌شده پیدا نشد یا بایگانی است'; end if;
+  end if;
+
   if p_id is null then
     insert into public.products
       (name, photo_path, sale_price, purchase_price,
-       manual_unavailable, archived, sort_order)
+       manual_unavailable, archived, sort_order, brand_id)
     values
       (v_name, coalesce(p_photo_path, ''), coalesce(p_sale, 0), coalesce(p_cost, 0),
-       coalesce(p_manual_unavailable, false), coalesce(p_archived, false), coalesce(p_sort, 0))
+       coalesce(p_manual_unavailable, false), coalesce(p_archived, false), coalesce(p_sort, 0),
+       case when coalesce(p_clear_brand, false) then null else v_brand end)
     returning id into v_id;
 
     if coalesce(p_initial_stock, 0) > 0 then
@@ -1580,6 +1652,11 @@ begin
            manual_unavailable = coalesce(p_manual_unavailable, manual_unavailable),
            archived = coalesce(p_archived, archived),
            sort_order = coalesce(p_sort, sort_order),
+           brand_id = case
+                        when coalesce(p_clear_brand, false) then null
+                        when v_brand is not null then v_brand
+                        else brand_id
+                      end,
            updated_at = now()
      where id = p_id;
     perform public.refresh_product_availability(p_id);
@@ -1590,6 +1667,241 @@ begin
     case when p_id is null then 'create' else 'update' end,
     v_before, (select to_jsonb(p) from public.products p where p.id = v_id));
   return v_id;
+end;
+$$;
+
+-- ------------------------------------------------------------- brand RPCs
+-- Removes the brand from the start or the end of a product name, comparing
+-- through brand_name_key. Never returns an empty string.
+create or replace function public.strip_brand_from_name(p_name text, p_brand text)
+returns text language plpgsql immutable set search_path = public as $$
+declare
+  v_words text[];
+  v_n integer;
+  v_i integer;
+  v_key text := public.brand_name_key(p_brand);
+  v_candidate text;
+  v_rest text;
+begin
+  if v_key = '' then return p_name; end if;
+  v_words := regexp_split_to_array(btrim(coalesce(p_name, '')), '\s+');
+  v_n := coalesce(array_length(v_words, 1), 0);
+  if v_n < 2 then return p_name; end if;
+
+  -- trailing brand: longest suffix first, always leaving at least one word
+  for v_i in reverse 2..v_n loop
+    v_candidate := array_to_string(v_words[v_i:v_n], ' ');
+    if public.brand_name_key(v_candidate) = v_key then
+      v_rest := btrim(array_to_string(v_words[1:v_i - 1], ' '));
+      v_rest := regexp_replace(v_rest, '[\s\-–—:,،/|]+$', '');
+      return coalesce(nullif(v_rest, ''), p_name);
+    end if;
+  end loop;
+
+  -- leading brand: longest prefix first, always leaving at least one word
+  for v_i in 1..(v_n - 1) loop
+    v_candidate := array_to_string(v_words[1:v_i], ' ');
+    if public.brand_name_key(v_candidate) = v_key then
+      v_rest := btrim(array_to_string(v_words[v_i + 1:v_n], ' '));
+      v_rest := regexp_replace(v_rest, '^[\s\-–—:,،/|]+', '');
+      return coalesce(nullif(v_rest, ''), p_name);
+    end if;
+  end loop;
+
+  return p_name;
+end;
+$$;
+
+create or replace function public.save_brand(p_id uuid default null, p_name text default '')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_name text;
+  v_key text;
+  v_id uuid := p_id;
+  v_before jsonb;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  v_name := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  if char_length(v_name) = 0 then raise exception 'نام برند الزامی است'; end if;
+  if char_length(v_name) > 80 then raise exception 'نام برند حداکثر ۸۰ کاراکتر است'; end if;
+  v_key := public.brand_name_key(v_name);
+  if v_key = '' then raise exception 'نام برند معتبر نیست'; end if;
+
+  if exists (select 1 from public.brands b
+              where b.name_key = v_key and b.id is distinct from v_id) then
+    raise exception 'برندی با این نام از قبل وجود دارد';
+  end if;
+
+  if v_id is null then
+    insert into public.brands (name, name_key) values (v_name, v_key)
+    returning id into v_id;
+    perform public.audit_write('brand', v_id::text, 'create', null,
+      (select to_jsonb(b) from public.brands b where b.id = v_id));
+  else
+    select to_jsonb(b) into v_before from public.brands b where b.id = v_id for update;
+    if not found then raise exception 'برند پیدا نشد'; end if;
+    update public.brands
+       set name = v_name, name_key = v_key, updated_at = now()
+     where id = v_id;
+    perform public.audit_write('brand', v_id::text, 'update', v_before,
+      (select to_jsonb(b) from public.brands b where b.id = v_id));
+  end if;
+  return v_id;
+end;
+$$;
+
+create or replace function public.archive_brand(p_id uuid, p_archived boolean default true)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_before jsonb;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  select to_jsonb(b) into v_before from public.brands b where b.id = p_id for update;
+  if not found then raise exception 'برند پیدا نشد'; end if;
+  update public.brands
+     set archived = coalesce(p_archived, true), updated_at = now()
+   where id = p_id;
+  perform public.audit_write('brand', p_id::text,
+    case when coalesce(p_archived, true) then 'archive' else 'unarchive' end,
+    v_before, (select to_jsonb(b) from public.brands b where b.id = p_id));
+end;
+$$;
+
+create or replace function public.merge_brands(p_from uuid, p_to uuid)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  v_from record;
+  v_to record;
+  v_moved integer := 0;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if p_from is null or p_to is null then raise exception 'دو برند را انتخاب کنید'; end if;
+  if p_from = p_to then raise exception 'برند مبدأ و مقصد یکی است'; end if;
+
+  select * into v_from from public.brands where id = p_from for update;
+  if not found then raise exception 'برند مبدأ پیدا نشد'; end if;
+  select * into v_to from public.brands where id = p_to for update;
+  if not found then raise exception 'برند مقصد پیدا نشد'; end if;
+  if v_to.archived then raise exception 'برند مقصد بایگانی شده است'; end if;
+
+  update public.products
+     set brand_id = p_to, updated_at = now()
+   where brand_id = p_from;
+  get diagnostics v_moved = row_count;
+
+  update public.brands set archived = true, updated_at = now() where id = p_from;
+
+  perform public.audit_write('brand', p_from::text, 'merge', to_jsonb(v_from),
+    jsonb_build_object('into', p_to, 'moved_products', v_moved));
+  perform public.audit_write('brand', p_to::text, 'merge_target', to_jsonb(v_to),
+    jsonb_build_object('from', p_from, 'moved_products', v_moved));
+  return v_moved;
+end;
+$$;
+
+create or replace function public.delete_brand(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_before jsonb;
+  v_used integer;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  select to_jsonb(b) into v_before from public.brands b where b.id = p_id for update;
+  if not found then raise exception 'برند پیدا نشد'; end if;
+  select count(*) into v_used from public.products where brand_id = p_id;
+  if v_used > 0 then
+    raise exception 'این برند در % محصول استفاده شده و قابل حذف نیست؛ ابتدا محصولات را به برند دیگری منتقل کنید', v_used;
+  end if;
+  delete from public.brands where id = p_id;
+  perform public.audit_write('brand', p_id::text, 'delete', v_before, null);
+end;
+$$;
+
+-- Bulk assign; ONE audit row so the cleanup wizard can offer a single undo.
+create or replace function public.set_products_brand(
+  p_product_ids uuid[],
+  p_brand_id uuid default null,
+  p_strip_from_name boolean default false
+) returns integer language plpgsql security definer set search_path = public as $$
+declare
+  rec record;
+  v_brand text;
+  v_name text;
+  v_before jsonb := '[]'::jsonb;
+  v_after jsonb := '[]'::jsonb;
+  v_count integer := 0;
+  v_ids uuid[];
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if p_product_ids is null or coalesce(array_length(p_product_ids, 1), 0) = 0 then
+    raise exception 'هیچ محصولی انتخاب نشده است';
+  end if;
+  v_ids := (select array_agg(distinct x) from unnest(p_product_ids) as x);
+
+  if p_brand_id is not null then
+    select b.name into v_brand from public.brands b where b.id = p_brand_id;
+    if not found then raise exception 'برند پیدا نشد'; end if;
+    if (select b.archived from public.brands b where b.id = p_brand_id) then
+      raise exception 'این برند بایگانی شده است؛ ابتدا آن را بازگردانید';
+    end if;
+  end if;
+
+  for rec in
+    select * from public.products where id = any(v_ids) order by name, id for update
+  loop
+    v_name := rec.name;
+    if coalesce(p_strip_from_name, false) and p_brand_id is not null then
+      v_name := public.strip_brand_from_name(v_name, v_brand);
+    end if;
+    v_before := v_before || jsonb_build_array(jsonb_build_object(
+      'id', rec.id, 'name', rec.name, 'brand_id', rec.brand_id));
+    update public.products
+       set brand_id = p_brand_id, name = v_name, updated_at = now()
+     where id = rec.id;
+    v_after := v_after || jsonb_build_array(jsonb_build_object(
+      'id', rec.id, 'name', v_name, 'brand_id', p_brand_id));
+    v_count := v_count + 1;
+  end loop;
+
+  if v_count > 0 then
+    perform public.audit_write('product_batch', coalesce(p_brand_id::text, 'none'),
+      'brand_assign',
+      jsonb_build_object('items', v_before),
+      jsonb_build_object('items', v_after, 'count', v_count));
+  end if;
+  return v_count;
+end;
+$$;
+
+create or replace function public.undo_brand_batch(p_audit_id bigint default null)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  v_audit record;
+  rec record;
+  v_count integer := 0;
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  if p_audit_id is null then
+    select * into v_audit from public.audit_log
+     where entity = 'product_batch' and action = 'brand_assign'
+     order by id desc limit 1;
+  else
+    select * into v_audit from public.audit_log
+     where id = p_audit_id and entity = 'product_batch' and action = 'brand_assign';
+  end if;
+  if not found then raise exception 'تغییر قابل بازگردانی پیدا نشد'; end if;
+
+  for rec in select value as e from jsonb_array_elements(v_audit.before->'items') loop
+    update public.products
+       set name = rec.e->>'name',
+           brand_id = nullif(rec.e->>'brand_id', '')::uuid,
+           updated_at = now()
+     where id = (rec.e->>'id')::uuid;
+    v_count := v_count + 1;
+  end loop;
+
+  perform public.audit_write('product_batch', v_audit.entity_id, 'brand_assign_undo',
+    v_audit.after, v_audit.before);
+  return v_count;
 end;
 $$;
 
@@ -1989,6 +2301,8 @@ begin
   with sold as (
     select coalesce(i.item->>'name','') ||
              coalesce(' / ' || nullif(i.item->>'variant_name',''), '') as name,
+           coalesce(nullif(i.item->>'brand',''), '') as brand,
+           coalesce((i.item->>'legacy_name')::boolean, false) as legacy,
            (i.item->>'qty')::int as qty,
            (i.item->>'qty')::bigint * (i.item->>'sale')::bigint as sales,
            (i.item->>'qty')::bigint * ((i.item->>'sale')::bigint - (i.item->>'cost')::bigint) as profit
@@ -1998,6 +2312,8 @@ begin
   ), returned as (
     select coalesce(i.item->>'name','') ||
              coalesce(' / ' || nullif(i.item->>'variant_name',''), '') as name,
+           coalesce(nullif(i.item->>'brand',''), '') as brand,
+           coalesce((i.item->>'legacy_name')::boolean, false) as legacy,
            -(l.v->>'qty')::int as qty,
            -((l.v->>'qty')::bigint * (i.item->>'sale')::bigint) as sales,
            -((l.v->>'qty')::bigint * ((i.item->>'sale')::bigint - (i.item->>'cost')::bigint)) as profit
@@ -2008,45 +2324,56 @@ begin
      where not r.voided
        and (r.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
   ), agg as (
-    select name,
+    select name, brand, bool_or(legacy) as legacy,
            sum(qty)::bigint as qty,
            sum(sales)::bigint as sales,
            sum(profit)::bigint as profit
       from (select * from sold union all select * from returned) u
-     group by name
+     group by name, brand
      having sum(qty) > 0
+  ), labelled as (
+    select *, case when legacy or brand = '' then name else name || ' ' || brand end as label
+      from agg
   )
   select
     (select coalesce(jsonb_agg(jsonb_build_object(
-              'name', name, 'qty', qty, 'sales', sales, 'profit', profit)
+              'name', name, 'brand', brand, 'label', label,
+              'qty', qty, 'sales', sales, 'profit', profit)
               order by qty desc, name), '[]'::jsonb)
-       from (select * from agg order by qty desc, name limit 20) x),
+       from (select * from labelled order by qty desc, name limit 20) x),
     (select coalesce(jsonb_agg(jsonb_build_object(
-              'name', name, 'qty', qty, 'sales', sales, 'profit', profit)
+              'name', name, 'brand', brand, 'label', label,
+              'qty', qty, 'sales', sales, 'profit', profit)
               order by qty desc, name), '[]'::jsonb)
-       from (select * from agg order by qty desc, name limit 10) x),
+       from (select * from labelled order by qty desc, name limit 10) x),
     (select coalesce(jsonb_agg(jsonb_build_object(
-              'name', name, 'qty', qty, 'sales', sales, 'profit', profit)
+              'name', name, 'brand', brand, 'label', label,
+              'qty', qty, 'sales', sales, 'profit', profit)
               order by profit desc, qty desc, name), '[]'::jsonb)
-       from (select * from agg order by profit desc, qty desc, name limit 10) x)
+       from (select * from labelled order by profit desc, qty desc, name limit 10) x)
     into v_top, v_top_qty, v_top_profit;
 
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id', p.id, 'name', p.name, 'stock', p.stock,
+    'id', p.id, 'name', p.name, 'brand', coalesce(b.name, ''), 'stock', p.stock,
     'threshold', public.setting_int('low_stock_threshold', 3))), '[]'::jsonb)
     into v_low
     from public.products p
+    left join public.brands b on b.id = p.brand_id
    where not p.archived and p.stock > 0
      and p.stock <= public.setting_int('low_stock_threshold', 3);
 
-  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'stock', p.stock)), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id, 'name', p.name, 'brand', coalesce(b.name, ''), 'stock', p.stock)), '[]'::jsonb)
     into v_out
     from public.products p
+    left join public.brands b on b.id = p.brand_id
    where not p.archived and p.stock <= 0;
 
-  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'stock', p.stock)), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', p.id, 'name', p.name, 'brand', coalesce(b.name, ''), 'stock', p.stock)), '[]'::jsonb)
     into v_slow
     from public.products p
+    left join public.brands b on b.id = p.brand_id
    where not p.archived and p.stock > 0
      and not exists (
        select 1 from public.orders o, jsonb_array_elements(o.items) it
@@ -2057,6 +2384,96 @@ begin
   return jsonb_build_object('top', v_top, 'top_qty', v_top_qty,
                             'top_profit', v_top_profit,
                             'low_stock', v_low, 'out_of_stock', v_out, 'slow', v_slow);
+end;
+$$;
+
+create or replace function public.report_brands(p_from date, p_to date)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_rows jsonb;
+  v_total_profit bigint := 0;
+  v_total_sales bigint := 0;
+  v_low integer := public.setting_int('low_stock_threshold', 3);
+begin
+  if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
+  with sold as (
+    select coalesce(nullif(i.item->>'brand', ''), '') as brand,
+           (i.item->>'qty')::bigint as qty,
+           (i.item->>'qty')::bigint * (i.item->>'sale')::bigint as sales,
+           (i.item->>'qty')::bigint * (i.item->>'cost')::bigint as cogs
+      from public.orders o, jsonb_array_elements(o.items) as i(item)
+     where o.status <> 'cancelled'
+       and (o.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
+  ), returned as (
+    select coalesce(nullif(i.item->>'brand', ''), '') as brand,
+           -(l.v->>'qty')::bigint as qty,
+           -((l.v->>'qty')::bigint * (i.item->>'sale')::bigint) as sales,
+           -((l.v->>'qty')::bigint * (i.item->>'cost')::bigint) as cogs
+      from public.order_returns r
+      join public.orders o on o.id = r.order_id
+      cross join lateral jsonb_array_elements(r.lines) as l(v)
+      cross join lateral (select o.items -> ((l.v->>'item_index')::int) as item) i
+     where not r.voided
+       and (r.created_at at time zone 'Asia/Tehran')::date between p_from and p_to
+  ), sales_agg as (
+    select brand,
+           sum(qty)::bigint as units,
+           sum(sales)::bigint as sales,
+           sum(cogs)::bigint as cogs
+      from (select * from sold union all select * from returned) u
+     group by brand
+  ), stock_agg as (
+    select coalesce(b.name, '') as brand,
+           count(*) filter (where p.stock > 0 and p.stock <= v_low) as low_count,
+           coalesce(sum(greatest(p.stock, 0)), 0)::bigint as stock_units,
+           coalesce(sum(greatest(p.stock, 0) * p.purchase_price), 0)::bigint as stock_cost,
+           coalesce(sum(greatest(p.stock, 0) * p.sale_price), 0)::bigint as stock_sale
+      from public.products p
+      left join public.brands b on b.id = p.brand_id
+     where not p.archived
+     group by coalesce(b.name, '')
+  ), merged as (
+    select coalesce(sa.brand, st.brand) as brand,
+           coalesce(sa.units, 0) as units,
+           coalesce(sa.sales, 0) as sales,
+           coalesce(sa.cogs, 0) as cogs,
+           coalesce(sa.sales, 0) - coalesce(sa.cogs, 0) as gross_profit,
+           coalesce(st.stock_units, 0) as stock_units,
+           coalesce(st.stock_cost, 0) as stock_cost,
+           coalesce(st.stock_sale, 0) as stock_sale,
+           coalesce(st.low_count, 0) as low_stock
+      from sales_agg sa
+      full join stock_agg st on st.brand = sa.brand
+  ), shared as (
+    select merged.*,
+           case when sum(gross_profit) over () <> 0
+                then round(gross_profit::numeric * 100 / sum(gross_profit) over (), 1)
+                else 0 end as share
+      from merged
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'brand', brand,
+           'brandless', brand = '',
+           'units', units,
+           'sales', sales,
+           'cogs', cogs,
+           'gross_profit', gross_profit,
+           'margin', case when sales > 0 then round(gross_profit::numeric * 100 / sales, 1) else 0 end,
+           'share', share,
+           'stock_units', stock_units,
+           'stock_cost', stock_cost,
+           'stock_sale', stock_sale,
+           'low_stock', low_stock)
+         order by gross_profit desc, brand), '[]'::jsonb),
+         coalesce(sum(gross_profit), 0),
+         coalesce(sum(sales), 0)
+    into v_rows, v_total_profit, v_total_sales
+    from shared;
+
+  return jsonb_build_object('rows', v_rows,
+                            'total_profit', v_total_profit,
+                            'total_sales', v_total_sales,
+                            'from', p_from, 'to', p_to);
 end;
 $$;
 
@@ -2090,28 +2507,31 @@ declare v_rows jsonb; v_units bigint := 0; v_cost bigint := 0; v_sale bigint := 
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
   with rows as (
-    select p.id as product_id, p.name, p.photo_path, p.stock,
+    select p.id as product_id, p.name, coalesce(b.name, '') as brand,
+           p.photo_path, p.stock,
            p.purchase_price as cost, p.sale_price as sale,
            null::uuid as variant_id, null::text as variant_name
       from public.products p
+      left join public.brands b on b.id = p.brand_id
      where not p.archived
        and not exists (select 1 from public.product_variants v
                         where v.product_id = p.id and not v.archived)
     union all
-    select p.id, p.name, p.photo_path, v.stock,
+    select p.id, p.name, coalesce(b.name, ''), p.photo_path, v.stock,
            coalesce(v.purchase_price, p.purchase_price),
            coalesce(v.sale_price, p.sale_price),
            v.id, v.name
       from public.products p
+      left join public.brands b on b.id = p.brand_id
       join public.product_variants v on v.product_id = p.id
      where not p.archived and not v.archived
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-           'product_id', product_id, 'name', name, 'photo_path', photo_path,
-           'stock', stock, 'cost', cost, 'sale', sale,
+           'product_id', product_id, 'name', name, 'brand', brand,
+           'photo_path', photo_path, 'stock', stock, 'cost', cost, 'sale', sale,
            'variant_id', variant_id, 'variant_name', variant_name,
            'margin', case when sale > 0 then round((sale - cost)::numeric / sale * 100, 1) else 0 end)
-         order by name, variant_name), '[]'::jsonb),
+         order by brand, name, variant_name), '[]'::jsonb),
          coalesce(sum(stock),0),
          coalesce(sum(stock * cost),0),
          coalesce(sum(stock * sale),0)
@@ -2482,7 +2902,10 @@ begin
              (select min((h->>'at')::timestamptz) from jsonb_array_elements(o.status_history) h
                where h->>'status' = 'delivered') as delivered_at,
              (select coalesce(jsonb_agg(jsonb_build_object(
-                       'name', coalesce(i->>'name','') ||
+                       'name', (case when coalesce((i->>'legacy_name')::boolean, false)
+                                     then coalesce(i->>'name','')
+                                     else btrim(coalesce(i->>'name','') || ' ' || coalesce(i->>'brand',''))
+                                end) ||
                                coalesce(' / ' || nullif(i->>'variant_name',''), ''),
                        'qty', (i->>'qty')::int)), '[]'::jsonb)
                 from jsonb_array_elements(o.items) i) as items
@@ -2526,6 +2949,28 @@ exception when others then
   raise warning 'storage setup skipped: %', sqlerrm;
 end $$;
 
+-- ------------------------------------------------- 9b. historical backfill
+-- Old order lines keep their stored `name` (which already contains the brand)
+-- and gain brand_id/brand + legacy_name = true, so they render exactly as
+-- before. Items whose product is gone stay brandless. Money is not touched.
+update public.orders o
+   set items = (
+     select jsonb_agg(
+              case when i.item ? 'legacy_name' then i.item
+                   else i.item || jsonb_build_object(
+                          'brand_id', p.brand_id,
+                          'brand', b.name,
+                          'legacy_name', true)
+              end order by i.ord)
+       from jsonb_array_elements(o.items) with ordinality as i(item, ord)
+       left join public.products p on p.id = (i.item->>'product_id')::uuid
+       left join public.brands b on b.id = p.brand_id
+   )
+ where jsonb_typeof(o.items) = 'array'
+   and exists (
+     select 1 from jsonb_array_elements(o.items) as i(item)
+      where not (i.item ? 'legacy_name'));
+
 -- ------------------------------------------------------------- 10. grants
 -- table reads are granted to `authenticated`; RLS decides which rows.
 grant usage on schema public to anon, authenticated, service_role;
@@ -2538,6 +2983,7 @@ revoke all on all functions in schema public from public, anon, authenticated, s
 
 grant select on public.profiles to authenticated;
 grant select on public.settings to authenticated;
+grant select on public.brands to authenticated;
 grant select on public.products to authenticated;
 grant select on public.product_variants to authenticated;
 grant select on public.stock_movements to authenticated;
@@ -2551,6 +2997,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   v_orders bigint := 0;
   v_products bigint := 0;
+  v_brands bigint := 0;
   v_audit bigint := 0;
 begin
   begin
@@ -2560,11 +3007,14 @@ begin
     select count(*) into v_products from public.products;
   exception when undefined_table then v_products := 0; end;
   begin
+    select count(*) into v_brands from public.brands;
+  exception when undefined_table then v_brands := 0; end;
+  begin
     select count(*) into v_audit from public.audit_log;
   exception when undefined_table then v_audit := 0; end;
-  if not p_confirm and (v_orders + v_products + v_audit) > 0 then
-    raise exception 'soft reset refused: business rows exist (orders=%, products=%, audit=%). Export CSV first, then set confirm_data_loss = true.',
-      v_orders, v_products, v_audit;
+  if not p_confirm and (v_orders + v_products + v_brands + v_audit) > 0 then
+    raise exception 'soft reset refused: business rows exist (orders=%, products=%, brands=%, audit=%). Export CSV first, then set confirm_data_loss = true.',
+      v_orders, v_products, v_brands, v_audit;
   end if;
 end;
 $$;
@@ -2580,7 +3030,7 @@ do $$ begin
   execute 'grant execute on function public.is_admin() to authenticated, service_role';
   execute 'grant execute on function public.my_role() to authenticated, service_role';
   execute 'grant execute on function public.add_expense(date, bigint, text, text) to authenticated';
-  execute 'grant execute on function public.save_product(uuid, text, text, bigint, bigint, boolean, boolean, integer, integer) to authenticated';
+  execute 'grant execute on function public.save_product(uuid, text, text, bigint, bigint, boolean, boolean, integer, integer, uuid, boolean) to authenticated';
   execute 'grant execute on function public.save_variant(uuid, uuid, text, bigint, bigint, integer, boolean, integer) to authenticated';
   execute 'grant execute on function public.update_prices(jsonb) to authenticated';
   execute 'grant execute on function public.adjust_stock(uuid, uuid, text, integer, text) to authenticated';
@@ -2597,6 +3047,13 @@ do $$ begin
   execute 'grant execute on function public.delete_expense(uuid) to authenticated';
   execute 'grant execute on function public.report_inventory() to authenticated';
   execute 'grant execute on function public.report_products(date, date) to authenticated';
+  execute 'grant execute on function public.report_brands(date, date) to authenticated';
+  execute 'grant execute on function public.save_brand(uuid, text) to authenticated';
+  execute 'grant execute on function public.archive_brand(uuid, boolean) to authenticated';
+  execute 'grant execute on function public.merge_brands(uuid, uuid) to authenticated';
+  execute 'grant execute on function public.delete_brand(uuid) to authenticated';
+  execute 'grant execute on function public.set_products_brand(uuid[], uuid, boolean) to authenticated';
+  execute 'grant execute on function public.undo_brand_batch(bigint) to authenticated';
   execute 'grant execute on function public.report_receivables() to authenticated';
   execute 'grant execute on function public.report_series(date, date, text) to authenticated';
   execute 'grant execute on function public.report_summary(date, date) to authenticated';
