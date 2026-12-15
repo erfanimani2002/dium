@@ -1,3 +1,11 @@
+## metadata / 2026-12-15 — Open Graph + Twitter cards for `/` and `/track`
+
+The storefront and the public tracker had only a `<title>`/`<meta name="description">`,
+and the tracker had no share metadata at all. Both pages now carry a canonical URL, the
+full Open Graph + Twitter card set and the 1080×1080 brand image
+(`site/assets/logos/dium-tache-avatar.png`), with brand-accurate titles/descriptions.
+`noindex, nofollow` is kept on both (`/` has the launch TODO) and `/manager` is unchanged.
+
 ## url-structure / 2026-12-15 — three public routes; every admin URL moved
 
 The single-page deployment is split into a storefront, the manager and the public
