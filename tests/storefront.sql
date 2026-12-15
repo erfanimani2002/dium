@@ -11,8 +11,8 @@ begin
   insert into public.brand_storefront (brand_id, slug, logo_path, description)
     values (b, 'brand-test', '', 'توضیح برند');
 
-  insert into public.products (name, brand_id, sale_price, purchase_price, stock, available)
-    values ('کرم تست', b, 500000, 300000, 10, true) returning id into p;
+  insert into public.products (name, brand_id, photo_path, sale_price, purchase_price, stock, available)
+    values ('کرم تست', b, 'x/photo.webp', 500000, 300000, 10, true) returning id into p;
   insert into public.product_variants (product_id, name, stock, available, swatch_color)
     values (p, '۵۰ میلی‌لیتر', 10, true, '#F0C5D4') returning id into v;
   insert into public.product_storefront
@@ -56,6 +56,9 @@ begin
   if o is null then raise exception 'product detail missing'; end if;
   if (o->>'price')::bigint <> 500000 or (o->>'compare_at')::bigint <> 600000 then
     raise exception 'price/compare wrong: % / %', o->>'price', o->>'compare_at';
+  end if;
+  if (o->>'image') <> 'x/photo.webp' then
+    raise exception 'primary image missing: %', o->>'image';
   end if;
   if jsonb_array_length(o->'images') <> 2 then
     raise exception 'images wrong: %', jsonb_array_length(o->'images');

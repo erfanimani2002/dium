@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/shop/shop.css">
 </head>
-<body class="shop-body">
+<body class="shop-body" data-shop-page="catalog">
 
 <a class="shop-skip" href="#shop-main" data-i18n="skip">رفتن به محتوا</a>
 
@@ -31,16 +31,14 @@
     <button class="shop-icon-btn" id="shop-menu-btn" type="button" aria-label="منو" aria-controls="shop-drawer" aria-expanded="false" data-i18n-aria="menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
-
     <a class="shop-logo" href="/shop" aria-label="دیوم — فروشگاه">
       <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="150" height="40">
     </a>
-
     <form class="shop-search" id="shop-search" role="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
       <input type="search" name="q" autocomplete="off" placeholder="جست‌وجوی محصول یا برند…" aria-label="جست‌وجو" data-i18n-placeholder="searchPlaceholder">
+      <div class="shop-suggest" id="shop-suggest" hidden></div>
     </form>
-
     <div class="shop-actions">
       <a class="shop-icon-btn" href="#shop-notice" aria-label="علاقه‌مندی‌ها" data-soon data-i18n-aria="wishlist">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-9.3A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.7C19 15.6 12 20 12 20Z"/></svg>
@@ -51,10 +49,9 @@
       </a>
     </div>
   </div>
-
   <nav class="shop-nav" aria-label="ناوبری فروشگاه">
     <a href="/shop">فروشگاه</a>
-    <a href="#shop-notice" data-soon>برندها</a>
+    <a href="/brands">برندها</a>
     <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
     <a href="#shop-notice" data-soon>تماس</a>
     <a href="#shop-notice" data-soon>سوالات متداول</a>
@@ -72,7 +69,7 @@
   </div>
   <nav class="shop-drawer__nav" aria-label="منوی موبایل">
     <a href="/shop">فروشگاه</a>
-    <a href="#shop-notice" data-soon>برندها</a>
+    <a href="/brands">برندها</a>
     <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
     <a href="#shop-notice" data-soon>تماس</a>
     <a href="#shop-notice" data-soon>سوالات متداول</a>
@@ -99,14 +96,44 @@
     <div class="shop-section__head">
       <h2 class="shop-section__title" id="shop-categories-title" data-i18n="categories">دسته‌بندی‌ها</h2>
     </div>
-    <div class="shop-empty" data-i18n="emptyCategories">دسته‌بندی‌ها به‌زودی اضافه می‌شوند.</div>
+    <div class="shop-cats" id="shop-categories"><div class="shop-empty">در حال بارگذاری…</div></div>
+  </section>
+
+  <section class="shop-section" aria-labelledby="shop-brands-title">
+    <div class="shop-section__head">
+      <h2 class="shop-section__title" id="shop-brands-title" data-i18n="brands">برندها</h2>
+      <a class="shop-section__link" href="/brands">همهٔ برندها</a>
+    </div>
+    <div class="shop-brands" id="shop-brands"><div class="shop-empty">در حال بارگذاری…</div></div>
   </section>
 
   <section class="shop-section" id="shop-products" aria-labelledby="shop-products-title">
     <div class="shop-section__head">
       <h2 class="shop-section__title" id="shop-products-title" data-i18n="products">محصولات</h2>
+      <span class="shop-count" id="shop-count"></span>
     </div>
-    <div class="shop-empty" data-i18n="emptyProducts">محصولات به‌زودی اینجا نمایش داده می‌شوند.</div>
+    <form class="shop-filters" id="shop-filters">
+      <input id="filter-q" type="search" placeholder="جست‌وجو در محصولات…" aria-label="جست‌وجو">
+      <select id="filter-brand" aria-label="برند"><option value="">همهٔ برندها</option></select>
+      <select id="filter-category" aria-label="دسته"><option value="">همهٔ دسته‌ها</option></select>
+      <select id="filter-sort" aria-label="ترتیب">
+        <option value="newest">جدیدترین</option>
+        <option value="price_asc">ارزان‌ترین</option>
+        <option value="price_desc">گران‌ترین</option>
+        <option value="best">پرفروش‌ترین</option>
+      </select>
+      <input id="filter-min" type="number" inputmode="numeric" placeholder="از قیمت" aria-label="از قیمت">
+      <input id="filter-max" type="number" inputmode="numeric" placeholder="تا قیمت" aria-label="تا قیمت">
+      <label class="shop-check"><input id="filter-available" type="checkbox"> فقط موجود</label>
+      <label class="shop-check"><input id="filter-discounted" type="checkbox"> فقط تخفیف‌دار</label>
+      <button type="button" class="btn btn--quiet btn--sm" id="filter-clear">پاک کردن</button>
+    </form>
+    <div class="shop-grid" id="shop-grid"></div>
+    <div class="shop-pagination" id="shop-pagination" hidden>
+      <button class="btn btn--secondary btn--sm" id="shop-prev" type="button">قبلی</button>
+      <span id="shop-page-info"></span>
+      <button class="btn btn--secondary btn--sm" id="shop-next" type="button">بعدی</button>
+    </div>
   </section>
 
   <div id="shop-notice" class="shop-notice" role="status" aria-live="polite" hidden></div>
@@ -121,7 +148,7 @@
     <div class="shop-footer__col">
       <h2>فروشگاه</h2>
       <a href="/shop">همهٔ محصولات</a>
-      <a href="#shop-notice" data-soon>برندها</a>
+      <a href="/brands">برندها</a>
       <a href="/track">پیگیری سفارش</a>
     </div>
     <div class="shop-footer__col">
@@ -143,11 +170,14 @@
   </div>
 </footer>
 
-<noscript>
-  <p style="padding:16px;text-align:center">برای استفاده از فروشگاه، جاوااسکریپت را فعال کنید.</p>
-</noscript>
+<noscript><p style="padding:16px;text-align:center">برای استفاده از فروشگاه، جاوااسکریپت را فعال کنید.</p></noscript>
 
+<script src="/config.js"></script>
 <script src="/shop/shop-i18n.js"></script>
+<script src="/shop/shop-data.js"></script>
+<script src="/shop/shop-cart.js"></script>
+<script src="/shop/shop-ui.js"></script>
 <script src="/shop/shop.js"></script>
+<script src="/shop/shop-catalog.js"></script>
 </body>
 </html>

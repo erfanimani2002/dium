@@ -1,3 +1,23 @@
+## storefront phase 2 / 2026-12-16 — catalog UI, search, PDP, Manager publish fields
+
+- Public storefront: `/shop` catalog (facets, header suggestions, brand/category/price/
+  availability/discount filters, newest/price/best-selling sort, pagination),
+  `/product/:slug` (gallery, variants, quantity, add-to-cart, share, details, similar),
+  `/brands`, `/brand/:slug`, `/category/:slug`. Light-only, shared tokens, no supabase-js.
+- `site/config.js` shares the public Supabase URL/anon key between the manager and the
+  storefront; `app.js` reads `window.DIUM_CONFIG`; `sw.js` caches `config.js` and the cache
+  is bumped to `dium-v12`.
+- Manager: product form «فروشگاه» fields, gallery upload to the new public `product-media`
+  bucket (client-compressed), category assignment + primary, Settings category manager,
+  brand storefront slug/description.
+- Migrations: `004_storefront_admin.sql` (admin RPCs, `storefront_search`, media bucket) and
+  `005_storefront_product_image.sql` (PDP primary image fix), both with `_down` scripts and
+  mirrored in `setup.sql`. Applied to staging and production after a verified backup.
+- Tests: SQL **23/23** (new `tests/storefront_admin.sql`), 232 JS checks, Deno 13; the
+  storefront was exercised in a real browser against live data (catalog, PDP, brand,
+  category, add-to-cart; no console errors). `tests/storefront.sql` now asserts the
+  primary image.
+
 ## storefront phase 1 / 2026-12-16 — foundation: storefront sidecars, anon read RPCs, `/shop` scaffold
 
 - Added `migrations/002_storefront_foundation.sql` (+ `_down`): sidecar tables for

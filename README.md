@@ -27,7 +27,9 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | Path | Purpose |
 |------|---------|
 | `site/index.html` | Public storefront at `/` (a temporary branded «coming soon» page) |
-| `site/shop.html`, `site/shop/` | Public storefront scaffold at `/shop` (Phase 1: light-only, shared tokens, header/footer, i18n module) |
+| `site/shop.html`, `site/shop/` | Public storefront at `/shop` (Phase 2: catalog, search/filter/sort, PDP shell, brands) |
+| `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
+| `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
 | `site/app.js` | **Config object**, auth, navigation, realtime, service worker registration |
@@ -137,7 +139,11 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | URL | What it serves | Source file |
 |---|---|---|
 | `/` | public storefront — a temporary «coming soon» page | `site/index.html` |
-| `/shop` | public storefront scaffold (Phase 1) | `site/shop.html` |
+| `/shop` | public storefront catalog | `site/shop.html` |
+| `/product/:slug` | product detail shell | `site/product.html` (rewrite) |
+| `/brand/:slug` | brand page shell | `site/brand.html` (rewrite) |
+| `/category/:slug` | category page shell | `site/category.html` (rewrite) |
+| `/brands` | all brands | `site/brands.html` |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -182,11 +188,17 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   outside the `/manager` service worker, and using the shared tokens from `/style.css`.
   Public catalog reads go only through the `storefront_*` RPCs; anon has **no table
   grants**. Products are private until `product_storefront.storefront_visible` is true.
-- Apply `migrations/002_storefront_foundation.sql` (additive: categories, slug/SEO/media,
-  brand presentation, swatches, safe read RPCs) and `migrations/003_harden_public_table_grants.sql`
-  (revokes Supabase's default anon/authenticated table grants, keeping SELECT for
-  `authenticated`) on **staging first**, then production after a backup. Rollbacks are the
+- Phase 1: `migrations/002_storefront_foundation.sql` (categories, slug/SEO/media, brand
+  presentation, swatches, safe read RPCs) + `003_harden_public_table_grants.sql` (revokes
+  Supabase's default anon/authenticated table grants, keeps SELECT for `authenticated`).
+- Phase 2: `migrations/004_storefront_admin.sql` (Manager write RPCs for product
+  storefront/media/categories/brand presentation + filtered `storefront_search` +
+  `product-media` bucket) + `005_storefront_product_image.sql` (PDP primary image fix).
+- Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
+- Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
+  compare-at price, gallery, categories); Settings → «دسته‌بندی‌های فروشگاه»; the brand
+  screen → «صفحه فروشگاه» (slug/description). `storefront_visible` defaults to **false**.
 
 ---
 
@@ -646,7 +658,9 @@ Notes:
    `migrations/013_page_claims.sql` →
    `migrations/001_brands.sql` (brands as a first-class entity, section 8.2) →
    `migrations/002_storefront_foundation.sql` (storefront sidecars + safe read RPCs) →
-   `migrations/003_harden_public_table_grants.sql` (table-grant hardening).
+   `migrations/003_harden_public_table_grants.sql` (table-grant hardening) →
+   `migrations/004_storefront_admin.sql` (Manager storefront writes + search + media bucket) →
+   `migrations/005_storefront_product_image.sql` (PDP image fix).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -713,7 +727,7 @@ Notes:
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite**, plus the SQL ↔ JS `brand_name_key` parity table. 21 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite**, plus the SQL ↔ JS `brand_name_key` parity table. 23 checks. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |

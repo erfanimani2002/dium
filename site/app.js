@@ -3,15 +3,16 @@
    Screens own the content (screens.js); this file owns everything around it. */
 
 /* -------------------------------------------------------------- CONFIG --- */
-const CONFIG = {
-  /* Supabase Dashboard -> Project Settings -> API */
-  supabaseUrl: 'https://vrcgudrfndkikcczuwec.supabase.co',
-  supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZyY2d1ZHJmbmRraWtjY3p1d2VjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4MTMxNTksImV4cCI6MjExMTM4OTE1OX0.YT2D3FTmAn5lx2r4-4bCVWz1g90jpJnLkBb-HNLiyM8',
-  /* Telegram bot of the app (no @) */
-  telegramBotUsername: 'diummanager_bot',
-  /* Web Push: the PUBLIC key */
-  vapidPublicKey: 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0'
-};
+/* The public values live in config.js (loaded before this file) so the
+   storefront can share the exact same Supabase project without duplicating
+   them. The defaults keep the app's "fill CONFIG" error if config.js is
+   missing. */
+const CONFIG = Object.assign({
+  supabaseUrl: '',
+  supabaseAnonKey: '',
+  telegramBotUsername: '',
+  vapidPublicKey: ''
+}, window.DIUM_CONFIG || {});
 
 (function () {
   'use strict';

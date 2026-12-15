@@ -6,7 +6,7 @@
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'dium-v11';
+var CACHE = 'dium-v12';
 var VAPID_PUBLIC_KEY = 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0';
 /* The manager clean URL — never '/manager.html': a 308-redirected response
    must never be served to a navigation (browsers reject redirected results). */
@@ -23,6 +23,7 @@ var SHELL = [
   './screens.js',
   './app.js',
   './parse-customer.js',
+  './config.js',
   './manifest.json',
   './assets/logos/dium-tache-icon.svg',
   './assets/logos/dium-tache-stacked.svg',

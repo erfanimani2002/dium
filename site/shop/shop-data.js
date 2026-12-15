@@ -1,0 +1,43 @@
+/* shop-data.js — the storefront's only data layer. It calls the narrow public
+   RPCs with the anon key from config.js (no supabase-js, no table access). */
+(function (root) {
+  'use strict';
+  var cfg = root.DIUM_CONFIG || {};
+
+  function rpc(name, params) {
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
+      return Promise.reject(new Error('config.js is missing'));
+    }
+    return fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.supabaseAnonKey,
+        Authorization: 'Bearer ' + cfg.supabaseAnonKey
+      },
+      body: JSON.stringify(params || {})
+    }).then(function (res) {
+      if (!res.ok) throw new Error('catalog request failed (' + res.status + ')');
+      return res.json();
+    });
+  }
+
+  function publicUrl(bucket, path) {
+    if (!path) return '';
+    if (/^https?:/i.test(path)) return path;
+    return cfg.supabaseUrl + '/storage/v1/object/public/' + bucket + '/' + encodeURI(path);
+  }
+
+  root.ShopDB = {
+    rpc: rpc,
+    home: function () { return rpc('storefront_home', {}); },
+    catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
+    search: function (params) { return rpc('storefront_search', params || {}); },
+    product: function (slug) { return rpc('storefront_product', { p_slug: slug }); },
+    brands: function () { return rpc('storefront_brands', {}); },
+    brand: function (slug) { return rpc('storefront_brand', { p_slug: slug }); },
+    category: function (slug) { return rpc('storefront_category', { p_slug: slug }); },
+    photoUrl: function (path) { return publicUrl('product-photos', path); },
+    mediaUrl: function (path) { return publicUrl('product-media', path); }
+  };
+})(window);

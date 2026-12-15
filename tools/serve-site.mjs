@@ -120,6 +120,19 @@ const server = http.createServer((req, res) => {
     return redirect(res, pathname.replace(/\.html?$/i, ''), search, req.method);
   }
 
+  /* vercel.json rewrites: dynamic storefront shells */
+  const REWRITES = [
+    [/^\/product\/[^/]+$/, 'product.html'],
+    [/^\/brand\/[^/]+$/, 'brand.html'],
+    [/^\/category\/[^/]+$/, 'category.html']
+  ];
+  for (const [re, dest] of REWRITES) {
+    if (re.test(pathname)) {
+      const target = path.join(SITE, dest);
+      return isFile(target) ? serveFile(res, target, pathname, req.method) : notFound(res, req.method);
+    }
+  }
+
   const file = safeFile(pathname);
   if (!file) return notFound(res, req.method);
   if (isFile(file)) return serveFile(res, file, pathname, req.method);

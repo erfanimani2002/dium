@@ -21,6 +21,7 @@ begin
       ('anon',          'storefront_category(text)'),
       ('anon',          'storefront_home()'),
       ('anon',          'storefront_product(text)'),
+      ('anon',          'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
       ('anon',          'track_orders(text,text)'),
 
       -- RLS helpers + every application RPC
@@ -71,6 +72,17 @@ begin
       ('authenticated', 'storefront_category(text)'),
       ('authenticated', 'storefront_home()'),
       ('authenticated', 'storefront_product(text)'),
+      ('authenticated', 'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
+      ('authenticated', 'add_product_media(uuid,text,text,text,integer)'),
+      ('authenticated', 'archive_category(uuid,boolean)'),
+      ('authenticated', 'delete_category(uuid)'),
+      ('authenticated', 'remove_product_media(uuid)'),
+      ('authenticated', 'reorder_product_media(uuid,uuid[])'),
+      ('authenticated', 'save_brand_storefront(uuid,jsonb)'),
+      ('authenticated', 'save_category(uuid,text,text,text,text,integer,boolean,text,text)'),
+      ('authenticated', 'save_product_storefront(uuid,jsonb)'),
+      ('authenticated', 'set_product_categories(uuid,uuid[],uuid)'),
+      ('authenticated', 'set_product_visibility(uuid,boolean)'),
       ('authenticated', 'track_orders(text,text)'),
       ('authenticated', 'undo_brand_batch(bigint)'),
       ('authenticated', 'update_expense(uuid,date,bigint,text,text)'),
@@ -91,6 +103,7 @@ begin
       ('service_role',  'storefront_category(text)'),
       ('service_role',  'storefront_home()'),
       ('service_role',  'storefront_product(text)'),
+      ('service_role',  'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
       ('service_role',  'track_orders(text,text)')
   ),
   actual as (
@@ -184,7 +197,17 @@ begin
       $q$public.update_expense('00000000-0000-0000-0000-000000000001'::uuid, '2026-01-01'::date, 1000, 'x', 'n')$q$,
       $q$public.update_order_info('00000000-0000-0000-0000-000000000001'::uuid, 'n', '09120000000', 'a', '1234567890', 'n')$q$,
       $q$public.update_prices('[]'::jsonb)$q$,
-      $q$public.void_return('00000000-0000-0000-0000-000000000001'::uuid)$q$
+      $q$public.void_return('00000000-0000-0000-0000-000000000001'::uuid)$q$,
+      $q$public.save_product_storefront('00000000-0000-0000-0000-000000000001'::uuid, '{}'::jsonb)$q$,
+      $q$public.set_product_visibility('00000000-0000-0000-0000-000000000001'::uuid, true)$q$,
+      $q$public.add_product_media('00000000-0000-0000-0000-000000000001'::uuid, 'x')$q$,
+      $q$public.remove_product_media('00000000-0000-0000-0000-000000000001'::uuid)$q$,
+      $q$public.reorder_product_media('00000000-0000-0000-0000-000000000001'::uuid, '{}'::uuid[])$q$,
+      $q$public.save_category(null::uuid, 'x', 'x')$q$,
+      $q$public.archive_category('00000000-0000-0000-0000-000000000001'::uuid, false)$q$,
+      $q$public.delete_category('00000000-0000-0000-0000-000000000001'::uuid)$q$,
+      $q$public.set_product_categories('00000000-0000-0000-0000-000000000001'::uuid, '{}'::uuid[], null)$q$,
+      $q$public.save_brand_storefront('00000000-0000-0000-0000-000000000001'::uuid, '{}'::jsonb)$q$
     ];
     c text;
     v_err text;

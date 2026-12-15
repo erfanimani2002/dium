@@ -379,7 +379,8 @@ Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: 
 | URL | Source | Notes |
 |---|---|---|
 | `/` | `site/index.html` | public coming-soon; bridges old `/?view=…` links to `/manager` |
-| `/shop` | `site/shop.html` + `site/shop/` | public storefront scaffold (Phase 1, light-only) |
+| `/shop` | `site/shop.html` + `site/shop/` | public storefront catalog (Phase 2, light-only) |
+| `/product/:slug`, `/brand/:slug`, `/category/:slug`, `/brands` | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | storefront shells (Vercel rewrites) |
 | `/manager` | `site/manager.html` | the admin PWA; service-worker scope `"/manager"` |
 | `/track` | `site/track.html` | public tracker; never controlled by the service worker |
 
@@ -404,20 +405,29 @@ Conventions:
   slash. `format.ts:appUrl()` appends `/manager?view=…` and strips an accidental
   `/manager`, so it is idempotent and can never produce `/manager/manager`.
 
-### 5.2 Storefront (Phase 1 foundation)
+### 5.2 Storefront (Phase 1–2)
 
-- Layout: `site/shop.html` (the `/shop` page) + `site/shop/shop.css`, `shop.js`,
-  `shop-i18n.js`. It links the shared `/style.css` and **never redefines a token or
-  colour**. The storefront is **light-only** in v1 (`data-theme="light"`), outside the
-  `/manager` service worker.
-- All strings and number/date formatting live in `shop-i18n.js` (`ShopI18n`); Persian text
-  is inline in the HTML with `data-i18n` keys as the central dictionary.
-- Public data: anon reads **only** the `storefront_catalog/product/brands/brand/category/home`
-  RPCs. Anon has **no table grants** (migration 003); `authenticated` keeps SELECT only.
+- Layout: `site/shop.html` (catalog) + `site/shop/shop.css`, `shop.js`, `shop-i18n.js`,
+  `shop-data.js`, `shop-cart.js`, `shop-ui.js`, `shop-catalog.js`, `shop-product.js`,
+  `shop-brand.js`; the `/product/:slug`, `/brand/:slug`, `/category/:slug` and `/brands`
+  shells (`site/product.html`, `brand.html`, `category.html`, `brands.html`) use the
+  Vercel `rewrites` in `vercel.json` (mirrored in `tools/serve-site.mjs`). It links the
+  shared `/style.css` and **never redefines a token or colour**. The storefront is
+  **light-only** (`data-theme="light"`), outside the `/manager` service worker.
+- Config: `site/config.js` holds the public Supabase URL/anon key; `app.js` reads
+  `window.DIUM_CONFIG`, and `shop-data.js` calls the RPCs with `fetch` (no supabase-js).
+- Data: anon reads **only** the `storefront_catalog/product/brands/brand/category/home`
+  and `storefront_search` RPCs. Anon has **no table grants** (migration 003);
+  `authenticated` keeps SELECT only. `storefront_search` filters by query/brand/category/
+  price/availability/discount and sorts newest/price/best-selling (real order data).
+- Manager: the product form has a «فروشگاه» section (visibility, ASCII slug, descriptions,
+  compare-at price, gallery media, categories, details, SEO); Settings has
+  «دسته‌بندی‌های فروشگاه»; the brand screen has «صفحه فروشگاه» (slug/description). Writes go
+  through the `save_product_storefront` / media / category / brand RPCs (migration 004).
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
-- Safety: the migration is additive with a `_down.sql`; apply it on staging first, then
+- Safety: migrations are additive with `_down.sql`; apply them on staging first, then
   production after a backup. Never grant `SELECT` on `products`/`orders` to `anon`.
 
 ---

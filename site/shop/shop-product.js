@@ -1,0 +1,152 @@
+/* shop-product.js — /product/:slug detail page: gallery, variants, quantity,
+   add to cart, share, details and similar products. */
+(function (root, doc) {
+  'use strict';
+  function $(s, c) { return (c || doc).querySelector(s); }
+  function esc(s) { return root.ShopUI.esc(s); }
+  function slugFromPath() {
+    var parts = root.location.pathname.replace(/\/+$/, '').split('/');
+    return decodeURIComponent(parts[parts.length - 1] || '');
+  }
+
+  function notFound(host) {
+    host.innerHTML = '<div class="shop-empty shop-empty--error">محصول پیدا نشد یا دیگر در فروشگاه نیست.' +
+      '<a class="btn btn--primary btn--sm" href="/shop">بازگشت به فروشگاه</a></div>';
+  }
+
+  function render(host, p) {
+    var categories = p.categories || [];
+    host.innerHTML =
+      '<div class="shop-pdp">' +
+        '<div class="shop-pdp__gallery" id="pdp-gallery"></div>' +
+        '<div class="shop-pdp__info">' +
+          '<a class="shop-pdp__brand" href="/brands">' + esc(p.brand || '') + '</a>' +
+          '<h1 class="shop-pdp__title">' + esc(p.name) + '</h1>' +
+          '<div class="shop-pdp__price" id="pdp-price"></div>' +
+          (p.short_description ? '<p class="shop-pdp__short">' + esc(p.short_description) + '</p>' : '') +
+          '<div class="shop-variants" id="pdp-variants" hidden></div>' +
+          '<div class="shop-pdp__buy" id="pdp-buy">' +
+            '<div class="shop-qty" role="group" aria-label="تعداد">' +
+              '<button type="button" class="shop-qty__btn" id="pdp-minus" aria-label="کمتر">−</button>' +
+              '<input class="shop-qty__input" id="pdp-qty" value="۱" inputmode="numeric" aria-label="تعداد">' +
+              '<button type="button" class="shop-qty__btn" id="pdp-plus" aria-label="بیشتر">+</button>' +
+            '</div>' +
+            '<button type="button" class="btn btn--primary btn--lg grow" id="pdp-add">افزودن به سبد</button>' +
+          '</div>' +
+          '<div class="shop-pdp__actions">' +
+            '<button type="button" class="btn btn--quiet btn--sm" id="pdp-share">اشتراک‌گذاری</button>' +
+            '<button type="button" class="btn btn--quiet btn--sm" id="pdp-wishlist" data-soon>علاقه‌مندی</button>' +
+          '</div>' +
+          '<div id="pdp-details"></div>' +
+          (p.description ? '<div class="shop-pdp__desc">' + esc(p.description).replace(/\n/g, '<br>') + '</div>' : '') +
+        '</div>' +
+      '</div>' +
+      '<section class="shop-section"><div class="shop-section__head"><h2 class="shop-section__title">محصولات مشابه</h2></div>' +
+        '<div class="shop-grid" id="pdp-similar"></div></section>' +
+      '<div class="shop-sticky-buy" id="pdp-sticky" hidden>' +
+        '<span id="pdp-sticky-price"></span>' +
+        '<button type="button" class="btn btn--primary" id="pdp-sticky-add">افزودن به سبد</button>' +
+      '</div>';
+
+    root.ShopUI.gallery(p, $('#pdp-gallery'));
+    $('#pdp-details').innerHTML = root.ShopUI.details(p.details);
+
+    var selected = null;
+    var qty = 1;
+    var qtyInput = $('#pdp-qty');
+
+    function variantPrice() { return selected ? selected.price : p.price; }
+    function available() { return selected ? selected.available : p.available; }
+    function paintPrice() {
+      var price = variantPrice();
+      var compare = p.compare_at && p.compare_at > price
+        ? '<span class="shop-card__compare">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
+      var disc = p.compare_at > price ? Math.round((p.compare_at - price) * 100 / p.compare_at) : 0;
+      $('#pdp-price').innerHTML = '<b>' + esc(root.ShopUI.price(price)) + '</b>' + compare +
+        (disc ? '<span class="shop-pill shop-pill--disc">٪' + esc(root.ShopUI.fa(disc)) + '</span>' : '') +
+        (available() ? '' : '<span class="shop-pill shop-pill--out">ناموجود</span>');
+      var sp = $('#pdp-sticky-price'); if (sp) sp.textContent = root.ShopUI.price(price);
+      var add = $('#pdp-add'), sadd = $('#pdp-sticky-add');
+      if (add) add.disabled = !available();
+      if (sadd) sadd.disabled = !available();
+    }
+
+    root.ShopUI.variants(p, $('#pdp-variants'), function (v) { selected = v; paintPrice(); });
+    paintPrice();
+
+    function readQty() {
+      var n = Number(root.ShopI18n.toEnDigits(qtyInput.value));
+      return Math.max(1, Math.min(99, isFinite(n) && n > 0 ? Math.floor(n) : 1));
+    }
+    function setQty(n) {
+      qty = Math.max(1, Math.min(99, Math.floor(n) || 1));
+      qtyInput.value = root.ShopI18n.faNum(qty);
+    }
+    setQty(1);
+    $('#pdp-minus').addEventListener('click', function () { setQty(qty - 1); });
+    $('#pdp-plus').addEventListener('click', function () { setQty(qty + 1); });
+    qtyInput.addEventListener('change', function () { setQty(readQty()); });
+
+    function add() {
+      if ((p.variants || []).length && !selected) { root.ShopUI.toast('ابتدا نوع محصول را انتخاب کنید.'); return; }
+      if (!available()) { root.ShopUI.toast('این محصول موجود نیست.'); return; }
+      root.ShopCart.add({
+        product_id: p.id,
+        variant_id: selected ? selected.id : null,
+        slug: p.slug,
+        name: p.name,
+        variant_name: selected ? selected.name : '',
+        price: variantPrice(),
+        image: p.image,
+        qty: readQty()
+      });
+      root.ShopUI.toast('به سبد خرید اضافه شد.');
+    }
+    $('#pdp-add').addEventListener('click', add);
+    $('#pdp-sticky-add').addEventListener('click', add);
+    $('#pdp-share').addEventListener('click', function () { root.ShopUI.share(p); });
+
+    var buy = $('#pdp-buy'), sticky = $('#pdp-sticky');
+    if (buy && sticky && 'IntersectionObserver' in root) {
+      new root.IntersectionObserver(function (entries) {
+        sticky.hidden = entries[0].isIntersecting;
+      }, { threshold: 0 }).observe(buy);
+    }
+
+    var cat = categories[0] && categories[0].slug;
+    if (cat) {
+      root.ShopDB.search({ p_category: cat, p_limit: 8 }).then(function (r) {
+        var items = (r.items || []).filter(function (x) { return x.id !== p.id; }).slice(0, 4);
+        root.ShopUI.grid(items, $('#pdp-similar'));
+      }).catch(function () { root.ShopUI.empty($('#pdp-similar'), 'محصول مشابهی نیست.'); });
+    } else {
+      root.ShopUI.empty($('#pdp-similar'), 'محصول مشابهی نیست.');
+    }
+
+    doc.title = p.seo_title || (p.name + ' | دیوم');
+    var md = doc.querySelector('meta[name="description"]');
+    if (md && p.seo_description) md.setAttribute('content', p.seo_description);
+    var ogTitle = doc.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', p.seo_title || p.name);
+    var ogDesc = doc.querySelector('meta[property="og:description"]');
+    if (ogDesc && p.seo_description) ogDesc.setAttribute('content', p.seo_description);
+  }
+
+  function boot() {
+    var host = $('#product-root');
+    if (!host) return;
+    host.innerHTML = '<div class="shop-empty">در حال بارگذاری…</div>';
+    var slug = slugFromPath();
+    if (!slug) { notFound(host); return; }
+    root.ShopDB.product(slug).then(function (p) {
+      if (!p) notFound(host);
+      else render(host, p);
+    }).catch(function (e) {
+      root.ShopUI.error(host, 'دریافت محصول ناموفق بود. اتصال را بررسی کنید.');
+      console.error(e);
+    });
+  }
+
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(window, document);

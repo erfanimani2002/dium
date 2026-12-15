@@ -2,6 +2,11 @@
   "outputDirectory": "site",
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    { "source": "/product/:slug", "destination": "/product.html" },
+    { "source": "/brand/:slug", "destination": "/brand.html" },
+    { "source": "/category/:slug", "destination": "/category.html" }
+  ],
   "headers": [
     {
       "source": "/sw.js",

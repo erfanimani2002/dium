@@ -383,8 +383,15 @@
     else run();
   }
 
-  function openProduct(p, onChange) {
+  async function openProduct(p, onChange) {
     var isNew = !p;
+    var sf = null, mediaRows = [], pcat = [], allCategories = [];
+    if (!isNew) {
+      try { sf = (await DB.productStorefront(p.id)) || null; } catch (e) { sf = null; }
+      try { mediaRows = (await DB.productMedia(p.id)) || []; } catch (e) { mediaRows = []; }
+      try { pcat = (await DB.productCategories(p.id)) || []; } catch (e) { pcat = []; }
+    }
+    try { allCategories = (await DB.categories()) || []; } catch (e) { allCategories = []; }
     var photo = { file: null, remove: false, preview: p && p.photo_path ? DB.photoUrl(p.photo_path) : '' };
     var rows = (p && p.variants ? p.variants.slice() : []).map(function (v) {
       return { id: v.id, name: v.name, sale_price: v.sale_price, purchase_price: v.purchase_price, stock: v.stock, archived: v.archived, sort_order: v.sort_order, _new: false };
@@ -500,6 +507,83 @@
     }
     paintRows();
 
+    /* -------------------------------------------------- storefront fields (Phase 2) */
+    var sfVisible = E('input', { type: 'checkbox', checked: !!(sf && sf.storefront_visible) });
+    var sfSlug = input({ value: sf && sf.slug ? sf.slug : '', placeholder: 'مثلاً cream-moisturizer' });
+    sfSlug.setAttribute('dir', 'ltr');
+    var sfShort = input({ value: sf ? sf.short_description : '', placeholder: 'یک جمله کوتاه برای کارت محصول', maxlength: 200 });
+    var sfDesc = E('textarea', { class: 'field__input', rows: 3, placeholder: 'توضیح کامل محصول' });
+    sfDesc.value = sf ? sf.description : '';
+    var sfCompare = UI.moneyInput({ value: sf && sf.compare_at_price != null ? plain(sf.compare_at_price) : '', placeholder: 'اختیاری' });
+    var sfSeoTitle = input({ value: sf ? sf.seo_title : '', maxlength: 80 });
+    var sfSeoDesc = input({ value: sf ? sf.seo_description : '', maxlength: 160 });
+    var detailInputs = {};
+    [['shade_code', 'کد رنگ'], ['volume', 'حجم'], ['weight', 'وزن'], ['country', 'کشور سازنده'],
+     ['skin_type', 'نوع پوست'], ['usage', 'کاربرد'], ['ingredients', 'ترکیبات'],
+     ['how_to_use', 'روش استفاده'], ['warnings', 'هشدارها'], ['authenticity', 'اصالت کالا']].forEach(function (pair) {
+      var el = (pair[0] === 'ingredients' || pair[0] === 'how_to_use' || pair[0] === 'warnings')
+        ? E('textarea', { class: 'field__input', rows: 2 }) : input({});
+      el.value = sf ? (sf['detail_' + pair[0]] || '') : '';
+      el._label = pair[1];
+      detailInputs[pair[0]] = el;
+    });
+    var detailBox = E('div', { class: 'stack', style: 'margin-top:8px' });
+    Object.keys(detailInputs).forEach(function (k) { detailBox.appendChild(UI.field(detailInputs[k]._label, detailInputs[k])); });
+    var mediaList = mediaRows.slice();
+    var removedMedia = [];
+    var mediaBox = E('div', { class: 'stack' });
+    function paintMedia() {
+      clear(mediaBox);
+      if (!mediaList.length) {
+        mediaBox.appendChild(E('p', { class: 'muted small', text: 'تصویری در گالری نیست؛ عکس اصلی محصول استفاده می‌شود.' }));
+        return;
+      }
+      mediaList.forEach(function (m, i) {
+        mediaBox.appendChild(E('div', { class: 'cluster cluster--between', style: 'gap:8px;align-items:center' },
+          E('img', { src: m._file ? m.path : DB.mediaUrl(m.path), alt: '', width: 44, height: 44, style: 'border-radius:10px;object-fit:cover' }),
+          E('span', { class: 'small', text: m.alt || (m._file ? m._file.name : String(m.path).split('/').pop()) }),
+          iconBtn('close', 'حذف', 'btn--danger-quiet', function () {
+            if (m.id) removedMedia.push(m.id);
+            mediaList.splice(i, 1);
+            paintMedia();
+          })));
+      });
+    }
+    paintMedia();
+    var mediaInput = E('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    mediaInput.addEventListener('change', function () {
+      Array.prototype.forEach.call(mediaInput.files || [], function (file) {
+        mediaList.push({ path: URL.createObjectURL(file), _file: file, alt: '' });
+      });
+      mediaInput.value = '';
+      paintMedia();
+    });
+    var catBox = E('div', { class: 'stack' });
+    var catChecks = {};
+    allCategories.forEach(function (c) {
+      var chk = E('input', { type: 'checkbox', checked: pcat.some(function (x) { return x.category_id === c.id; }) });
+      catChecks[c.id] = chk;
+      catBox.appendChild(E('label', { class: 'checkbox' }, chk, c.name));
+    });
+    if (!allCategories.length) {
+      catBox.appendChild(E('p', { class: 'field__hint', text: 'دسته‌ای ثبت نشده؛ از تنظیمات → دسته‌بندی‌های فروشگاه اضافه کنید.' }));
+    }
+    var primarySel = E('select', { class: 'field__input' });
+    function paintPrimary() {
+      clear(primarySel);
+      primarySel.appendChild(E('option', { value: '', text: '—' }));
+      allCategories.forEach(function (c) {
+        if (catChecks[c.id] && catChecks[c.id].checked) primarySel.appendChild(E('option', { value: c.id, text: c.name }));
+      });
+      var cur = pcat.filter(function (x) { return x.is_primary; })[0];
+      if (cur) primarySel.value = cur.category_id;
+    }
+    Object.keys(catChecks).forEach(function (id) { catChecks[id].addEventListener('change', paintPrimary); });
+    paintPrimary();
+    function slugify(s) {
+      return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+    }
+
     var body = E('div', { class: 'stack' },
       photoRow,
       UI.field('نام محصول', name, 'نام را بدون برند وارد کنید؛ برند فیلد بعدی است.'),
@@ -518,7 +602,31 @@
       E('div', { class: 'cluster cluster--between' }, E('h3', { text: 'انواع محصول' }),
         btn('افزودن نوع', { icon: 'plus', cls: 'btn--sm btn--secondary', onClick: function () { rows.push({ id: null, name: '', sale_price: null, purchase_price: null, stock: 0, archived: false, sort_order: rows.length, _new: true }); paintRows(); } })),
       variantsBox,
-      E('p', { class: 'field__hint', text: 'قیمت خالی در هر نوع یعنی همان قیمت محصول. موجودی محصول نوع‌دار از جمع انواع فعال می‌آید.' }));
+      E('p', { class: 'field__hint', text: 'قیمت خالی در هر نوع یعنی همان قیمت محصول. موجودی محصول نوع‌دار از جمع انواع فعال می‌آید.' }),
+      E('div', { class: 'card', style: 'padding:14px' },
+        E('h3', { text: 'فروشگاه' }),
+        E('label', { class: 'checkbox' }, sfVisible, 'نمایش در فروشگاه'),
+        E('div', { class: 'grid grid--2' },
+          UI.field('نشانی محصول (slug)', E('div', { class: 'cluster', style: 'gap:6px' }, sfSlug,
+            btn('ساخت از نام', { cls: 'btn--quiet btn--sm', onClick: function () {
+              var s = slugify(name.value);
+              sfSlug.value = s || ('product-' + Date.now().toString(36));
+            } }))),
+          UI.field('قیمت قبل از تخفیف (تومان)', sfCompare)),
+        UI.field('توضیح کوتاه (کارت)', sfShort),
+        UI.field('توضیح کامل', sfDesc),
+        E('details', { class: 'card', style: 'padding:10px' },
+          E('summary', { text: 'اطلاعات تکمیلی محصول' }),
+          detailBox),
+        E('div', { class: 'grid grid--2' }, UI.field('عنوان سئو', sfSeoTitle), UI.field('توضیح سئو', sfSeoDesc)),
+        E('div', { class: 'cluster cluster--between' },
+          E('h3', { text: 'گالری تصاویر' }),
+          btn('افزودن تصویر', { icon: 'plus', cls: 'btn--sm btn--secondary', onClick: function () { mediaInput.click(); } })),
+        mediaInput, mediaBox,
+        E('h3', { text: 'دسته‌بندی‌ها' }), catBox,
+        UI.field('دسته اصلی', primarySel)
+      )
+    );
 
     UI.sheet({
       title: isNew ? 'محصول جدید' : 'ویرایش محصول', body: body,
@@ -558,6 +666,29 @@
               var r = validRows[j];
               await DB.saveVariant({ id: r.id, product_id: id, name: r.name.trim(), sale_price: r.sale_price, purchase_price: r.purchase_price, initial_stock: r._new ? (Number(r.stock) || 0) : 0, archived: !!r.archived, sort_order: j });
             }
+            var slugVal = sfSlug.value.trim();
+            if (sfVisible.checked && !slugVal) throw new Error('برای نمایش در فروشگاه، نشانی محصول (slug) را وارد کنید');
+            var sfData = {
+              slug: slugVal,
+              storefront_visible: sfVisible.checked,
+              short_description: sfShort.value.trim(),
+              description: sfDesc.value,
+              seo_title: sfSeoTitle.value.trim(),
+              seo_description: sfSeoDesc.value.trim(),
+              compare_at_price: sfCompare.value.trim() === '' ? null : Calc.parseMoney(sfCompare.value, 'قیمت قبل از تخفیف')
+            };
+            Object.keys(detailInputs).forEach(function (k) { sfData['detail_' + k] = detailInputs[k].value.trim(); });
+            await DB.saveProductStorefront(id, sfData);
+            for (var mi = 0; mi < removedMedia.length; mi++) await DB.removeProductMedia(removedMedia[mi]);
+            for (mi = 0; mi < mediaList.length; mi++) {
+              var mm = mediaList[mi];
+              if (mm._file) {
+                var storedPath = await DB.uploadProductMedia(mm._file);
+                await DB.addProductMedia(id, storedPath, 'image', mm.alt || '', mi);
+              }
+            }
+            var catIds = allCategories.filter(function (c) { return catChecks[c.id] && catChecks[c.id].checked; }).map(function (c) { return c.id; });
+            await DB.setProductCategories(id, catIds, primarySel.value || null);
             close(true);
             UI.toast(isNew ? 'محصول اضافه شد' : 'محصول ذخیره شد', 'ok');
             await reloadCatalog();
@@ -1703,6 +1834,7 @@
             b.archived ? E('span', { class: 'pill pill--archive', text: 'بایگانی' }) : null),
           E('span', { class: 'row__sub', text: fa(n) + ' محصول' })),
         iconBtn('edit', 'تغییر نام', '', function () { renameBrand(b); }),
+        iconBtn('image', 'صفحه فروشگاه', '', function () { editBrandStorefront(b); }),
         iconBtn('tag', 'ادغام در برند دیگر', '', function () { mergeBrand(b); }),
         b.archived
           ? iconBtn('refresh', 'بازگردانی', '', function () { archiveBrand(b, false); })
@@ -1728,6 +1860,21 @@
           reloadCatalog().then(function () { show('brands'); });
         });
       });
+    }
+
+    function editBrandStorefront(b) {
+      DB.brandStorefront(b.id).then(function (row) {
+        var current = row || {};
+        UI.prompt({ title: 'نشانی برند (slug)', label: 'حروف انگلیسی کوچک، عدد و خط تیره', value: current.slug || '' }).then(function (slug) {
+          if (slug == null) return;
+          UI.prompt({ title: 'توضیح برند', label: 'توضیح کوتاه برای صفحه برند', value: current.description || '' }).then(function (desc) {
+            if (desc == null) return;
+            DB.saveBrandStorefront(b.id, { slug: slug.trim().toLowerCase(), description: desc.trim() })
+              .then(function () { UI.toast('اطلاعات فروشگاه برند ذخیره شد', 'ok'); })
+              .catch(function (e) { UI.toast(UI.errMessage(e), 'err'); });
+          });
+        });
+      }).catch(function (e) { UI.toast(UI.errMessage(e), 'err'); });
     }
 
     function archiveBrand(b, archived) {
@@ -1896,6 +2043,63 @@
       E('p', { class: 'field__hint', text: 'فهرست برندها، ادغام، بایگانی و پاک‌سازی نام محصولات قدیمی.' }),
       btn('مدیریت برندها', { cls: 'btn--primary btn--sm', icon: 'tag', onClick: function () { show('brands'); } })
     ]));
+
+    var catList = E('div', { class: 'stack' });
+    function paintCatList() {
+      clear(catList);
+      DB.categories().then(function (list) {
+        list = list || [];
+        if (!list.length) { catList.appendChild(E('p', { class: 'muted small', text: 'دسته‌ای ثبت نشده است.' })); return; }
+        list.forEach(function (c) {
+          catList.appendChild(E('div', { class: 'cluster cluster--between', style: 'gap:8px;align-items:center' },
+            E('div', { class: 'stack', style: 'gap:2px' },
+              E('strong', { text: c.name }),
+              E('span', { class: 'field__hint', text: (c.slug || '') + (c.active ? '' : ' · غیرفعال') })),
+            E('div', { class: 'cluster' },
+              btn('ویرایش', { cls: 'btn--quiet btn--sm', onClick: function (e) {
+                return UI.withBusy(e.currentTarget, async function () {
+                  var nm = await UI.prompt({ title: 'ویرایش دسته', label: 'نام دسته', value: c.name });
+                  if (nm == null || !nm.trim()) return;
+                  var sl = await UI.prompt({ title: 'نشانی دسته (slug)', label: 'حروف انگلیسی کوچک، عدد و خط تیره', value: c.slug });
+                  if (sl == null || !sl.trim()) return;
+                  await DB.saveCategory({ id: c.id, name: nm.trim(), slug: sl.trim().toLowerCase(), sort_order: c.sort_order, active: c.active, seo_title: c.seo_title, seo_description: c.seo_description });
+                  UI.toast('دسته ذخیره شد', 'ok');
+                  paintCatList();
+                });
+              } }),
+              btn(c.active ? 'غیرفعال' : 'فعال', { cls: 'btn--quiet btn--sm', onClick: function (e) {
+                return UI.withBusy(e.currentTarget, async function () {
+                  await DB.archiveCategory(c.id, !c.active);
+                  paintCatList();
+                });
+              } }),
+              btn('حذف', { cls: 'btn--danger-quiet btn--sm', onClick: function (e) {
+                return UI.withBusy(e.currentTarget, async function () {
+                  await DB.deleteCategory(c.id);
+                  UI.toast('دسته حذف شد', 'ok');
+                  paintCatList();
+                });
+              } }))));
+        });
+      }).catch(function (e) { catList.appendChild(E('p', { class: 'muted small', text: UI.errMessage(e) })); });
+    }
+    host.appendChild(settingsGroup('دسته‌بندی‌های فروشگاه', [
+      E('p', { class: 'field__hint', text: 'دسته‌ها در صفحه فروشگاه و در فرم محصول نمایش داده می‌شوند.' }),
+      btn('افزودن دسته', { cls: 'btn--primary btn--sm', icon: 'plus', onClick: function (e) {
+        return UI.withBusy(e.currentTarget, async function () {
+          var nm = await UI.prompt({ title: 'دسته جدید', label: 'نام دسته' });
+          if (nm == null || !nm.trim()) return;
+          var suggested = String(nm).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || ('cat-' + Date.now().toString(36));
+          var sl = await UI.prompt({ title: 'نشانی دسته (slug)', label: 'حروف انگلیسی کوچک، عدد و خط تیره', value: suggested });
+          if (sl == null || !sl.trim()) return;
+          await DB.saveCategory({ name: nm.trim(), slug: sl.trim().toLowerCase(), active: true, sort_order: 0 });
+          UI.toast('دسته ساخته شد', 'ok');
+          paintCatList();
+        });
+      } }),
+      catList
+    ]));
+    paintCatList();
 
     var cats = E('textarea', { class: 'field__input', rows: 2 }); cats.value = (s.expense_categories || []).join('، ');
     host.appendChild(settingsGroup('دسته‌های هزینه', [cats, E('p', { class: 'field__hint', text: 'دسته‌ها را با ویرگول جدا کنید.' }), btn('ذخیره دسته‌ها', { cls: 'btn--primary btn--sm', onClick: function (e) { return UI.withBusy(e.currentTarget, async function () { var arr = cats.value.split(/[،,]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!arr.length) throw new Error('حداقل یک دسته وارد کنید'); await DB.setSetting('expense_categories', JSON.stringify(arr)); S.settings = await DB.loadSettings(); App.settings = S.settings; UI.toast('دسته‌ها ذخیره شد', 'ok'); }); } })]));

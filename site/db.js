@@ -172,6 +172,12 @@
     return res.data || [];
   };
 
+  DB.brandStorefront = async function (brandId) {
+    var res = await unwrap(App.supabase.from('brand_storefront').select('*')
+      .eq('brand_id', brandId).maybeSingle());
+    return res.data || null;
+  };
+
   DB.saveBrand = function (id, name) {
     return DB.rpc('save_brand', { p_id: id || null, p_name: name });
   };
@@ -570,11 +576,13 @@
     });
   }
 
-  async function compress(file) {
+  async function compress(file, maxSide, targetBytes, maxBytes) {
     if (!file.type || file.type.indexOf('image/') !== 0) throw new Error('فایل باید عکس باشد');
     if (file.size > 25 * 1024 * 1024) throw new Error('حجم عکس بیش از ۲۵ مگابایت است');
     var img = await readImage(file);
-    var maxSide = 800;
+    maxSide = maxSide || 800;
+    targetBytes = targetBytes || 150 * 1024;
+    maxBytes = maxBytes || 1024 * 1024;
     var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
     var w = Math.max(1, Math.round(img.width * scale));
     var h = Math.max(1, Math.round(img.height * scale));
@@ -595,13 +603,13 @@
         if (!best || blob.size < best.blob.size) {
           best = { blob: blob, type: types[t], quality: qualities[q] };
         }
-        if (blob.size <= 150 * 1024) {
+        if (blob.size <= targetBytes) {
           return { blob: blob, type: types[t], ext: types[t] === 'image/webp' ? 'webp' : 'jpg' };
         }
       }
     }
     if (!best) throw new Error('فشرده‌سازی عکس ناموفق بود');
-    if (best.blob.size > 1024 * 1024) throw new Error('عکس حتی پس از فشرده‌سازی بزرگ است');
+    if (best.blob.size > maxBytes) throw new Error('عکس حتی پس از فشرده‌سازی بزرگ است');
     return { blob: best.blob, type: best.type, ext: best.type === 'image/webp' ? 'webp' : 'jpg' };
   }
 
@@ -621,6 +629,84 @@
     if (!path) return '';
     if (/^https?:/i.test(path)) return path;
     var res = App.supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path);
+    return res && res.data ? res.data.publicUrl : '';
+  };
+
+  /* ------------------------------------------------------- storefront (Phase 2) */
+
+  DB.categories = async function () {
+    var res = await unwrap(App.supabase.from('categories').select('*').order('sort_order', { ascending: true }));
+    return res.data || [];
+  };
+  DB.productStorefront = async function (productId) {
+    var res = await unwrap(App.supabase.from('product_storefront').select('*')
+      .eq('product_id', productId).maybeSingle());
+    return res.data || null;
+  };
+  DB.productMedia = async function (productId) {
+    var res = await unwrap(App.supabase.from('product_media').select('*')
+      .eq('product_id', productId).order('sort_order', { ascending: true }));
+    return res.data || [];
+  };
+  DB.productCategories = async function (productId) {
+    var res = await unwrap(App.supabase.from('product_categories').select('category_id, is_primary')
+      .eq('product_id', productId));
+    return res.data || [];
+  };
+  DB.saveProductStorefront = function (productId, data) {
+    return DB.rpc('save_product_storefront', { p_product_id: productId, p_data: data });
+  };
+  DB.setProductVisibility = function (productId, visible) {
+    return DB.rpc('set_product_visibility', { p_product_id: productId, p_visible: !!visible });
+  };
+  DB.addProductMedia = function (productId, path, kind, alt, sort) {
+    return DB.rpc('add_product_media', {
+      p_product_id: productId, p_path: path, p_kind: kind || 'image',
+      p_alt: alt || '', p_sort: Number(sort) || 0
+    });
+  };
+  DB.removeProductMedia = function (id) {
+    return DB.rpc('remove_product_media', { p_id: id });
+  };
+  DB.reorderProductMedia = function (productId, ids) {
+    return DB.rpc('reorder_product_media', { p_product_id: productId, p_ids: ids || [] });
+  };
+  DB.saveCategory = function (data) {
+    return DB.rpc('save_category', {
+      p_id: data.id || null, p_name: data.name, p_slug: data.slug,
+      p_image_path: data.image_path || '', p_icon: data.icon || '',
+      p_sort: Number(data.sort_order) || 0, p_active: data.active !== false,
+      p_seo_title: data.seo_title || '', p_seo_description: data.seo_description || ''
+    });
+  };
+  DB.archiveCategory = function (id, active) {
+    return DB.rpc('archive_category', { p_id: id, p_active: !!active });
+  };
+  DB.deleteCategory = function (id) {
+    return DB.rpc('delete_category', { p_id: id });
+  };
+  DB.setProductCategories = function (productId, ids, primary) {
+    return DB.rpc('set_product_categories', {
+      p_product_id: productId, p_category_ids: ids || [], p_primary: primary || null
+    });
+  };
+  DB.saveBrandStorefront = function (brandId, data) {
+    return DB.rpc('save_brand_storefront', { p_brand_id: brandId, p_data: data || {} });
+  };
+  DB.uploadProductMedia = async function (file) {
+    if (!App.user) throw new Error('ابتدا وارد شوید');
+    var packed = await compress(file, 1200, 1536 * 1024, 2 * 1024 * 1024);
+    var name = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '.' + packed.ext;
+    var path = App.user.id + '/' + name;
+    var res = await App.supabase.storage.from('product-media')
+      .upload(path, packed.blob, { contentType: packed.type, upsert: false });
+    if (res.error) throw fail(res.error);
+    return path;
+  };
+  DB.mediaUrl = function (path) {
+    if (!path) return '';
+    if (/^https?:/i.test(path)) return path;
+    var res = App.supabase.storage.from('product-media').getPublicUrl(path);
     return res && res.data ? res.data.publicUrl : '';
   };
 

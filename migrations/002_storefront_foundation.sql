@@ -188,6 +188,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object(
     'id', v.id, 'slug', v.slug, 'name', v.name, 'brand', v.brand,
     'price', v.price, 'compare_at', v.compare_at_price, 'available', v.available,
+    'image', v.image,
     'short_description', v.short_description, 'categories', v.categories,
     'description', s.description,
     'seo_title', s.seo_title, 'seo_description', s.seo_description,
