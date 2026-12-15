@@ -2414,6 +2414,16 @@ alter table public.track_attempts
   add column if not exists ip_hash text not null default '';
 alter table public.track_attempts
   add column if not exists phone_hash text not null default '';
+-- upgraded databases still carry migration 014's `ok boolean not null`, which
+-- this version of track_orders never writes; a default keeps inserts valid.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'track_attempts'
+                and column_name = 'ok') then
+    alter table public.track_attempts alter column ok set default true;
+  end if;
+end $$;
 create index if not exists track_attempts_ip_idx on public.track_attempts (ip_hash, at);
 create index if not exists track_attempts_phone_idx on public.track_attempts (phone_hash, at);
 revoke all on public.track_attempts from public, anon, authenticated;
