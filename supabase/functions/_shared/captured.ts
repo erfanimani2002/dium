@@ -4,16 +4,16 @@
 // and the chat/subscription rows the Edge Functions read.
 
 export const CAPTURED = {
-  "generated_at": "2026-12-13T23:05:21.094Z",
+  "generated_at": "2026-12-15T02:58:58.630Z",
   "ids": {
     "m1": "11111111-1111-1111-1111-111111111111",
     "m2": "22222222-2222-2222-2222-222222222222",
     "p1": "aaaaaaaa-0000-0000-0000-000000000001",
     "p2": "aaaaaaaa-0000-0000-0000-000000000002",
     "v30": "bbbbbbbb-0000-0000-0000-000000000030",
-    "o_cash": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
-    "o_snapp": "24d33e2d-3709-4db3-b2a8-0481b279c9c3",
-    "o_mixed": "e678ab83-e6a1-43ac-a86f-7500e9f4346f"
+    "o_cash": "2dff96e2-df7d-4805-9202-6af249725e1e",
+    "o_snapp": "2636ce64-5bc4-47f6-a5b7-56f8847f688c",
+    "o_mixed": "e11c858f-8d1a-46c5-a9d0-7055bff15043"
   },
   "members": [
     {
@@ -57,7 +57,7 @@ export const CAPTURED = {
   ],
   "orders": [
     {
-      "id": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
+      "id": "2dff96e2-df7d-4805-9202-6af249725e1e",
       "net": 470000,
       "sub": 520000,
       "cogs": 380000,
@@ -68,8 +68,11 @@ export const CAPTURED = {
           "cost": 190000,
           "name": "سرم ویتامین سی",
           "sale": 260000,
+          "brand": null,
+          "brand_id": null,
           "product_id": "aaaaaaaa-0000-0000-0000-000000000002",
           "variant_id": "bbbbbbbb-0000-0000-0000-000000000030",
+          "legacy_name": false,
           "variant_name": "۳۰ میلی‌لیتر"
         }
       ],
@@ -128,7 +131,7 @@ export const CAPTURED = {
       "shipping_payment_method": "cash"
     },
     {
-      "id": "24d33e2d-3709-4db3-b2a8-0481b279c9c3",
+      "id": "2636ce64-5bc4-47f6-a5b7-56f8847f688c",
       "net": 650000,
       "sub": 650000,
       "cogs": 500000,
@@ -139,8 +142,11 @@ export const CAPTURED = {
           "cost": 500000,
           "name": "کرم مرطوب‌کننده",
           "sale": 650000,
+          "brand": null,
+          "brand_id": null,
           "product_id": "aaaaaaaa-0000-0000-0000-000000000001",
           "variant_id": null,
+          "legacy_name": false,
           "variant_name": null
         }
       ],
@@ -194,7 +200,7 @@ export const CAPTURED = {
       "shipping_payment_method": "snapp"
     },
     {
-      "id": "e678ab83-e6a1-43ac-a86f-7500e9f4346f",
+      "id": "e11c858f-8d1a-46c5-a9d0-7055bff15043",
       "net": 1200000,
       "sub": 1300000,
       "cogs": 1000000,
@@ -205,8 +211,11 @@ export const CAPTURED = {
           "cost": 500000,
           "name": "کرم مرطوب‌کننده",
           "sale": 650000,
+          "brand": null,
+          "brand_id": null,
           "product_id": "aaaaaaaa-0000-0000-0000-000000000001",
           "variant_id": null,
+          "legacy_name": false,
           "variant_name": null
         }
       ],
@@ -254,28 +263,28 @@ export const CAPTURED = {
     {
       "id": 1,
       "kind": "order_created",
-      "order_id": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
+      "order_id": "2dff96e2-df7d-4805-9202-6af249725e1e",
       "actor": "11111111-1111-1111-1111-111111111111",
       "payload": {}
     },
     {
       "id": 2,
       "kind": "order_created",
-      "order_id": "24d33e2d-3709-4db3-b2a8-0481b279c9c3",
+      "order_id": "2636ce64-5bc4-47f6-a5b7-56f8847f688c",
       "actor": "22222222-2222-2222-2222-222222222222",
       "payload": {}
     },
     {
       "id": 3,
       "kind": "order_created",
-      "order_id": "e678ab83-e6a1-43ac-a86f-7500e9f4346f",
+      "order_id": "e11c858f-8d1a-46c5-a9d0-7055bff15043",
       "actor": "11111111-1111-1111-1111-111111111111",
       "payload": {}
     },
     {
       "id": 4,
       "kind": "status_changed",
-      "order_id": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
+      "order_id": "2dff96e2-df7d-4805-9202-6af249725e1e",
       "actor": "22222222-2222-2222-2222-222222222222",
       "payload": {
         "to": "paid",
@@ -285,7 +294,7 @@ export const CAPTURED = {
     {
       "id": 5,
       "kind": "status_changed",
-      "order_id": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
+      "order_id": "2dff96e2-df7d-4805-9202-6af249725e1e",
       "actor": "11111111-1111-1111-1111-111111111111",
       "payload": {
         "to": "settled",
@@ -295,7 +304,7 @@ export const CAPTURED = {
     {
       "id": 6,
       "kind": "status_changed",
-      "order_id": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
+      "order_id": "2dff96e2-df7d-4805-9202-6af249725e1e",
       "actor": "11111111-1111-1111-1111-111111111111",
       "payload": {
         "to": "shipped",
@@ -305,7 +314,7 @@ export const CAPTURED = {
     {
       "id": 7,
       "kind": "tracking_changed",
-      "order_id": "a41d0895-7ad1-4e25-9386-95cba6a56fd1",
+      "order_id": "2dff96e2-df7d-4805-9202-6af249725e1e",
       "actor": "11111111-1111-1111-1111-111111111111",
       "payload": {
         "to": "POST-123",
@@ -315,7 +324,7 @@ export const CAPTURED = {
     {
       "id": 8,
       "kind": "status_changed",
-      "order_id": "24d33e2d-3709-4db3-b2a8-0481b279c9c3",
+      "order_id": "2636ce64-5bc4-47f6-a5b7-56f8847f688c",
       "actor": "11111111-1111-1111-1111-111111111111",
       "payload": {
         "to": "paid",
@@ -325,7 +334,7 @@ export const CAPTURED = {
     {
       "id": 9,
       "kind": "status_changed",
-      "order_id": "24d33e2d-3709-4db3-b2a8-0481b279c9c3",
+      "order_id": "2636ce64-5bc4-47f6-a5b7-56f8847f688c",
       "actor": "22222222-2222-2222-2222-222222222222",
       "payload": {
         "to": "settled",
