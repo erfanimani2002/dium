@@ -689,6 +689,8 @@
     border-color: transparent;
   }
   .chip--ghost { background: transparent; border-color: var(--line); }
+  /* long names inside a chip must not push its card wider than the screen */
+  .chip { max-width: 100%; overflow-wrap: anywhere; }
 
   /* ---------------- status pills (text + dot, never colour alone) --------- */
   .pill {
@@ -839,7 +841,7 @@
   /* ---------------- KPI tile ---------------- */
   .tile-kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s-4); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .tile-kpi__label { font-size: var(--fs-caption); color: var(--text-muted); font-weight: 600; }
-  .tile-kpi__value { font-size: clamp(15px, 4.4vw, 20px); font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; line-height: 1.35; }
+  .tile-kpi__value { font-size: clamp(15px, 4.4vw, 20px); font-weight: 800; color: var(--heading); font-variant-numeric: tabular-nums; line-height: 1.35; overflow-wrap: anywhere; }
   .tile-kpi__delta { font-size: var(--fs-caption); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
   .tile-kpi__delta--up { color: var(--success-text); }
   .tile-kpi__delta--down { color: var(--danger-text); }
@@ -1011,6 +1013,48 @@
   .table--compact th, .table--compact td { padding: 6px var(--s-3); }
   .table tbody tr:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 
+  /* ---------------- responsive data list (tables → readable rows) ------ */
+  .data-list { display: flex; flex-direction: column; }
+  .data-item { display: flex; flex-direction: column; gap: var(--s-2); padding-block: var(--s-3); border-block-start: 1px solid var(--line); min-width: 0; }
+  .data-item:first-child { border-block-start: 0; padding-block-start: 0; }
+  .data-item:last-child { padding-block-end: 0; }
+  .data-item__title { font-weight: 600; overflow-wrap: anywhere; }
+  .data-item__cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: var(--s-2); }
+  .data-item__cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .data-item__label { font-size: var(--fs-caption); color: var(--text-faint); }
+  .data-item__value { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+  /* ---------------- inventory product card ---------------------------- */
+  .inv-grid { display: grid; gap: var(--s-3); }
+  .inv-card {
+    display: flex; flex-direction: column; gap: var(--s-3);
+    min-width: 0; padding: var(--s-4);
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--r-card); box-shadow: var(--shadow-contact);
+  }
+  .inv-card__head { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+  .inv-card__title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .inv-card__name { font-weight: 700; color: var(--heading); overflow-wrap: anywhere; }
+  .inv-card__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+  .inv-card__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .inv-card__meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .inv-card__meta b { font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .inv-card__label { font-size: var(--fs-caption); color: var(--text-faint); font-weight: 600; }
+  .inv-card__foot { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2); }
+  .inv-card__stock { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  @media (min-width: 760px) { .inv-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); } }
+
+  /* ---------------- horizontal bars (HTML, keeps label size) ----------- */
+  .bars { display: flex; flex-direction: column; gap: var(--s-3); }
+  .bar-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .bar-row__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); min-width: 0; }
+  .bar-row__label { font-size: var(--fs-small); overflow-wrap: anywhere; }
+  .bar-row__value { font-size: var(--fs-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar-row__track { height: 8px; border-radius: var(--r-full); background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+  .bar-row__fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+  .bar-row__fill--negative { background: var(--danger); }
+  .chart-axis { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
   /* ---------------- misc utilities-as-components ---------------- */
   .money-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-2); }
   .money-grid .money-cell { display: flex; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: color-mix(in srgb, var(--text) 5%, transparent); font-size: var(--fs-small); }
@@ -1063,6 +1107,7 @@
   .cluster--between { justify-content: space-between; }
   .grid { display: grid; gap: var(--s-3); }
   .grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid--split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid--auto { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .divider { height: 1px; background: var(--line); margin-block: var(--s-3); }
@@ -1220,6 +1265,14 @@
 @layer base {
   html, body { touch-action: pan-x pan-y; }
 }
+@media (max-width: 899px) {
+  /* accounting's two card columns stack instead of squeezing on phones */
+  .grid--split { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 640px) {
   input, select, textarea { font-size: 16px; }
+}
+@media (max-width: 480px) {
+  /* five period options must fit a 320–360px screen without page scroll */
+  .segmented > button { padding-inline: 9px; font-size: var(--fs-caption); }
 }

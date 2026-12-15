@@ -499,7 +499,7 @@
   function chartLine(series) {
     var rows = (series || []).map(function (s) { return { bucket: s.bucket, net: chartNum(s.net_sales), profit: chartNum(s.profit) }; });
     if (!rows.length) return chartEmpty();
-    var W = 640, H = 220, padL = 10, padR = 10, padT = 16, padB = 30;
+    var W = 640, H = 210, padL = 10, padR = 10, padT = 16, padB = 8;
     var innerW = W - padL - padR, innerH = H - padT - padB;
     var values = [0]; rows.forEach(function (r) { values.push(r.net, r.profit); });
     var min = Math.min.apply(null, values), max = Math.max.apply(null, values);
@@ -507,42 +507,45 @@
     var range = max - min;
     function xFor(i) { return rows.length === 1 ? padL + innerW / 2 : padL + (i / (rows.length - 1)) * innerW; }
     function yFor(v) { return padT + (max - v) / range * innerH; }
+    /* the axis labels are rendered as HTML below the chart, not inside the
+       SVG: inside a viewBox they shrink to ~6px on a phone and grow to ~34px
+       on a wide desktop card. */
     var svg = svgNode('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'icon', style: 'width:100%;height:auto', role: 'img', 'aria-label': 'نمودار روند فروش و سود' });
-    [max, (max + min) / 2, min].forEach(function (v) { svg.appendChild(svgNode('line', { x1: padL, x2: W - padR, y1: yFor(v), y2: yFor(v), stroke: 'var(--line)', 'stroke-width': 1 })); });
-    if (min < 0 && max > 0) svg.appendChild(svgNode('line', { x1: padL, x2: W - padR, y1: yFor(0), y2: yFor(0), stroke: 'var(--line-strong)', 'stroke-width': 1 }));
+    [max, (max + min) / 2, min].forEach(function (v) { svg.appendChild(svgNode('line', { x1: padL, x2: W - padR, y1: yFor(v), y2: yFor(v), stroke: 'var(--line)', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' })); });
+    if (min < 0 && max > 0) svg.appendChild(svgNode('line', { x1: padL, x2: W - padR, y1: yFor(0), y2: yFor(0), stroke: 'var(--line-strong)', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }));
     ['net', 'profit'].forEach(function (key) {
       var d = rows.map(function (r, i) { return (i ? 'L' : 'M') + xFor(i).toFixed(1) + ' ' + yFor(r[key]).toFixed(1); }).join(' ');
-      svg.appendChild(svgNode('path', { d: d, fill: 'none', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      svg.appendChild(svgNode('path', { d: d, fill: 'none', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
         stroke: key === 'net' ? 'var(--info)' : 'var(--accent)' }));
     });
     var idxs = rows.length <= 4 ? rows.map(function (_, i) { return i; }) : [0, Math.floor((rows.length - 1) / 2), rows.length - 1];
     var seen = {};
+    var axis = el('div', { class: 'chart-axis' });
     idxs.forEach(function (i) {
       if (seen[i]) return; seen[i] = 1;
-      svg.appendChild(svgNode('text', { x: xFor(i).toFixed(1), y: H - 9, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--text-muted)' }, fmtDate(rows[i].bucket)));
+      axis.appendChild(el('span', { text: fmtDate(rows[i].bucket) }));
     });
-    return el('div', { class: 'stack' }, svg,
+    return el('div', { class: 'stack' }, svg, axis,
       el('div', { class: 'cluster small muted' }, el('span', { text: '■ فروش خالص' }), el('span', { text: '■ سود' })));
   }
+  /* Horizontal bars drawn with plain HTML: the labels keep the page's real
+     font size on phones (an SVG viewBox scaled to ~330px made them ~6px). */
   function chartBars(rows) {
     var data = (rows || []).map(function (r) { return { label: r.label == null ? '' : String(r.label), value: chartNum(r.value), text: r.text }; });
     if (!data.length) return chartEmpty();
-    var W = 640, rowH = 44, padL = 10, padR = 10, H = 12 + data.length * rowH, innerW = W - padL - padR;
-    var values = [0]; data.forEach(function (r) { values.push(r.value); });
-    var min = Math.min.apply(null, values), max = Math.max.apply(null, values);
-    if (min === max) max = min + 1;
-    var range = max - min, zeroX = padL + (0 - min) / range * innerW;
-    function xFor(v) { return padL + (v - min) / range * innerW; }
-    var svg = svgNode('svg', { viewBox: '0 0 ' + W + ' ' + H, style: 'width:100%;height:auto', role: 'img', 'aria-label': 'نمودار میله‌ای' });
-    svg.appendChild(svgNode('line', { x1: zeroX.toFixed(1), x2: zeroX.toFixed(1), y1: 4, y2: H - 4, stroke: 'var(--line-strong)', 'stroke-width': 1 }));
-    data.forEach(function (r, i) {
-      var top = 6 + i * rowH;
-      var label = r.label.length > 40 ? r.label.slice(0, 38) + '…' : r.label;
-      svg.appendChild(svgNode('text', { x: W - padR, y: top + 15, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--text)' }, label + (r.text != null && r.text !== '' ? ' · ' + r.text : '')));
-      var xv = xFor(r.value), x = Math.min(zeroX, xv), w = Math.max(2, Math.abs(xv - zeroX));
-      svg.appendChild(svgNode('rect', { x: x.toFixed(1), y: top + 25, width: w.toFixed(1), height: 12, rx: 6, fill: r.value < 0 ? 'var(--danger)' : 'var(--accent)' }));
+    var peak = 0;
+    data.forEach(function (r) { peak = Math.max(peak, Math.abs(r.value)); });
+    var list = el('div', { class: 'bars', role: 'img', 'aria-label': 'نمودار میله‌ای' });
+    data.forEach(function (r) {
+      var width = peak > 0 ? Math.max(2, Math.round(Math.abs(r.value) / peak * 100)) : 0;
+      list.appendChild(el('div', { class: 'bar-row' },
+        el('div', { class: 'bar-row__head' },
+          el('span', { class: 'bar-row__label', text: r.label }),
+          r.text != null && r.text !== '' ? el('span', { class: 'bar-row__value', text: String(r.text) }) : null),
+        el('div', { class: 'bar-row__track' },
+          el('span', { class: 'bar-row__fill' + (r.value < 0 ? ' bar-row__fill--negative' : ''), style: 'width:' + width + '%' }))));
     });
-    return svg;
+    return list;
   }
   function sparkline(values) {
     var v = (values || []).map(chartNum);
