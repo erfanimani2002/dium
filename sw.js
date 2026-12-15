@@ -12,6 +12,7 @@ var SHELL = [
   './style.css',
   './track.css',
   './calc.js',
+  './brands.js',
   './icons.js',
   './ui.js',
   './track.js',

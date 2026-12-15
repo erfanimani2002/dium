@@ -50,6 +50,7 @@
 <script src="calc.js"></script>
 <script src="parse-customer.js"></script>
 <script src="postimport.js"></script>
+<script src="brands.js"></script>
 <script>
 (function () {
   'use strict';
@@ -536,6 +537,35 @@
       var fa = parseCustomerText('علی رضایی\n۰۹۱۲۱۲۳۴۵۶۷');
       eq('ارقام فارسی تلفن', fa.phone, '09121234567');
       ok('ورودی خالی هشدار دارد', parseCustomerText('').warnings.length > 0);
+    })();
+
+    /* 12 — brands */
+    section('۱۲) برند (brands.js)');
+    (function () {
+      eq('کلید برند بدون ZWNJ', Brands.nameKey('شار\u200Cلوت'), Brands.nameKey('شارلوت'));
+      eq('کلید برند بدون فاصله', Brands.nameKey('  شارلوت '), 'شارلوت');
+      eq('کاف عربی', Brands.nameKey('كرم'), Brands.nameKey('کرم'));
+      eq('ارقام فارسی', Brands.nameKey('۱۲۳'), '123');
+      eq('حروف لاتین', Brands.nameKey('Charlotte'), 'charlotte');
+      eq('نام نمایشی', Brands.displayName('کانسیلر', 'شارلوت'), 'کانسیلر شارلوت');
+      eq('سطر قدیمی همان متن قبلی', Brands.itemText({ name: 'کانسیلر شارلوت', brand: 'شارلوت', legacy_name: true }), 'کانسیلر شارلوت');
+      eq('سطر جدید نام + برند', Brands.itemText({ name: 'کانسیلر', brand: 'شارلوت' }), 'کانسیلر شارلوت');
+      eq('حذف برند از پایان', Brands.stripBrand('کانسیلر شارلوت', 'شارلوت'), 'کانسیلر');
+      eq('حذف برند از ابتدا', Brands.stripBrand('شارلوت کرم', 'شارلوت'), 'کرم');
+      eq('نام هرگز خالی نمی‌شود', Brands.stripBrand('شارلوت', 'شارلوت'), 'شارلوت');
+
+      var suggestions = Brands.suggestSplit([
+        { id: '1', name: 'کانسیلر شارلوت' }, { id: '2', name: 'رژ لب شارلوت' },
+        { id: '3', name: 'کرم مرطوب' }, { id: '4', name: 'شارلوت', brand_id: 'b' }
+      ]);
+      var s = suggestions.filter(function (x) { return x.label === 'شارلوت'; })[0];
+      ok('پیشنهاد برند «شارلوت»', !!s && s.position === 'end' && s.count === 2, JSON.stringify(suggestions));
+      ok('محصولات پیشنهادی', !!s && s.productIds.slice().sort().join(',') === '1,2');
+
+      var sorted = Brands.sortByBrandThenName(
+        [{ name: 'ب', brand: 'ی' }, { name: 'الف', brand: 'ی' }, { name: 'ج', brand: '' }, { name: 'آ', brand: 'ا' }],
+        function (p) { return p.brand; }, function (p) { return p.name; });
+      eq('ترتیب برند سپس نام', sorted.map(function (p) { return p.name; }).join(','), 'آ,الف,ب,ج');
     })();
 
     summary.className = 'chip ' + (failed ? 'bad' : 'ok');

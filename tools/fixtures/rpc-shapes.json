@@ -324,13 +324,17 @@
           "qty": 2,
           "name": "سرم ویتامین سی / ۳۰ میلی‌لیتر",
           "sales": 400000,
-          "profit": 100000
+          "profit": 100000,
+          "brand": "لورآل پاریس",
+          "label": "سرم ویتامین سی لورآل پاریس"
         },
         {
           "qty": 1,
           "name": "کرم مرطوب‌کننده",
           "sales": 650000,
-          "profit": 150000
+          "profit": 150000,
+          "brand": "شارلوت",
+          "label": "کرم مرطوب‌کننده شارلوت"
         }
       ],
       "slow": [],
@@ -339,13 +343,17 @@
           "qty": 2,
           "name": "سرم ویتامین سی / ۳۰ میلی‌لیتر",
           "sales": 400000,
-          "profit": 100000
+          "profit": 100000,
+          "brand": "لورآل پاریس",
+          "label": "سرم ویتامین سی لورآل پاریس"
         },
         {
           "qty": 1,
           "name": "کرم مرطوب‌کننده",
           "sales": 650000,
-          "profit": 150000
+          "profit": 150000,
+          "brand": "شارلوت",
+          "label": "کرم مرطوب‌کننده شارلوت"
         }
       ],
       "low_stock": [],
@@ -354,13 +362,17 @@
           "qty": 1,
           "name": "کرم مرطوب‌کننده",
           "sales": 650000,
-          "profit": 150000
+          "profit": 150000,
+          "brand": "شارلوت",
+          "label": "کرم مرطوب‌کننده شارلوت"
         },
         {
           "qty": 2,
           "name": "سرم ویتامین سی / ۳۰ میلی‌لیتر",
           "sales": 400000,
-          "profit": 100000
+          "profit": 100000,
+          "brand": "لورآل پاریس",
+          "label": "سرم ویتامین سی لورآل پاریس"
         }
       ],
       "out_of_stock": []
@@ -409,7 +421,8 @@
           "photo_path": "",
           "product_id": "11111111-0000-0000-0000-000000000002",
           "variant_id": "11111111-0000-0000-0000-00000000000a",
-          "variant_name": "۳۰ میلی‌لیتر"
+          "variant_name": "۳۰ میلی‌لیتر",
+          "brand": "لورآل پاریس"
         },
         {
           "cost": 190000,
@@ -420,7 +433,8 @@
           "photo_path": "",
           "product_id": "11111111-0000-0000-0000-000000000002",
           "variant_id": "11111111-0000-0000-0000-00000000000b",
-          "variant_name": "۵۰ میلی‌لیتر"
+          "variant_name": "۵۰ میلی‌لیتر",
+          "brand": "لورآل پاریس"
         },
         {
           "cost": 500000,
@@ -431,7 +445,8 @@
           "photo_path": "",
           "product_id": "11111111-0000-0000-0000-000000000001",
           "variant_id": null,
-          "variant_name": null
+          "variant_name": null,
+          "brand": "شارلوت"
         }
       ],
       "units": 70,
@@ -563,7 +578,57 @@
         "entity": "order",
         "entity_id": "523e7f74-2a6d-49b8-8d47-ecb77847e49f"
       }
-    ]
+    ],
+    "report_brands": {
+      "rows": [
+        {
+          "brand": "شارلوت",
+          "brandless": false,
+          "units": 1,
+          "sales": 650000,
+          "cogs": 500000,
+          "gross_profit": 150000,
+          "margin": 23.1,
+          "share": 60,
+          "stock_units": 63,
+          "stock_cost": 31500000,
+          "stock_sale": 40950000,
+          "low_stock": 0
+        },
+        {
+          "brand": "لورآل پاریس",
+          "brandless": false,
+          "units": 2,
+          "sales": 400000,
+          "cogs": 300000,
+          "gross_profit": 100000,
+          "margin": 25,
+          "share": 40,
+          "stock_units": 7,
+          "stock_cost": 1050000,
+          "stock_sale": 1400000,
+          "low_stock": 1
+        },
+        {
+          "brand": "",
+          "brandless": true,
+          "units": 0,
+          "sales": 0,
+          "cogs": 0,
+          "gross_profit": 0,
+          "margin": 0,
+          "share": 0,
+          "stock_units": 7,
+          "stock_cost": 1400000,
+          "stock_sale": 2240000,
+          "low_stock": 1
+        }
+      ],
+      "total_profit": 250000,
+      "total_sales": 1050000,
+      "from": "2026-11-01",
+      "to": "2026-12-15"
+    }
   },
   "tables": {
     "products": [
@@ -579,7 +644,8 @@
         "sort_order": 0,
         "updated_at": "2026-12-13T22:15:29.46+00:00",
         "purchase_price": 500000,
-        "manual_unavailable": false
+        "manual_unavailable": false,
+        "brand_id": "22222222-0000-0000-0000-00000000000b"
       },
       {
         "id": "11111111-0000-0000-0000-000000000002",
@@ -593,7 +659,53 @@
         "sort_order": 1,
         "updated_at": "2026-12-13T22:15:29.43+00:00",
         "purchase_price": 150000,
-        "manual_unavailable": false
+        "manual_unavailable": false,
+        "brand_id": "22222222-0000-0000-0000-00000000000c"
+      },
+      {
+        "id": "11111111-0000-0000-0000-000000000003",
+        "name": "کانسیلر",
+        "stock": 7,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T22:15:29.4+00:00",
+        "photo_path": "",
+        "sale_price": 320000,
+        "sort_order": 1,
+        "updated_at": "2026-12-13T22:15:29.46+00:00",
+        "purchase_price": 200000,
+        "manual_unavailable": false,
+        "brand_id": null
+      },
+      {
+        "id": "11111111-0000-0000-0000-000000000004",
+        "name": "کانسیلر دیور",
+        "stock": 4,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T22:15:29.4+00:00",
+        "photo_path": "",
+        "sale_price": 450000,
+        "sort_order": 2,
+        "updated_at": "2026-12-13T22:15:29.46+00:00",
+        "purchase_price": 300000,
+        "manual_unavailable": false,
+        "brand_id": null
+      },
+      {
+        "id": "11111111-0000-0000-0000-000000000005",
+        "name": "رژ لب دیور",
+        "stock": 9,
+        "archived": false,
+        "available": true,
+        "created_at": "2026-12-13T22:15:29.4+00:00",
+        "photo_path": "",
+        "sale_price": 280000,
+        "sort_order": 3,
+        "updated_at": "2026-12-13T22:15:29.46+00:00",
+        "purchase_price": 180000,
+        "manual_unavailable": false,
+        "brand_id": null
       }
     ],
     "product_variants": [
@@ -637,7 +749,10 @@
             "sale": 200000,
             "product_id": "11111111-0000-0000-0000-000000000002",
             "variant_id": "11111111-0000-0000-0000-00000000000a",
-            "variant_name": "۳۰ میلی‌لیتر"
+            "variant_name": "۳۰ میلی‌لیتر",
+            "brand_id": "22222222-0000-0000-0000-00000000000c",
+            "brand": "لورآل پاریس",
+            "legacy_name": false
           }
         ],
         "phone": "09120000002",
@@ -689,11 +804,14 @@
           {
             "qty": 1,
             "cost": 500000,
-            "name": "کرم مرطوب‌کننده",
+            "name": "کرم مرطوب‌کننده شارلوت",
             "sale": 650000,
             "product_id": "11111111-0000-0000-0000-000000000001",
             "variant_id": null,
-            "variant_name": null
+            "variant_name": null,
+            "brand_id": "22222222-0000-0000-0000-00000000000b",
+            "brand": "شارلوت",
+            "legacy_name": true
           }
         ],
         "phone": "09120000001",
@@ -749,7 +867,10 @@
             "sale": 200000,
             "product_id": "11111111-0000-0000-0000-000000000002",
             "variant_id": "11111111-0000-0000-0000-00000000000a",
-            "variant_name": "۳۰ میلی‌لیتر"
+            "variant_name": "۳۰ میلی‌لیتر",
+            "brand_id": "22222222-0000-0000-0000-00000000000c",
+            "brand": "لورآل پاریس",
+            "legacy_name": false
           }
         ],
         "phone": "09120000003",
@@ -805,7 +926,9 @@
             "sale": 650000,
             "product_id": "11111111-0000-0000-0000-000000000001",
             "variant_id": null,
-            "variant_name": null
+            "variant_name": null,
+            "brand": null,
+            "legacy_name": false
           }
         ],
         "phone": "09120000003",
@@ -1838,6 +1961,33 @@
     ],
     "audit_log": [
       {
+        "id": 9001,
+        "at": "2026-12-14T09:00:00Z",
+        "actor": null,
+        "entity": "product_batch",
+        "entity_id": "none",
+        "action": "brand_assign",
+        "before": {
+          "items": [
+            {
+              "id": "11111111-0000-0000-0000-000000000003",
+              "name": "کانسیلر شارلوت",
+              "brand_id": null
+            }
+          ]
+        },
+        "after": {
+          "items": [
+            {
+              "id": "11111111-0000-0000-0000-000000000003",
+              "name": "کانسیلر",
+              "brand_id": "22222222-0000-0000-0000-00000000000b"
+            }
+          ],
+          "count": 1
+        }
+      },
+      {
         "at": "2026-12-13T22:15:29.46+00:00",
         "id": 1,
         "actor": "11111111-1111-1111-1111-111111111111",
@@ -1956,6 +2106,24 @@
         },
         "entity": "order",
         "entity_id": "523e7f74-2a6d-49b8-8d47-ecb77847e49f"
+      }
+    ],
+    "brands": [
+      {
+        "id": "22222222-0000-0000-0000-00000000000b",
+        "name": "شارلوت",
+        "name_key": "شارلوت",
+        "archived": false,
+        "created_at": "2026-01-02T10:00:00Z",
+        "updated_at": "2026-01-02T10:00:00Z"
+      },
+      {
+        "id": "22222222-0000-0000-0000-00000000000c",
+        "name": "لورآل پاریس",
+        "name_key": "لورآلپاریس",
+        "archived": false,
+        "created_at": "2026-01-02T10:01:00Z",
+        "updated_at": "2026-01-02T10:01:00Z"
       }
     ]
   },

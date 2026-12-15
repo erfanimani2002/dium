@@ -167,6 +167,39 @@
     return products;
   };
 
+  DB.brands = async function () {
+    var res = await unwrap(App.supabase.from('brands').select('*').order('name'));
+    return res.data || [];
+  };
+
+  DB.saveBrand = function (id, name) {
+    return DB.rpc('save_brand', { p_id: id || null, p_name: name });
+  };
+
+  DB.archiveBrand = function (id, archived) {
+    return DB.rpc('archive_brand', { p_id: id, p_archived: !!archived });
+  };
+
+  DB.mergeBrands = function (fromId, toId) {
+    return DB.rpc('merge_brands', { p_from: fromId, p_to: toId });
+  };
+
+  DB.deleteBrand = function (id) {
+    return DB.rpc('delete_brand', { p_id: id });
+  };
+
+  DB.setProductsBrand = function (ids, brandId, strip) {
+    return DB.rpc('set_products_brand', {
+      p_product_ids: ids || [],
+      p_brand_id: brandId || null,
+      p_strip_from_name: !!strip
+    });
+  };
+
+  DB.undoBrandBatch = function (auditId) {
+    return DB.rpc('undo_brand_batch', { p_audit_id: auditId == null ? null : auditId });
+  };
+
   DB.saveProduct = function (p) {
     return DB.rpc('save_product', {
       p_id: p.id || null,
@@ -177,7 +210,11 @@
       p_manual_unavailable: !!p.manual_unavailable,
       p_archived: !!p.archived,
       p_sort: Number(p.sort_order) || 0,
-      p_initial_stock: Number(p.initial_stock) || 0
+      p_initial_stock: Number(p.initial_stock) || 0,
+      /* NULL keeps the current brand, so a partial update (an availability or
+         archive toggle) can never wipe it. The form clears it explicitly. */
+      p_brand_id: p.brand_id || null,
+      p_clear_brand: !!p.clear_brand
     });
   };
 
@@ -411,6 +448,9 @@
   };
   DB.reportInventory = function () {
     return DB.rpc('report_inventory');
+  };
+  DB.reportBrands = function (from, to) {
+    return DB.rpc('report_brands', { p_from: from, p_to: to });
   };
 
   /* ---------------------------------------------------------- notifications */

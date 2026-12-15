@@ -21,6 +21,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Calc = require(join(root, 'calc.js'));
 const PostImport = require(join(root, 'postimport.js')).PostImport;
 const { parseCustomerText } = require(join(root, 'parse-customer.js'));
+const Brands = require(join(root, 'brands.js'));
 
 /* ------------------------------------------------------------------ harness */
 let passed = 0;
@@ -626,6 +627,41 @@ section('11) parse-customer.js — pasted customer text');
 
   const empty = parseCustomerText('');
   ok('empty input warns', empty.warnings.length > 0);
+}
+
+/* ========================================================================== */
+section('12) brands.js — name key, display names, suggestions, sorting');
+
+{
+  eq('brand key ignores ZWNJ', Brands.nameKey('شار\u200Cلوت'), Brands.nameKey('شارلوت'));
+  eq('brand key ignores spaces', Brands.nameKey('  شارلوت '), 'شارلوت');
+  eq('brand key folds Arabic kaf', Brands.nameKey('كرم'), Brands.nameKey('کرم'));
+  eq('brand key folds Persian digits', Brands.nameKey('۱۲۳'), '123');
+  eq('brand key folds Latin case', Brands.nameKey('Charlotte'), 'charlotte');
+  eq('display name puts the brand last', Brands.displayName('کانسیلر', 'شارلوت'), 'کانسیلر شارلوت');
+  eq('legacy line keeps its stored name',
+     Brands.itemText({ name: 'کانسیلر شارلوت', brand: 'شارلوت', legacy_name: true }), 'کانسیلر شارلوت');
+  eq('new line joins name and brand',
+     Brands.itemText({ name: 'کانسیلر', brand: 'شارلوت', legacy_name: false }), 'کانسیلر شارلوت');
+  eq('strip trailing brand', Brands.stripBrand('کانسیلر شارلوت', 'شارلوت'), 'کانسیلر');
+  eq('strip leading brand', Brands.stripBrand('شارلوت کرم', 'شارلوت'), 'کرم');
+  eq('strip never leaves an empty name', Brands.stripBrand('شارلوت', 'شارلوت'), 'شارلوت');
+
+  const suggestions = Brands.suggestSplit([
+    { id: '1', name: 'کانسیلر شارلوت' }, { id: '2', name: 'رژ لب شارلوت' },
+    { id: '3', name: 'کرم مرطوب' }, { id: '4', name: 'شارلوت', brand_id: 'b' },
+  ]);
+  const s = suggestions.filter((x) => x.label === 'شارلوت')[0];
+  ok('suggestSplit finds «شارلوت» at the end', !!s && s.position === 'end' && s.count === 2,
+     JSON.stringify(suggestions));
+  ok('suggestSplit pre-selects the products', s.productIds.slice().sort().join(',') === '1,2',
+     JSON.stringify(s.productIds));
+  eq('suggestSplit ignores branded products', s.productIds.indexOf('4'), -1);
+
+  const sorted = Brands.sortByBrandThenName(
+    [{ name: 'ب', brand: 'ی' }, { name: 'الف', brand: 'ی' }, { name: 'ج', brand: '' }, { name: 'آ', brand: 'ا' }],
+    (p) => p.brand, (p) => p.name);
+  eq('brand then name with Persian collation', sorted.map((p) => p.name).join(','), 'آ,الف,ب,ج');
 }
 
 /* ------------------------------------------------------------------ result */

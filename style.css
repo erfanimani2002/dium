@@ -1055,6 +1055,35 @@
   .bar-row__fill--negative { background: var(--danger); }
   .chart-axis { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
+  /* ---------------- brands ---------------- */
+  .brand-caption { font-size: var(--fs-caption); font-weight: 700; color: var(--text-muted); overflow-wrap: anywhere; }
+  .brand-caption--none { color: var(--text-faint); font-weight: 600; }
+  /* a filter rail that scrolls sideways inside itself, never the page */
+  .chips-scroll { display: flex; gap: 6px; overflow-x: auto; padding-block: 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .chips-scroll > .chip { flex: none; }
+  .chip__count { font-size: var(--fs-caption); opacity: .72; margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+  .tiny { font-size: var(--fs-caption); color: var(--text-muted); }
+  .inv-group { border: 0; }
+  .inv-group__head {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+    flex-wrap: wrap; padding: var(--s-3); cursor: pointer; list-style: none;
+    border: 1px solid var(--line); border-radius: var(--r-card);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+  .inv-group__head::-webkit-details-marker { display: none; }
+  .inv-group__head::after { content: "▾"; color: var(--text-muted); transition: transform var(--dur) var(--ease); }
+  .inv-group[open] > .inv-group__head::after { transform: rotate(180deg); }
+  .inv-group__name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .inv-group__sum { display: flex; gap: 6px; flex-wrap: wrap; }
+  .inv-group > .inv-grid { margin-block-start: var(--s-3); }
+  .suggest-row {
+    display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
+    padding: var(--s-3); border: 1px solid var(--line);
+    border-radius: var(--r-control); background: var(--surface);
+  }
+  .suggest-row__preview { display: flex; flex-direction: column; gap: 2px; flex-basis: 100%; min-width: 0; }
+  .suggest-row__preview .tiny { overflow-wrap: anywhere; }
+
   /* ---------------- misc utilities-as-components ---------------- */
   .money-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-2); }
   .money-grid .money-cell { display: flex; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: color-mix(in srgb, var(--text) 5%, transparent); font-size: var(--fs-small); }

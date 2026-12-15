@@ -24,7 +24,7 @@ const CONFIG = {
     { view: 'accounting', label: 'حسابداری', icon: 'accounting' },
     { view: 'settings', label: 'تنظیمات', icon: 'settings' }
   ];
-  var TITLES = { products: 'محصولات', inventory: 'انبار', neworder: 'سفارش جدید', orders: 'سفارش‌ها', accounting: 'حسابداری', settings: 'تنظیمات' };
+  var TITLES = { products: 'محصولات', inventory: 'انبار', neworder: 'سفارش جدید', orders: 'سفارش‌ها', accounting: 'حسابداری', brands: 'مدیریت برندها', settings: 'تنظیمات' };
 
   var boot = document.getElementById('boot');
   var login = document.getElementById('screen-login');
@@ -238,10 +238,25 @@ const CONFIG = {
     q = (q || '').trim().toLowerCase();
     var items = [];
     NAV.forEach(function (n) { items.push({ kind: 'صفحه', label: n.label, icon: n.icon, run: function () { Screens.show(n.view); } }); });
+    items.push({ kind: 'صفحه', label: 'مدیریت برندها', icon: 'tag', run: function () { Screens.show('brands'); } });
     if (!q) return items;
     var out = items.filter(function (i) { return i.label.toLowerCase().indexOf(q) !== -1; });
+    (Screens.state.brands || []).forEach(function (b) {
+      var name = String(b.name || '');
+      if (name.toLowerCase().indexOf(q) === -1) return;
+      out.push({
+        kind: 'برند', label: name, icon: 'tag',
+        run: function () {
+          Screens.show('brands');
+          var row = document.querySelector('[data-brand-id="' + b.id + '"]');
+          if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
+        }
+      });
+    });
     (Screens.state.catalog || []).forEach(function (p) {
-      if ((p.name || '').toLowerCase().indexOf(q) !== -1) out.push({ kind: 'محصول', label: p.name, icon: 'products', run: function () { Screens.show('products'); } });
+      var brand = p.brand ? String(p.brand.name || '') : '';
+      if ((String(p.name || '') + ' ' + brand).toLowerCase().indexOf(q) === -1) return;
+      out.push({ kind: 'محصول', label: [p.name, brand].filter(Boolean).join(' '), icon: 'products', run: function () { Screens.show('products'); } });
     });
     (Screens.state.orders || []).forEach(function (o) {
       if ((String(o.customer || '') + ' ' + String(o.phone || '')).toLowerCase().indexOf(q) !== -1) {

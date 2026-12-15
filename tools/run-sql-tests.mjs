@@ -16,6 +16,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const require = createRequire(import.meta.url);
 const Calc = require('../calc.js');
+const Brands = require('../brands.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const verbose = process.argv.includes('--verbose');
@@ -228,6 +229,28 @@ record('settings seeded', ['post_fee', 'rounding_step', 'snapp_multiplier'].ever
     }
   }
   record(`rounding parity (${n} points)`, bad === 0, bad + ' mismatches');
+}
+
+// brand_name_key: the SQL normalizer and brands.js must agree exactly
+{
+  const inputs = [
+    'شارلوت', '  شارلوت ', 'شار\u200Cلوت', 'شـارلوت', 'شَارلوت',
+    'كرم مرطوب', 'کرم مرطوب', 'CHARLOTTE', 'Charlotte', '۱۲۳', '١٢٣', '123',
+    'لورآل پاریس', 'a\u00A0b', '', '   ', 'اِی\u200Cبی', '١٢٣٤٥٦٧٨٩٠',
+    'میک\u200Dآپ', 'N°5', 'شارلوت ۲', 'شارلوت\t۲',
+  ];
+  let bad = 0, first = '';
+  for (const input of inputs) {
+    const r = await db.query('select public.brand_name_key($1) as k', [input]);
+    const sqlKey = r.rows[0].k;
+    const jsKey = Brands.nameKey(input);
+    if (sqlKey !== jsKey) {
+      bad++;
+      if (!first) first = `${JSON.stringify(input)}: SQL ${JSON.stringify(sqlKey)} JS ${JSON.stringify(jsKey)}`;
+    }
+  }
+  record(`brand_name_key SQL ↔ JS parity (${inputs.length} inputs)`, bad === 0,
+    `${bad} mismatches${first ? ' — ' + first : ''}`);
 }
 
 const files = readdirSync(join(ROOT, 'tests'))
