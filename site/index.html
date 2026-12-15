@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>دیوم — به‌زودی</title>
+  <meta name="description" content="فروشگاه دیوم به‌زودی">
+  <!-- TODO(launch): remove this noindex when the storefront goes live. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#33251B">
+  <link rel="icon" href="assets/logos/dium-tache-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    /* Same theme bootstrap as manager.html: honour the saved/system theme and
+       the reduced-glass choice so the storefront matches the app. */
+    (function () {
+      try {
+        var t = localStorage.getItem('dium-theme');
+        if (t !== 'light' && t !== 'dark') {
+          t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+        var g = localStorage.getItem('dium-glass');
+        document.documentElement.setAttribute('data-glass', g === 'reduced' ? 'reduced' : 'full');
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.content = t === 'dark' ? '#33251B' : '#FCF7D9';
+      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+    })();
+  </script>
+</head>
+<body>
+
+<div class="app-ambient" aria-hidden="true">
+  <span class="app-ambient__blob app-ambient__blob--1"></span>
+  <span class="app-ambient__blob app-ambient__blob--2"></span>
+  <span class="app-ambient__blob app-ambient__blob--3"></span>
+  <span class="app-ambient__blob app-ambient__blob--4"></span>
+</div>
+
+<main class="login">
+  <div class="login__card glass glass--thick glass--refract">
+    <div class="login__brand">
+      <img class="logo-light" src="assets/logos/dium-tache-stacked.svg" alt="دیوم" width="240" height="96">
+      <img class="logo-dark" src="assets/logos/dium-tache-dark.svg" alt="دیوم" width="240" height="96">
+      <span class="login__title">به‌زودی</span>
+    </div>
+    <p class="muted" style="text-align:center;margin:0 0 8px">فروشگاه دیوم در حال آماده‌سازی است.</p>
+    <a class="btn btn--primary btn--lg btn--block" href="/track">پیگیری سفارش</a>
+    <p class="small muted" style="text-align:center;margin:12px 0 0">
+      برای دیدن وضعیت سفارش، شماره موبایل و نام خود را وارد کنید.
+    </p>
+  </div>
+</main>
+
+<script>
+  /* TEMPORARY compatibility bridge (remove once old links have aged out):
+     old Telegram DMs and push notifications point at /?view=orders&order=…
+     Send those legacy deep links to the manager. */
+  (function () {
+    if (location.search.indexOf('view=') !== -1) {
+      location.replace('/manager' + location.search + location.hash);
+    }
+  })();
+</script>
+<script>
+  /* TEMPORARY compatibility bridge: the owner's already-installed PWA starts
+     at "/" and its identity changed to /manager. Send an installed app there. */
+  (function () {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      location.replace('/manager' + location.search + location.hash);
+    }
+  })();
+</script>
+</body>
+</html>

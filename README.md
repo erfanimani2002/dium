@@ -22,25 +22,29 @@ Plain HTML/CSS/vanilla JavaScript, no framework, no build step, no `npm`. Backen
 
 ## 1. Files
 
-| File | Purpose |
+Only `site/` is deployed (see section 4). Everything else is development-only.
+
+| Path | Purpose |
 |------|---------|
-| `index.html` | App shell (boot, login, tab bar, view hosts) |
-| `style.css` | Design system, RTL, light/dark themes |
-| `app.js` | **Config object**, auth, navigation, realtime, service worker registration |
-| `db.js` | Supabase data layer (queries + RPC calls) |
-| `calc.js` | Pure money calculations (single source of truth) |
-| `brands.js` | Pure brand helpers (name-key normalization, display labels, strip, cleanup suggestions, Persian collation) |
-| `ui.js` | DOM helpers, formatting, toasts, dialogs, validation, CSV |
-| `screens.js` | The seven screens (products, new order, orders, accounts, reports, settings, post-list import) |
-| `track.html`, `track.css`, `track.js` | The PUBLIC order-tracking page for customers («پیگیری سفارش», section 14) — no admin code, no login |
-| `postimport.js` | Pure PDF-text parsing + order matching for the post-list import (section 8.1) |
-| `lib/pdfjs/` | Vendored pdf.js 3.11.174 (`pdf.min.js`, `pdf.worker.min.js`, `LICENSE`) |
-| `setup.sql` | Schema, RLS policies, indexes, triggers and all RPCs (incl. the page-claims ledger) |
-| `manifest.json`, `sw.js` | PWA manifest + service worker (offline shell) |
-| `icon.svg`, `icon-192.png`, `icon-512.png` | Icons |
-| `tests.html` | Automated checks for the money examples, `pageSplit`, invariants and sweeps |
-| `migrations/` | Idempotent upgrade migrations for existing databases (see section 12) |
-| `tests/` | SQL test files for the SQL Editor (`mixed_payment`, `admin_edit_delete`, `page_claims`, `track_orders`) |
+| `site/index.html` | Public storefront at `/` (a temporary branded «coming soon» page) |
+| `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
+| `site/style.css` | Design system, RTL, light/dark themes |
+| `site/app.js` | **Config object**, auth, navigation, realtime, service worker registration |
+| `site/db.js` | Supabase data layer (queries + RPC calls) |
+| `site/calc.js` | Pure money calculations (single source of truth) |
+| `site/brands.js` | Pure brand helpers (name-key normalization, display labels, strip, cleanup suggestions, Persian collation) |
+| `site/ui.js` | DOM helpers, formatting, toasts, dialogs, validation, CSV |
+| `site/screens.js` | The eight screens (products, inventory, new order, orders, accounting, brands, settings, post-list import) |
+| `site/track.html`, `site/track.css`, `site/track.js` | The PUBLIC order-tracking page at `/track` («پیگیری سفارش», section 14) — no admin code, no login |
+| `site/postimport.js` | Pure PDF-text parsing + order matching for the post-list import (section 8.1) |
+| `site/lib/pdfjs/` | Vendored pdf.js 3.11.174 (`pdf.min.js`, `pdf.worker.min.js`, `LICENSE`) |
+| `site/assets/` | Fonts, logos, pattern and PWA icons (only the assets a shipped page references) |
+| `site/manifest.json`, `site/sw.js` | PWA manifest + service worker, scoped to `/manager` |
+| `vercel.json` | Vercel config: `outputDirectory: "site"`, `cleanUrls`, `trailingSlash: false`, headers |
+| `setup.sql` | Schema, RLS policies, indexes, triggers and all RPCs |
+| `tests.html` | Browser checks; loads the pure scripts from `site/` (still works from `file://`) |
+| `tools/serve-site.mjs` | Local preview of `site/` with the production clean URLs (section 4.1) |
+| `migrations/`, `tests/`, `supabase/`, `tools/` | Development only; never served from the public domain |
 | `README.md` | This file |
 
 ---
@@ -125,13 +129,53 @@ Rules:
 
 ---
 
-## 4. Deploy to GitHub Pages
+## 4. Deploy (Vercel)
 
-1. Push these files to a GitHub repository.
-2. Repository → **Settings → Pages → Source: Deploy from a branch** → `main` / `/(root)` → **Save**.
-3. Open `https://<user>.github.io/<repo>/`.
+Production host: `https://dium-cosmetic.vercel.app`.
 
-Everything is referenced with **relative paths**, so a sub-path works out of the box.
+| URL | What it serves | Source file |
+|---|---|---|
+| `/` | public storefront — a temporary «coming soon» page | `site/index.html` |
+| `/manager` | the admin app | `site/manager.html` |
+| `/track` | the public order tracker | `site/track.html` |
+
+No `.html` ever appears in a URL a user sees. `vercel.json` sets
+`"outputDirectory": "site"`, `"cleanUrls": true` and `"trailingSlash": false`, so
+`/manager.html` and `/track.html` 308-redirect to the clean URLs, `/index.html`
+redirects to `/`, and `/manager/` redirects to `/manager`. Only `site/` is published:
+`setup.sql`, `supabase/`, `tests/`, `tools/`, the Markdown files and the reference
+folders stay in the repo but are **404 on the public domain**.
+
+There is no build step: Vercel serves `site/` as static files. Push the branch, test
+the preview URL, then merge to `main`.
+
+### 4.1 Local preview
+
+```bash
+node tools/serve-site.mjs                    # http://127.0.0.1:3000
+PORT=4173 node tools/serve-site.mjs          # bash
+$env:PORT=4173; node tools/serve-site.mjs    # PowerShell
+```
+
+`tools/serve-site.mjs` has no dependencies. It serves only `site/`, emulates the same
+`cleanUrls`/`trailingSlash` redirects (including the 308s) and sends the same headers,
+so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
+
+### 4.2 URL migration notes (single page → three routes)
+
+- The admin app moved from `/` to `/manager`; the tracker moved from `/track.html` to
+  `/track`. Old `/track.html` links 308-redirect. Old Telegram/push links of the shape
+  `/?view=orders&order=…` are bridged client-side by `site/index.html` to
+  `/manager?view=…` for a transition period (remove the bridge once old links have aged out).
+- The service worker is scoped to `/manager`. A legacy registration at the site root
+  unregisters itself on activate and the old `dium-*` caches are deleted; `/` and `/track`
+  are never controlled by it.
+- The manifest identity changed (`id`, `start_url`, `scope` = `/manager`). Remove the old
+  home-screen icon and install again from `/manager`.
+- `APP_URL` is the site **origin only** — `https://dium-cosmetic.vercel.app`, no path,
+  no trailing slash. The functions append `/manager?view=…` themselves.
+- `file://` is no longer a supported way to open the admin app: the service worker and the
+  clean URLs assume http(s). `tests.html` still works from `file://` (it loads `site/*.js`).
 
 ---
 
@@ -469,7 +513,7 @@ Dashboard → **Edge Functions → Secrets** (or `supabase secrets set NAME=valu
 | `TELEGRAM_CHANNEL_ID` | `-100…` (private channel) |
 | `TELEGRAM_WEBHOOK_SECRET` | a random string you invent |
 | `WEBHOOK_SECRET` | another random string you invent |
-| `APP_URL` | your GitHub Pages URL, **without** a trailing slash |
+| `APP_URL` | the site **origin only** — `https://dium-cosmetic.vercel.app`, no path, no trailing slash (the functions add `/manager?view=…`) |
 
 ### 10.3 Deploy `notify`
 
@@ -549,7 +593,7 @@ Notes:
 - Without the VAPID keys `notify` simply skips the push and still sends the Telegram DMs, so the
   app works before you set this up.
 - Every notification tap opens the app on the right screen and highlights the order (deep link
-  `?view=orders&order=<id>`).
+  `/manager?view=orders&order=<id>`).
 
 ---
 
@@ -562,7 +606,9 @@ Notes:
 | "ایمیل یا رمز عبور اشتباه است" | Check the user exists under **Authentication → Users**. |
 | Changes by the other partner do not appear | Wait ~1 s (debounce) or tap the refresh button; check Realtime is enabled. |
 | Old orders changed after editing settings | They should not — each order stores its own `shipping_fee`, `snapp_multiplier`, `rounding_step`. Verify the RPC ran (`setup.sql` re-run). |
-| Icons/manifest 404 on Pages | Make sure all files are in the deployed folder and paths stay relative. |
+| Icons/manifest 404 in production | Everything a page needs must be under `site/`; check `vercel.json` still points `outputDirectory` at `site`. |
+| `/setup.sql` or `/AGENTS.md` is downloadable | Only `site/` may be deployed; check `outputDirectory` and that the file is not inside `site/`. |
+| Installed app still opens the old `/` | The manifest identity changed: remove the old home-screen icon and «Add to Home Screen» again from `/manager`. |
 | No Telegram message after a new order | `notify` deployed with `--no-verify-jwt`? Secrets set? `select * from app_private.config;` must contain `notify_url` and `webhook_secret`. |
 | A notification never arrives | `select id, kind, attempts, last_error, created_at from outbox order by id desc limit 10;` — after 5 attempts a row stops being retried, so fix the cause (`last_error`) and run `update outbox set attempts = 0 where id = <id>;`. |
 | No phone notification | iOS needs the Home Screen install and permission (10.7); `select user_id, endpoint from push_subscriptions;` must contain your row, and the VAPID secrets must be set. |
@@ -611,7 +657,7 @@ Notes:
    shows no receipts — run it before pushing the frontend, after exporting a CSV backup.
    Migration 014 adds the public order-tracking page backend (`track_orders`,
    `normalize_person_name`, `track_attempts`); until it is applied
-   `track.html` reports a server error — run it before deploying the frontend.
+   `/track` reports a server error — run it before deploying the frontend.
    `migrations/001_brands.sql` adds brands as a first-class entity (section 8.2):
    `public.brands`, `products.brand_id`, the brand RPCs and `report_brands`, plus a
    metadata-only backfill of old order lines (`legacy_name = true`, name untouched).
@@ -621,7 +667,8 @@ Notes:
    sign up» (the app has only its hand-created users, section 5.4 of the spec).
 4. Set the secrets (10.2), deploy the four functions (10.3, 10.6, 10.7), register the Telegram
    webhook (10.6) and fill `app_private.config` (10.4).
-5. Push the new frontend files — GitHub Pages republishes itself on every push.
+5. Push the new frontend files — Vercel redeploys `site/` on every push to `main`.
+   Deploy the site **before** the functions that build links (section 10.2).
 
 **Brands upgrade (section 8.2) — exact owner steps**
 
@@ -707,10 +754,10 @@ Notes:
     «سفارش حذف شد», the card disappears, the partner gets «🗑 سفارش … حذف شد» and the
     channel post gains «🗑 این سفارش حذف شد». Settings → «تاریخچه تغییرات ادمین» →
     «نمایش تاریخچه» lists the delete; «بازگردانی» brings it back with the same id.
-    Open a deleted order's deep link (`?view=orders&order=<id>`): no crash, no highlight.
+    Open a deleted order's deep link (`/manager?view=orders&order=<id>`): no crash, no highlight.
 19. Admin product delete: the confirm shows how many orders reference the product; after
     deletion those orders still render with their old snapshots.
-20. Open `track.html` in a phone-width viewport (light and dark): colors/fonts match the
+20. Open `/track` in a phone-width viewport (light and dark): colors/fonts match the
     app. Search with Persian digits, with `+98…`, with first name only and with full name:
     the order appears. Wrong name → the generic not-found text (identical to a wrong phone).
     Courier shipped / post shipped with code (copy button + VPN notice next to the post
@@ -722,9 +769,10 @@ Notes:
 
 ## 14. Public order tracking («پیگیری سفارش»)
 
-A separate public page for CUSTOMERS, `track.html`. Its link goes in the Instagram bio or
-is sent in DM: `<your site>/track.html` (the exact link with a copy button is in the app:
-Settings → «لینک پیگیری مشتری»). No login, no admin code on that page.
+A separate public page for CUSTOMERS at `/track` (`site/track.html`). Its link goes in the
+Instagram bio or is sent in DM: `<your site>/track` (the exact link with a copy button is in
+the app: Settings → «لینک پیگیری مشتری»). No login, no admin code on that page, and it is
+not controlled by the service worker.
 
 **What the customer does:** types their MOBILE NUMBER and the NAME they gave when
 ordering. The page shows their orders (newest first, at most 10): registration date
@@ -763,17 +811,16 @@ a whole word of the stored name (order-insensitive, never a prefix). So «مری
 «مریم رضایی» or «مریم احمدی‌نژاد» do not. Nicknames do not work: staff must save the
 customer's real name (first name alone or full name, both work) when registering orders.
 
-**Deploy order:** run `migrations/014_public_order_tracking.sql` in the Supabase SQL
-editor FIRST (it is idempotent and safe on a fresh `setup.sql` too), then deploy the
-frontend (`track.html`, `track.css`, `track.js`, plus the updated `sw.js` and
-`screens.js`), then share `<site>/track.html`. The SW cache was bumped to `delsana-v20`
-for the track-page redesign (it was `delsana-v19` when the page first shipped).
+**Deploy order:** run the tracking migration in the Supabase SQL editor FIRST (it is
+idempotent and safe on a fresh `setup.sql` too), then deploy `site/`, then share
+`<site>/track`. The worker cache is `dium-v11`; it no longer contains the tracker, and
+`/track` is outside the worker's `/manager` scope by design.
 
 **Operational notes:**
 - The customer's browser must reach BOTH the site host and Supabase without a VPN
   (the post-site link itself is `tracking.post.ir`, which is why the VPN notice exists).
-- `track.html` does not register the service worker and never offers to install the
-  admin app. It is pre-cached in the SW shell only so a controlled tab's offline visit
-  does not fall back to the admin app.
+- `site/track.html` does not register the service worker and never offers to install the
+  admin app. It is not cached by the manager worker, so an offline tracker visit never
+  falls back to the admin app.
 - Tests: `tests/track_orders.sql` in the SQL Editor (rolled back, ends with
   `ALL PASSED`) — phone/name matching, the leak test, privileges, both rate limits.

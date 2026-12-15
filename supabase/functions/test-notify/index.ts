@@ -8,6 +8,7 @@
 import { createAdminClient, createUserClient, type Admin } from '../_shared/supabase.ts';
 import { sendMessage } from '../_shared/telegram.ts';
 import { pushEnabled, PushError, sendPush, type Subscription } from '../_shared/push.ts';
+import { appUrl } from '../_shared/format.ts';
 
 const TEXT = '🔔 اعلان آزمایشی دیوم منیجر';
 const BODY = 'اعلان روی گوشی درست کار می‌کند.';
@@ -18,9 +19,10 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-function appUrl(view: string): string {
-  const base = (Deno.env.get('APP_URL') ?? Deno.env.get('app_url') ?? '').replace(/\/+$/, '');
-  return base ? `${base}/?view=${view}` : `/?view=${view}`;
+/** Same helper as notify: APP_URL is the site origin, links go to /manager. */
+function managerUrl(view: string): string {
+  const base = Deno.env.get('APP_URL') ?? Deno.env.get('app_url') ?? '';
+  return appUrl(base, view);
 }
 
 Deno.serve(async (req) => {
@@ -72,7 +74,7 @@ Deno.serve(async (req) => {
         .select('id, endpoint, p256dh, auth')
         .eq('user_id', caller);
       if (subError) throw new Error(`push_subscriptions: ${subError.message}`);
-      const payload = { title: TEXT, body: BODY, url: appUrl('settings'), tag: 'test-notify' };
+      const payload = { title: TEXT, body: BODY, url: managerUrl('settings'), tag: 'test-notify' };
       for (const sub of (rows ?? []) as Subscription[]) {
         try {
           await sendPush(sub, payload);

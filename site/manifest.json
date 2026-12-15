@@ -1,12 +1,12 @@
 {
-  "id": "./index.html",
+  "id": "/manager",
   "name": "دیوم منیجر",
   "short_name": "دیوم",
   "description": "مدیریت محصولات، انبار، سفارش‌ها و حسابداری دیوم",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/manager",
+  "scope": "/manager",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#33251B",
@@ -18,8 +18,8 @@
     { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "سفارش جدید", "short_name": "جدید", "url": "./index.html#neworder" },
-    { "name": "سفارش‌ها", "short_name": "سفارش‌ها", "url": "./index.html#orders" },
-    { "name": "حسابداری", "short_name": "حساب", "url": "./index.html#accounting" }
+    { "name": "سفارش جدید", "short_name": "جدید", "url": "/manager#neworder" },
+    { "name": "سفارش‌ها", "short_name": "سفارش‌ها", "url": "/manager#orders" },
+    { "name": "حسابداری", "short_name": "حساب", "url": "/manager#accounting" }
   ]
 }

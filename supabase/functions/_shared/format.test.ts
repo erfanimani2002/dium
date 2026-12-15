@@ -9,6 +9,7 @@
 
 import { CAPTURED } from './captured.ts';
 import {
+  appUrl,
   buildChannelText,
   buildEventDm,
   buildInvoice,
@@ -264,7 +265,7 @@ Deno.test('push payload is lock-screen safe and brand-correct', () => {
   assertEquals(push.title, 'سفارش جدید', 'new-order title');
   assertEquals(push.body, CASH.customer, 'body is only the customer name');
   assertEquals(push.tag, `${CASH.id}:order_created`, 'tag = order_id:kind');
-  assertEquals(push.url, `${BASE}/?view=orders&order=${CASH.id}`, 'deep link');
+  assertEquals(push.url, `${BASE}/manager?view=orders&order=${CASH.id}`, 'deep link');
   clean(push.title, 'push title');
   clean(push.body, 'push body');
   excludes(push.body, CASH.phone, 'no phone in a push');
@@ -272,6 +273,33 @@ Deno.test('push payload is lock-screen safe and brand-correct', () => {
 
   const shipped = buildPush(CASH, mergeEvents([OUTBOX.find((r) => r.kind === 'tracking_changed')!]), BASE);
   assertEquals(shipped.title, 'کد رهگیری ثبت شد', 'tracking push title');
+
+  /* the same helper builds Telegram buttons and push links: /manager, never "/" */
+  assertEquals(
+    appUrl('https://app.example', 'orders', 'o1'),
+    'https://app.example/manager?view=orders&order=o1',
+    'appUrl: origin, no trailing slash, with an order id',
+  );
+  assertEquals(
+    appUrl('https://app.example/', 'orders'),
+    'https://app.example/manager?view=orders',
+    'appUrl: trailing slash, no order id',
+  );
+  assertEquals(
+    appUrl('https://app.example/manager', 'products', 'o1'),
+    'https://app.example/manager?view=products&order=o1',
+    'appUrl: an APP_URL that already ends in /manager',
+  );
+  assertEquals(
+    appUrl('https://app.example/manager/', 'settings'),
+    'https://app.example/manager?view=settings',
+    'appUrl: /manager plus a trailing slash is idempotent',
+  );
+  assertEquals(
+    appUrl('', 'orders', 'o1'),
+    '/manager?view=orders&order=o1',
+    'appUrl: an empty APP_URL keeps a relative link',
+  );
 });
 
 /* ------------------------------------------------- channel idempotency ---- */

@@ -2,12 +2,12 @@
 /**
  * Generate PNG PWA icons from the brand mark.
  *
- * Rasterises a tiny HTML page showing assets/icons/icon.svg on the brand
+ * Rasterises a tiny HTML page showing site/assets/icons/icon.svg on the brand
  * deep-cocoa ground, using headless Chrome/Edge (already on this machine).
  *
  *   node tools/make-icons.mjs
  *
- * Outputs (into assets/icons/):
+ * Outputs (into site/assets/icons/):
  *   icon-192.png, icon-512.png, icon-maskable-192.png, icon-maskable-512.png
  *
  * Run again only when the brand mark changes.
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const iconDir = join(root, 'assets', 'icons');
+const iconDir = join(root, 'site', 'assets', 'icons');
 
 const CANDIDATES = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',

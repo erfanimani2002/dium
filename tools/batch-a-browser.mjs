@@ -119,7 +119,7 @@ const stub = `<script>
   });
 
   window.App = { user: null, online: true, settings: null, syncedAt: new Date().toISOString() };
-  window.DB = {
+  var stubDb = {
     DEFAULTS: settings,
     PHOTO_BUCKET: 'product-photos',
     init: function () {},
@@ -204,13 +204,21 @@ const stub = `<script>
     disablePush: function () { return Promise.resolve(); },
     vapidKey: function () { return ''; }
   };
+  /* newer DB helpers (e.g. brands) may be missing from this older
+     fixture-based mock; a stale stub must never break the smoke test */
+  window.DB = new Proxy(stubDb, {
+    get: function (target, prop) {
+      if (prop in target) return target[prop];
+      return function () { return Promise.resolve(null); };
+    }
+  });
 })();
 </script>`;
 
-let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+let html = fs.readFileSync(path.join(ROOT, 'site', 'manager.html'), 'utf8');
 html = html.replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.117\.2\/dist\/umd\/supabase\.js"><\/script>\s*/, '');
 html = html.replace('<script src="db.js"></script>', stub);
-const harnessPath = path.join(ROOT, 'batch-a-check.html');
+const harnessPath = path.join(ROOT, 'site', 'batch-a-check.html');
 fs.writeFileSync(harnessPath, html, 'utf8');
 
 const MIME = {
@@ -223,7 +231,7 @@ const server = http.createServer(function (req, res) {
   try {
     var u = new URL(req.url, 'http://localhost');
     var rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
-    var file = path.resolve(ROOT, rel || 'index.html');
+    var file = path.resolve(ROOT, rel || 'site/manager.html');
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
     var buf = fs.readFileSync(file);
     res.writeHead(200, {
@@ -381,7 +389,7 @@ try {
   });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Page.navigate', {
-    url: base + '/batch-a-check.html?view=orders&order=' + IDS.o2
+    url: base + '/site/batch-a-check.html?view=orders&order=' + IDS.o2
   });
   await waitFor("document.getElementById('main') && !document.getElementById('main').hidden", 15000);
   await waitFor("!!document.querySelector('.order-card[data-order-id=\"" + IDS.o2 + "\"]')", 10000);
@@ -573,7 +581,7 @@ try {
 
   await evalJS(`document.querySelector('.tab[data-view="settings"]').click()`);
   await waitFor("!document.getElementById('view-settings').hidden");
-  var messageUrl = base + '/batch-a-check.html?view=orders&order=' + IDS.o1;
+  var messageUrl = base + '/site/batch-a-check.html?view=orders&order=' + IDS.o1;
   await evalJS(`navigator.serviceWorker.dispatchEvent(new MessageEvent('message', {
     data: { type: 'dium:deep-link', url: ${JSON.stringify(messageUrl)} }
   }))`);

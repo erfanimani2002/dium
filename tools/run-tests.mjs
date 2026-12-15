@@ -18,10 +18,10 @@ import { dirname, join } from 'node:path';
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-const Calc = require(join(root, 'calc.js'));
-const PostImport = require(join(root, 'postimport.js')).PostImport;
-const { parseCustomerText } = require(join(root, 'parse-customer.js'));
-const Brands = require(join(root, 'brands.js'));
+const Calc = require(join(root, 'site', 'calc.js'));
+const PostImport = require(join(root, 'site', 'postimport.js')).PostImport;
+const { parseCustomerText } = require(join(root, 'site', 'parse-customer.js'));
+const Brands = require(join(root, 'site', 'brands.js'));
 
 /* ------------------------------------------------------------------ harness */
 let passed = 0;

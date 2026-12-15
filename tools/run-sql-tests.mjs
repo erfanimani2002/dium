@@ -15,8 +15,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const require = createRequire(import.meta.url);
-const Calc = require('../calc.js');
-const Brands = require('../brands.js');
+const Calc = require('../site/calc.js');
+const Brands = require('../site/brands.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const verbose = process.argv.includes('--verbose');

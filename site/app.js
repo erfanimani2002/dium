@@ -332,9 +332,40 @@ const CONFIG = {
       }, 900);
     });
   }
+  /* The old root-scoped worker owned the previous push subscription. On start,
+     if permission is already granted but the new /manager registration has no
+     subscription (the common case after the URL change), subscribe again and
+     save the new endpoint. The Settings screen still owns the permission-request
+     flow for the case permission is not granted yet (DB.enablePush). */
+  var swRegistrationPromise = null;
+  function managerRegistration() {
+    if (!('serviceWorker' in navigator)) return Promise.resolve(null);
+    if (!swRegistrationPromise) {
+      swRegistrationPromise = navigator.serviceWorker.register('/sw.js', { scope: '/manager' })
+        .catch(function (err) { console.warn('service worker', err); return null; });
+    }
+    return swRegistrationPromise;
+  }
+  function whenActive(reg) {
+    if (!reg) return Promise.resolve(null);
+    if (reg.active) return Promise.resolve(reg);
+    var worker = reg.installing || reg.waiting;
+    if (!worker) return Promise.resolve(reg);
+    return new Promise(function (resolve) {
+      worker.addEventListener('statechange', function () {
+        if (worker.state === 'activated') resolve(reg);
+      });
+    });
+  }
   function syncPush() {
     if (!DB.pushSupported() || DB.pushPermission() !== 'granted') return;
-    DB.syncPushSubscription().catch(function () {});
+    managerRegistration().then(whenActive).then(function (reg) {
+      if (!reg) return null;
+      return reg.pushManager.getSubscription().then(function (sub) {
+        if (!sub) return DB.syncPushSubscription(reg);
+        return null;
+      });
+    }).catch(function (err) { console.warn('push resubscribe', err); });
   }
 
   document.addEventListener('visibilitychange', function () {
@@ -350,7 +381,7 @@ const CONFIG = {
       var data = event.data || {};
       if (data.type === 'dium:deep-link' && data.url) applyDeepLink(readDeepLink(data.url));
     });
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (err) { console.warn('service worker', err); }); });
+    window.addEventListener('load', function () { managerRegistration(); });
   }
   window.addEventListener('hashchange', function () {
     if (!App.user || !started || !window.Screens) return;

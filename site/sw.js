@@ -1,21 +1,23 @@
-/* sw.js — dium manager PWA service worker.
+/* sw.js — dium manager PWA service worker (manager scope only).
+   The app is registered with { scope: '/manager' }; the public storefront (/)
+   and the public order tracker (/track) are deliberately NOT controlled.
    Static shell: cache-first (revalidated in background).
    Supabase/API calls: never cached (always network, never POST).
    Version the CACHE name on every deploy that changes static files. */
 'use strict';
 
-var CACHE = 'dium-v10';
+var CACHE = 'dium-v11';
 var VAPID_PUBLIC_KEY = 'BFNDjF5teiYudEl2RKonOFcauX0Mv-HJ1h1wREiEmPGuA_IPYC3OOYV8l1kuUvuKiSTttEuTH0J22r1ss3gu-j0';
+/* The manager clean URL — never '/manager.html': a 308-redirected response
+   must never be served to a navigation (browsers reject redirected results). */
+var MANAGER_URL = '/manager';
 var SHELL = [
-  './index.html',
-  './track.html',
+  MANAGER_URL,
   './style.css',
-  './track.css',
   './calc.js',
   './brands.js',
   './icons.js',
   './ui.js',
-  './track.js',
   './db.js',
   './postimport.js',
   './screens.js',
@@ -29,6 +31,11 @@ var SHELL = [
   './assets/icons/icon-512.png',
   './assets/fonts/Vazirmatn[wght].woff2'
 ];
+
+/** The tracker and the storefront are outside this worker's scope. */
+function inManagerScope(pathname) {
+  return pathname === '/manager' || pathname.indexOf('/manager/') === 0;
+}
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -44,9 +51,19 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
+      /* drop every old dium-* shell; keep only the current cache */
       return Promise.all(keys.map(function (k) {
-        return k === CACHE ? null : caches.delete(k);
+        if (k !== CACHE && k.indexOf('dium-') === 0) return caches.delete(k);
+        return null;
       }));
+    }).then(function () {
+      /* Legacy installs registered this script at the site root. The manager
+         now registers the same script at '/manager'; a root registration must
+         unregister itself so it never controls the storefront or tracker. */
+      var path = '';
+      try { path = new URL(self.registration.scope).pathname; } catch (e) { path = self.registration.scope || ''; }
+      if (path === '/') return self.registration.unregister();
+      return null;
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -69,10 +86,10 @@ self.addEventListener('fetch', function (event) {
   }
 
   /* navigations: network first so a new deploy is picked up immediately.
-     Each navigation is cached under its OWN URL (not a fixed ./index.html
-     key) so an offline visit to ./track.html serves track.html and never
-     falls back to the admin app. */
+     Only /manager navigations are handled; anything else is left to the
+     browser so the storefront and the tracker are never served a cached app. */
   if (req.mode === 'navigate') {
+    if (!inManagerScope(url.pathname)) return;
     event.respondWith(
       fetch(req).then(function (res) {
         if (res && res.ok) {
@@ -83,8 +100,7 @@ self.addEventListener('fetch', function (event) {
       }).catch(function () {
         return caches.match(req).then(function (hit) {
           if (hit) return hit;
-          /* unknown paths keep the old behaviour: show the app */
-          return caches.match('./index.html').then(function (app) {
+          return caches.match(MANAGER_URL).then(function (app) {
             return app || offlineFallback();
           });
         });
@@ -126,19 +142,24 @@ self.addEventListener('push', function (event) {
     dir: 'rtl',
     icon: 'assets/icons/icon-192.png',
     badge: 'assets/icons/icon-192.png',
-    data: { url: data.url || './' }
+    data: { url: data.url || MANAGER_URL }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  var url = (event.notification.data && event.notification.data.url) || './';
+  var url = (event.notification.data && event.notification.data.url) || MANAGER_URL;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
       for (var i = 0; i < list.length; i++) {
         var c = list[i];
-        if (c.url && 'focus' in c) {
+        var pathname = '';
+        try { pathname = new URL(c.url).pathname; } catch (e) { pathname = c.url || ''; }
+        /* ONLY reuse a manager window. A storefront or tracker tab must never
+           receive the deep-link postMessage (and must not be navigated away). */
+        if (!inManagerScope(pathname)) continue;
+        if ('focus' in c) {
           c.focus();
           /* Reuse the open app without a full reload: app.js applies the
              ?view=&order= route from this message. */

@@ -1961,8 +1961,7 @@
     return E('section', { class: 'stack' }, E('p', { class: 'inset-list__title', text: title }), E('div', { class: 'inset-list', style: 'padding:16px' }, E('div', { class: 'stack' }, children)));
   }
   function trackingLinkBox() {
-    var base = location.origin + location.pathname.replace(/index\.html?$/i, ''); if (!/\/$/.test(base)) base += '/';
-    var url = base + 'track.html';
+    var url = location.origin + '/track';
     return E('div', { class: 'stack' }, E('input', { class: 'field__input ltr', value: url, readonly: true, dir: 'ltr' }), btn('کپی لینک', { cls: 'btn--secondary btn--sm', icon: 'copy', onClick: function () { UI.copyText(url); } }));
   }
 

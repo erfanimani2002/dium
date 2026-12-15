@@ -22,11 +22,12 @@ Stack (unchanged from the original, deliberately):
 |---|---|
 | Frontend | Vanilla HTML / CSS / classic JavaScript (**no** framework, **no** build step, **no** bundler, **no** npm runtime dependency) |
 | Backend | Supabase — Postgres + RLS + Realtime + Edge Functions (Deno) |
-| Offline | `sw.js` service worker, `manifest.json` PWA |
+| Offline | `site/sw.js` service worker (scope `/manager`), `site/manifest.json` PWA |
 | Tests | `tests.html` (browser), `tools/*.mjs` (Node), `deno test` (Edge Functions), `tests/*.sql` on PGlite |
 
-Scripts are loaded with `<script src="…">`, **never** `type="module"`, so pages also work
-when opened directly from `file://`.
+Scripts are loaded with `<script src="…">`, **never** `type="module"`. `tests.html` and the
+pure helpers still work from `file://`; the admin app does **not** — `/manager` relies on
+the service worker and the Vercel clean URLs (see §5.1).
 
 ---
 
@@ -273,7 +274,7 @@ These override the original Delsana spec wherever they conflict.
      محصول/سفارش/بازه).
    - `حساب‌ها` keeps only cash-flow buckets: پول هنوز نرسیده · در انتظار تسویه اسنپ‌پی ·
      آماده ارسال · منتظر کد رهگیری.
-8. **Preserved from the original:** public tracking page (`track.html`), post-office PDF
+8. **Preserved from the original:** public tracking page (`site/track.html` at `/track`), post-office PDF
    barcode import, customer-text paste parser, pinning, status state machine, tracking
    with later-arriving codes, CSV exports, order edit/delete/restore + audit log (now
    available to every login), realtime + polling, offline shell, Web Push, Telegram
@@ -328,24 +329,27 @@ the SQL `round(x / step) * step`.
 AGENTS.md            this file — read first
 README.md            setup, upgrade, testing (English)
 CHANGELOG.md         released + unreleased entries (English)
-index.html           app shell
-style.css            design system built from the tokens in §2
-calc.js              pure money + profit maths (single source of truth, browser)
-brands.js            pure brand helpers (name key, labels, strip, suggestions, collation)
-ui.js                DOM, formatting, toasts, dialogs, dictionaries, CSV, theme
-db.js                Supabase data layer (queries, RPCs, realtime, push)
-parse-customer.js    pure pasted-text → customer fields
-postimport.js        pure post-PDF barcode parsing + matching
-screens.js           the 8 screens
-app.js               CONFIG, auth, navigation, realtime, deep links, SW, boot
-track.html/.css/.js  public customer tracking page (no admin code, no login)
-sw.js, manifest.json PWA
-assets/              fonts, logos, pattern, icons (copied from ref/brand-kit)
-lib/pdfjs/           vendored pdf.js
+site/index.html      public storefront at "/" (temporary coming-soon + legacy bridges)
+site/manager.html    admin app shell at "/manager"
+site/style.css       design system built from the tokens in §2
+site/calc.js         pure money + profit maths (single source of truth, browser)
+site/brands.js       pure brand helpers (name key, labels, strip, suggestions, collation)
+site/ui.js           DOM, formatting, toasts, dialogs, dictionaries, CSV, theme
+site/db.js           Supabase data layer (queries, RPCs, realtime, push)
+site/parse-customer.js pure pasted-text → customer fields
+site/postimport.js   pure post-PDF barcode parsing + matching
+site/screens.js      the 8 screens
+site/app.js          CONFIG, auth, navigation, realtime, deep links, SW, boot
+site/track.html/.css/.js public customer tracking page at "/track"
+site/sw.js, site/manifest.json PWA, service-worker scope "/manager"
+site/assets/         fonts, logos, pattern, icons (copied from ref/brand-kit)
+site/lib/pdfjs/      vendored pdf.js
+vercel.json          outputDirectory "site", cleanUrls, trailingSlash false, headers
 setup.sql            full schema for a fresh database
 tests/*.sql          SQL suites (run on PGlite, transactional + rollback)
-tests.html           browser test page
-tools/               Node runners, Telegram mock harness, icon generator
+tests.html           browser test page (loads site/*.js; still works from file://)
+tools/               Node runners (app files under site/), Telegram mock, icon generator,
+                     serve-site.mjs (local clean-URL preview)
 supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, _shared
 ```
 
@@ -366,6 +370,38 @@ supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, _share
   recalculate money or rewrite a historical order line in a migration.
 - The service worker **cache name must be bumped** (`sw.js`) on every deploy that
   changes a static file.
+
+### 5.1 Deployed layout (Vercel)
+
+Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: true`,
+`trailingSlash: false`). The public URL map is:
+
+| URL | Source | Notes |
+|---|---|---|
+| `/` | `site/index.html` | public coming-soon; bridges old `/?view=…` links to `/manager` |
+| `/manager` | `site/manager.html` | the admin PWA; service-worker scope `"/manager"` |
+| `/track` | `site/track.html` | public tracker; never controlled by the service worker |
+
+Conventions:
+
+- **Never ship a `.html` URL.** Link to `/manager` and `/track`; `/manager.html`,
+  `/track.html` and `/index.html` are 308 redirects. The service worker must cache and
+  fall back to `"/manager"`, never `"/manager.html"` (a redirected response cannot answer
+  a navigation).
+- The worker is registered as `register('/sw.js', { scope: '/manager' })`. It must not
+  answer navigations outside `/manager`, and `notificationclick` may reuse only a window
+  whose pathname starts with `/manager`.
+- Keep page asset paths **relative** (`style.css`, `assets/…`, `lib/…`): the clean URL has
+  no directory part, so they resolve from the site root.
+- Move a file into `site/` only if a shipped page references it (derive the list from the
+  pages' `<script>`/`<link>`/`url()` references and the SW `SHELL`). Dev pages
+  (`tests.html`, `ui-kit.html`, `_preview.html`), SQL, tools and docs stay outside `site/`
+  and point at `site/…` paths.
+- `file://` is not a supported way to open `manager.html`: the service worker, the
+  manifest scope and the clean URLs assume http(s). Use `node tools/serve-site.mjs`.
+- `APP_URL` (Edge Functions secret) is the site **origin only** — no path, no trailing
+  slash. `format.ts:appUrl()` appends `/manager?view=…` and strips an accidental
+  `/manager`, so it is idempotent and can never produce `/manager/manager`.
 
 ---
 

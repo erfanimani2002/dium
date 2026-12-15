@@ -18,7 +18,7 @@ function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-      if (p === '/') p = '/index.html';
+      if (p === '/') p = '/site/manager.html';
       const file = path.join(ROOT, p);
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404); res.end('not found'); return;
@@ -48,12 +48,12 @@ const VIEWS = ['products', 'inventory', 'neworder', 'orders', 'accounting', 'set
 function appPreset() {
   const shots = [];
   for (const v of VIEWS) {
-    shots.push({ name: `app/390-dark-${v}`, path: '/index.html', w: 390, h: 844, theme: 'dark', eval: `window.Screens&&Screens.show('${v}')` });
-    shots.push({ name: `app/1440-dark-${v}`, path: '/index.html', w: 1440, h: 900, theme: 'dark', eval: `window.Screens&&Screens.show('${v}')` });
+    shots.push({ name: `app/390-dark-${v}`, path: '/site/manager.html', w: 390, h: 844, theme: 'dark', eval: `window.Screens&&Screens.show('${v}')` });
+    shots.push({ name: `app/1440-dark-${v}`, path: '/site/manager.html', w: 1440, h: 900, theme: 'dark', eval: `window.Screens&&Screens.show('${v}')` });
   }
-  shots.push({ name: 'app/390-light-products', path: '/index.html', w: 390, h: 844, theme: 'light', eval: "window.Screens&&Screens.show('products')" });
-  shots.push({ name: 'app/1440-light-accounting', path: '/index.html', w: 1440, h: 900, theme: 'light', eval: "window.Screens&&Screens.show('accounting')" });
-  shots.push({ name: 'app/390-dark-orders-customers', path: '/index.html', w: 390, h: 844, theme: 'dark', eval: "Screens.state.ordersTab='customers';window.Screens&&Screens.show('orders')" });
+  shots.push({ name: 'app/390-light-products', path: '/site/manager.html', w: 390, h: 844, theme: 'light', eval: "window.Screens&&Screens.show('products')" });
+  shots.push({ name: 'app/1440-light-accounting', path: '/site/manager.html', w: 1440, h: 900, theme: 'light', eval: "window.Screens&&Screens.show('accounting')" });
+  shots.push({ name: 'app/390-dark-orders-customers', path: '/site/manager.html', w: 390, h: 844, theme: 'dark', eval: "Screens.state.ordersTab='customers';window.Screens&&Screens.show('orders')" });
   return shots;
 }
 
@@ -72,11 +72,11 @@ const PRESETS = {
 };
 function trackPreset() {
   return [
-    { name: 'track/390-dark-form', path: '/track.html', w: 390, h: 900, theme: 'dark' },
-    { name: 'track/390-dark-results', path: '/track.html', w: 390, h: 1500, theme: 'dark', eval: TRACK_SUBMIT },
-    { name: 'track/390-light-results', path: '/track.html', w: 390, h: 1500, theme: 'light', eval: TRACK_SUBMIT },
-    { name: 'track/1440-dark-results', path: '/track.html', w: 1440, h: 1000, theme: 'dark', eval: TRACK_SUBMIT },
-    { name: 'track/390-dark-notfound', path: '/track.html', w: 390, h: 900, theme: 'dark', eval: "window.__trackMode='not_found';" + TRACK_SUBMIT }
+    { name: 'track/390-dark-form', path: '/site/track.html', w: 390, h: 900, theme: 'dark' },
+    { name: 'track/390-dark-results', path: '/site/track.html', w: 390, h: 1500, theme: 'dark', eval: TRACK_SUBMIT },
+    { name: 'track/390-light-results', path: '/site/track.html', w: 390, h: 1500, theme: 'light', eval: TRACK_SUBMIT },
+    { name: 'track/1440-dark-results', path: '/site/track.html', w: 1440, h: 1000, theme: 'dark', eval: TRACK_SUBMIT },
+    { name: 'track/390-dark-notfound', path: '/site/track.html', w: 390, h: 900, theme: 'dark', eval: "window.__trackMode='not_found';" + TRACK_SUBMIT }
   ];
 }
 function trackMockSource() {

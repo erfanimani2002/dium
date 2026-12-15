@@ -515,9 +515,11 @@
     });
   }
 
-  DB.syncPushSubscription = async function () {
+  DB.syncPushSubscription = async function (registration) {
     if (!DB.pushSupported() || DB.pushPermission() !== 'granted') return null;
-    var reg = await navigator.serviceWorker.ready;
+    /* pass the new /manager registration explicitly after a scope change;
+       the Settings flow still falls back to the page's ready registration */
+    var reg = registration || await navigator.serviceWorker.ready;
     var sub = await reg.pushManager.getSubscription();
     if (!sub) {
       var key = DB.vapidKey();

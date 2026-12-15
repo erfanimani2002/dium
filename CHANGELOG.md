@@ -1,3 +1,37 @@
+## url-structure / 2026-12-15 — three public routes; every admin URL moved
+
+The single-page deployment is split into a storefront, the manager and the public
+tracker, and only `site/` is published.
+
+- URLs: `/` = storefront (a temporary branded «coming soon» page), `/manager` = the admin
+  app (was `/`), `/track` = the public tracker (was `/track.html`). `vercel.json` adds
+  `outputDirectory: "site"`, `cleanUrls: true` and `trailingSlash: false`, so `.html`
+  URLs and `/manager/` 308-redirect. No `.html` is visible to a user.
+- Layout: every shipped file moved into `site/` (`index.html` renamed `manager.html`,
+  relative layout kept); `tests.html`, `ui-kit.html`, `_preview.html`, SQL, tools and docs
+  stay outside `site/` and point at `site/…`. New `tools/serve-site.mjs` previews the
+  production routing locally.
+- `sw.js`: cache bumped to `dium-v11`; `SHELL` and the navigation fallback use `/manager`;
+  the tracker is out of `SHELL`; activate deletes old `dium-*` caches and a legacy root
+  registration unregisters itself; fetch ignores navigations outside `/manager`;
+  `notificationclick` reuses only a `/manager` window and never posts into a storefront or
+  tracker tab.
+- `app.js`: registers `/sw.js` with `scope: '/manager'`; on start, when permission is
+  already granted and the new registration has no subscription, it subscribes again and
+  saves it (`db.js` accepts the explicit registration). `manifest.json`:
+  `id`/`start_url`/`scope` = `/manager`, shortcuts moved.
+- `screens.js`: the tracking link is `location.origin + '/track'`.
+- Edge Functions: `format.ts:appUrl()` builds `${origin}/manager?view=…`, strips trailing
+  slashes and an accidental `/manager` (idempotent, never `/manager/manager`); `notify`
+  already used the helper and `test-notify` now uses the same one. `format.test.ts` covers
+  the new cases without changing the test count.
+- Docs: README URL map / local serving / `APP_URL` = origin only / migration notes;
+  AGENTS.md §5.1 deployed-layout conventions; `file://` is no longer supported for the
+  manager (the SW and clean URLs assume http(s)).
+- Migration: old `?view=…` links are bridged by the storefront to `/manager`; old
+  `/track.html` links 308; the manifest identity changed, so remove and re-add the
+  home-screen icon; re-enable notifications once.
+
 ## fix / 2026-12-15 — product form lost the brand on save
 
 Editing (or creating) a product and picking a brand — including the «افزودن برند جدید»

@@ -159,10 +159,17 @@ export function escapeHtml(s: string | null | undefined): string {
     .replace(/"/g, '&quot;');
 }
 
-/** `${APP_URL}/?view=orders&order=…` — never a trailing slash before `?`. */
-export function appUrl(baseUrl: string, view: 'orders' | 'products', orderId?: string | null): string {
-  const base = (baseUrl ?? '').replace(/\/+$/, '');
-  return orderId ? `${base}/?view=${view}&order=${orderId}` : `${base}/?view=${view}`;
+/** `${origin}/manager?view=orders&order=…` — APP_URL is the site ORIGIN only.
+ *  Trailing slashes and an accidental trailing `/manager` are stripped, so the
+ *  helper is idempotent and can never produce `/manager/manager`. */
+export function appUrl(baseUrl: string, view: string, orderId?: string | null): string {
+  const origin = (baseUrl ?? '')
+    .replace(/\/+$/, '')
+    .replace(/\/manager$/, '')
+    .replace(/\/+$/, '');
+  return orderId
+    ? `${origin}/manager?view=${view}&order=${orderId}`
+    : `${origin}/manager?view=${view}`;
 }
 
 export const NO_TRACKING = '⏳ هنوز ثبت نشده';
