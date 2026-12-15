@@ -941,10 +941,14 @@ declare
   r record;
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
-  if p_target = 'settled' then v_from := array['paid'];
-  elsif p_target = 'paid' then v_from := array['new','awaiting_snapp'];
-  else raise exception 'وضعیت مقصد نامعتبر است';
-  end if;
+  v_from := case p_target
+    when 'paid' then array['new','awaiting_snapp']
+    when 'settled' then array['paid']
+    when 'shipped' then array['settled']
+    when 'delivered' then array['shipped']
+    else null
+  end;
+  if v_from is null then raise exception 'وضعیت مقصد نامعتبر است'; end if;
 
   for r in
     select id from public.orders

@@ -996,7 +996,7 @@
       return;
     }
     var run = function (tracking) { DB.setStatus(o.id, target, tracking).then(function () { UI.toast('وضعیت به «' + UI.statusLabel(target) + '» تغییر کرد', 'ok'); reloadOrders().then(onChange); }).catch(function (e) { UI.toast(UI.errMessage(e), 'err'); }); };
-    if (target === 'shipped') UI.promptDialog({ title: 'ارسال سفارش', label: 'بارکد رهگیری پست (اختیاری)', value: o.tracking || '', dir: 'ltr' }).then(function (t) { if (t !== null) run(t); });
+    if (target === 'shipped') UI.prompt({ title: 'ارسال سفارش', label: 'بارکد رهگیری پست (اختیاری)', value: o.tracking || '', dir: 'ltr' }).then(function (t) { if (t !== null) run(t); });
     else UI.confirm('وضعیت سفارش «' + o.customer + '» به «' + UI.statusLabel(target) + '» تغییر کند؟').then(function (yes) { if (yes) run(); });
   }
 

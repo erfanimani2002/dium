@@ -586,7 +586,7 @@
     toEnDigits: toEnDigits, toFaDigits: toFaDigits, parseInt10: parseInt10, parseFloat10: parseFloat10,
     groupMoney: groupMoney, moneyInput: moneyInput, fmtMoney: fmtMoney, money: money,
     fmtDateTime: fmtDateTime, fmtDate: fmtDate, startOfDay: startOfDay, addDays: addDays, toLocalInputDate: toLocalInputDate,
-    toast: toast, sheet: sheet, confirm: confirmDialog, prompt: promptDialog, menu: menu,
+    toast: toast, sheet: sheet, confirm: confirmDialog, prompt: promptDialog, promptDialog: promptDialog, menu: menu,
     segmented: segmented, syncLens: syncLens,
     withBusy: withBusy, skeleton: skeleton, skeletons: skeleton, emptyState: emptyState, errorState: errorState,
     normalizePostal: normalizePostal, isValidPostal: isValidPostal, normalizePhone: normalizePhone, isValidPhone: isValidPhone,
