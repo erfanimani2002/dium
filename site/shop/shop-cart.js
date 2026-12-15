@@ -30,6 +30,7 @@
   }
 
   function paint() {
+    if (typeof document === 'undefined') return;
     var badge = document.getElementById('shop-cart-count');
     if (!badge) return;
     var n = count();
@@ -40,6 +41,12 @@
   root.ShopCart = {
     read: read,
     count: count,
+    subtotal: function (list) {
+      return (list || read()).reduce(function (sum, l) {
+        return sum + (Number(l.price) || 0) * (Number(l.qty) || 0);
+      }, 0);
+    },
+    replace: function (list) { write(list || []); },
     paint: paint,
     add: function (line) {
       var list = read();
@@ -57,6 +64,11 @@
         qty: Math.min(99, qty)
       });
       write(list);
+      try {
+        root.dispatchEvent(new root.CustomEvent('dium:cart-added', {
+          detail: { product_id: line.product_id, variant_id: line.variant_id || null }
+        }));
+      } catch (e) { /* CustomEvent unavailable */ }
       return read();
     },
     setQty: function (productId, variantId, qty) {

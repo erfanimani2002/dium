@@ -29,6 +29,7 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | `site/index.html` | Public storefront at `/` (a temporary branded «coming soon» page) |
 | `site/shop.html`, `site/shop/` | Public storefront at `/shop` (Phase 2: catalog, search/filter/sort, PDP shell, brands) |
 | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
+| `site/cart.html`, `site/wishlist.html` | Guest cart (revalidated against the server) and wishlist pages |
 | `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
@@ -144,6 +145,8 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | `/brand/:slug` | brand page shell | `site/brand.html` (rewrite) |
 | `/category/:slug` | category page shell | `site/category.html` (rewrite) |
 | `/brands` | all brands | `site/brands.html` |
+| `/cart` | guest cart | `site/cart.html` |
+| `/wishlist` | wishlist | `site/wishlist.html` |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -194,6 +197,10 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
 - Phase 2: `migrations/004_storefront_admin.sql` (Manager write RPCs for product
   storefront/media/categories/brand presentation + filtered `storefront_search` +
   `product-media` bucket) + `005_storefront_product_image.sql` (PDP primary image fix).
+- Phase 3: `migrations/006_storefront_settings.sql` (public `storefront_settings()` with
+  `post_fee` only). Cart/wishlist are guest localStorage; `/cart` revalidates lines via
+  `storefront_product` and shows the post estimate. **Checkout is Phase 4** — the cart's
+  «ادامه به پرداخت» explains that payment is not live yet.
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -660,7 +667,8 @@ Notes:
    `migrations/002_storefront_foundation.sql` (storefront sidecars + safe read RPCs) →
    `migrations/003_harden_public_table_grants.sql` (table-grant hardening) →
    `migrations/004_storefront_admin.sql` (Manager storefront writes + search + media bucket) →
-   `migrations/005_storefront_product_image.sql` (PDP image fix).
+   `migrations/005_storefront_product_image.sql` (PDP image fix) →
+   `migrations/006_storefront_settings.sql` (public post_fee only).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -731,6 +739,7 @@ Notes:
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
+| `node tests/shop-cart.test.js` | 18 checks: guest cart merge/quantity/subtotal/remove/replace + wishlist toggle/remove (localStorage stubs). |
 
 **Manual checklist — run once after every deploy**
 

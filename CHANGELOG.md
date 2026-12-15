@@ -1,3 +1,18 @@
+## storefront phase 3 / 2026-12-16 — guest cart, mini-cart and wishlist
+
+- `/cart`: reads the guest cart, revalidates every line against `storefront_product`
+  (removed/unpublished product, removed variant, price change, availability), lets the
+  user change quantity/remove/clear, and shows the subtotal + post estimate from the new
+  `storefront_settings()` RPC. «ادامه به پرداخت» is a notice until Phase 4.
+- Mini-cart drawer opens after any add-to-cart (`dium:cart-added`), with quantity/remove
+  controls, total and a link to `/cart`.
+- `/wishlist`: localStorage wishlist, wishlist buttons on cards and the PDP, remove/move
+  to cart (variant products route to the PDP).
+- Header cart/wishlist links now point at `/cart` and `/wishlist`.
+- `migrations/006_storefront_settings.sql` (+ `_down`) exposes only `post_fee`; applied to
+  staging and production after a backup.
+- Tests: SQL **23/23**, `tests/shop-cart.test.js` **18**, all other suites unchanged.
+
 ## storefront phase 2 / 2026-12-16 — catalog UI, search, PDP, Manager publish fields
 
 - Public storefront: `/shop` catalog (facets, header suggestions, brand/category/price/

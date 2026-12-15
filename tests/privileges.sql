@@ -22,6 +22,7 @@ begin
       ('anon',          'storefront_home()'),
       ('anon',          'storefront_product(text)'),
       ('anon',          'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
+      ('anon',          'storefront_settings()'),
       ('anon',          'track_orders(text,text)'),
 
       -- RLS helpers + every application RPC
@@ -73,6 +74,7 @@ begin
       ('authenticated', 'storefront_home()'),
       ('authenticated', 'storefront_product(text)'),
       ('authenticated', 'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
+      ('authenticated', 'storefront_settings()'),
       ('authenticated', 'add_product_media(uuid,text,text,text,integer)'),
       ('authenticated', 'archive_category(uuid,boolean)'),
       ('authenticated', 'delete_category(uuid)'),
@@ -104,6 +106,7 @@ begin
       ('service_role',  'storefront_home()'),
       ('service_role',  'storefront_product(text)'),
       ('service_role',  'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
+      ('service_role',  'storefront_settings()'),
       ('service_role',  'track_orders(text,text)')
   ),
   actual as (

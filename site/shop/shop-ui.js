@@ -31,21 +31,30 @@
     var image = item.image
       ? '<img src="' + esc(photo(item)) + '" alt="' + esc(item.name) + '" loading="lazy" width="400" height="400">'
       : '';
-    return '<a class="shop-card" href="/product/' + slug + '">' +
-      '<span class="shop-card__media">' + image + badge + '</span>' +
-      '<span class="shop-card__body">' +
-        '<span class="shop-card__brand">' + esc(item.brand || '') + '</span>' +
-        '<span class="shop-card__name">' + esc(item.name) + '</span>' +
-        '<span class="shop-card__price"><b>' + esc(price(item.price)) + '</b>' + compare + '</span>' +
-      '</span>' +
-      '<span class="shop-card__foot">' + pill + '<span class="shop-card__more">مشاهده</span></span>' +
-    '</a>';
+    return '<div class="shop-card">' +
+      '<a class="shop-card__link" href="/product/' + slug + '">' +
+        '<span class="shop-card__media">' + image + badge + '</span>' +
+        '<span class="shop-card__body">' +
+          '<span class="shop-card__brand">' + esc(item.brand || '') + '</span>' +
+          '<span class="shop-card__name">' + esc(item.name) + '</span>' +
+          '<span class="shop-card__price"><b>' + esc(price(item.price)) + '</b>' + compare + '</span>' +
+        '</span>' +
+        '<span class="shop-card__foot">' + pill + '<span class="shop-card__more">مشاهده</span></span>' +
+      '</a>' +
+      '<button type="button" class="shop-card__wish" data-wish="' + esc(item.id) + '"' +
+        ' data-wish-slug="' + esc(item.slug || '') + '" data-wish-name="' + esc(item.name) + '"' +
+        ' data-wish-price="' + esc(item.price) + '" data-wish-image="' + esc(item.image || '') + '"' +
+        ' aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-9.3A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.7C19 15.6 12 20 12 20Z"/></svg>' +
+      '</button>' +
+    '</div>';
   }
 
   function grid(items, host) {
     if (!host) return;
     if (!items || !items.length) { empty(host, 'محصولی برای نمایش نیست.'); return; }
     host.innerHTML = items.map(card).join('');
+    if (root.ShopWishlist) root.ShopWishlist.paint();
   }
 
   function empty(host, text) {

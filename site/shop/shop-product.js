@@ -105,6 +105,16 @@
     $('#pdp-add').addEventListener('click', add);
     $('#pdp-sticky-add').addEventListener('click', add);
     $('#pdp-share').addEventListener('click', function () { root.ShopUI.share(p); });
+    var wishBtn = $('#pdp-wishlist');
+    if (wishBtn) {
+      wishBtn.removeAttribute('data-soon');
+      wishBtn.setAttribute('data-wish', p.id);
+      wishBtn.setAttribute('data-wish-slug', p.slug || '');
+      wishBtn.setAttribute('data-wish-name', p.name);
+      wishBtn.setAttribute('data-wish-price', String(p.price));
+      wishBtn.setAttribute('data-wish-image', p.image || '');
+      if (root.ShopWishlist) root.ShopWishlist.paint();
+    }
 
     var buy = $('#pdp-buy'), sticky = $('#pdp-sticky');
     if (buy && sticky && 'IntersectionObserver' in root) {

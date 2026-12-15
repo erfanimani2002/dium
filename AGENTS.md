@@ -424,6 +424,11 @@ Conventions:
   compare-at price, gallery media, categories, details, SEO); Settings has
   «دسته‌بندی‌های فروشگاه»; the brand screen has «صفحه فروشگاه» (slug/description). Writes go
   through the `save_product_storefront` / media / category / brand RPCs (migration 004).
+- Cart/wishlist (Phase 3): `shop-cart.js` (`localStorage` `dium-shop-cart`),
+  `shop-wishlist.js` (`dium-shop-wishlist`), `shop-mini-cart.js` (drawer after an add),
+  `/cart` (`shop-cart-page.js`, revalidates lines via `storefront_product` and reads the
+  post fee from `storefront_settings`) and `/wishlist` (`shop-wishlist-page.js`). Checkout
+  is **Phase 4**; the cart's checkout button is a notice until then.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.

@@ -97,6 +97,10 @@ begin
   if jsonb_array_length(o->'categories') <> 1 or jsonb_array_length(o->'products') <> 1 then
     raise exception 'home wrong: %', o;
   end if;
+  o := public.storefront_settings();
+  if o is null or (o->>'post_fee') !~ '^[0-9]+$' then
+    raise exception 'storefront_settings post_fee invalid: %', o;
+  end if;
 
   -- an archived brand hides its products ------------------------------------
   update public.brands set archived = true where id = b;

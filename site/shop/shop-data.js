@@ -33,6 +33,7 @@
     home: function () { return rpc('storefront_home', {}); },
     catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
     search: function (params) { return rpc('storefront_search', params || {}); },
+    settings: function () { return rpc('storefront_settings', {}); },
     product: function (slug) { return rpc('storefront_product', { p_slug: slug }); },
     brands: function () { return rpc('storefront_brands', {}); },
     brand: function (slug) { return rpc('storefront_brand', { p_slug: slug }); },
