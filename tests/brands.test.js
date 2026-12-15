@@ -8,7 +8,7 @@
 // No dependencies, uses assert built-in.
 
 var assert = require('assert');
-var Brands = require('../brands.js');
+var Brands = require('../site/brands.js');
 
 var passed = 0;
 function eq(label, actual, expected) {

@@ -19,7 +19,7 @@ var fs = require('fs');
 var path = require('path');
 
 var root = path.resolve(__dirname, '..');
-var read = function (f) { return fs.readFileSync(path.join(root, f), 'utf8'); };
+var read = function (f) { return fs.readFileSync(path.join(root, 'site', f), 'utf8'); };
 var screens = read('screens.js');
 var css = read('style.css');
 

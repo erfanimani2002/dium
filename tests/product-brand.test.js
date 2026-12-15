@@ -14,13 +14,13 @@ var fs = require('fs');
 var path = require('path');
 
 var root = path.resolve(__dirname, '..');
-var Brands = require(path.join(root, 'brands.js'));
+var Brands = require(path.join(root, 'site', 'brands.js'));
 
 // db.js is a browser script: it ends with `})(window)`. Load it for real in
 // node by providing the globals it touches, then stub App.supabase.rpc.
 global.window = global;
 if (!global.navigator) global.navigator = { onLine: true, userAgent: 'node-test' };
-require(path.join(root, 'db.js'));
+require(path.join(root, 'site', 'db.js'));
 var DB = global.DB;
 var App = global.App;
 
@@ -114,12 +114,12 @@ async function saveFromForm(p, typed, brands) {
   eq('a different brand name does not clear the brand', r.p_clear_brand, false);
 
   /* ---------------------------------------------------- source-level guard -- */
-  var screens = fs.readFileSync(path.join(root, 'screens.js'), 'utf8');
+  var screens = fs.readFileSync(path.join(root, 'site', 'screens.js'), 'utf8');
   assert.ok(screens.indexOf('Brands.brandPlan(') !== -1,
     'screens.js product form must build the brand payload through Brands.brandPlan');
   assert.ok(screens.indexOf('p_brand_id') === -1 && screens.indexOf('p_clear_brand') === -1,
     'screens.js must not build the payload with the RPC p_* names');
-  var dbjs = fs.readFileSync(path.join(root, 'db.js'), 'utf8');
+  var dbjs = fs.readFileSync(path.join(root, 'site', 'db.js'), 'utf8');
   assert.ok(/p_brand_id:\s*p\.brand_id\s*\|\|\s*null/.test(dbjs) &&
             /p_clear_brand:\s*!!p\.clear_brand/.test(dbjs),
     'DB.saveProduct must map brand_id / clear_brand to the RPC parameters');

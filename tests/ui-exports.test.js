@@ -14,7 +14,7 @@ var path = require('path');
 
 var root = path.resolve(__dirname, '..');
 
-var ui = fs.readFileSync(path.join(root, 'ui.js'), 'utf8');
+var ui = fs.readFileSync(path.join(root, 'site', 'ui.js'), 'utf8');
 var block = ui.match(/root\.UI\s*=\s*\{([\s\S]*?)\n\s*\};/);
 assert.ok(block, 'could not find the `root.UI = { … }` export block in ui.js');
 
@@ -26,7 +26,7 @@ for (var am of ui.matchAll(/UI\.([A-Za-z_$][\w$]*)\s*=/g)) exported.add(am[1]);
 var files = ['app.js', 'calc.js', 'db.js', 'postimport.js', 'screens.js', 'track.js', 'ui.js'];
 var missing = new Map();
 for (var f of files) {
-  var file = path.join(root, f);
+  var file = path.join(root, 'site', f);
   if (!fs.existsSync(file)) continue;
   var src = fs.readFileSync(file, 'utf8');
   for (var um of src.matchAll(/\bUI\.([A-Za-z_$][\w$]*)/g)) {
