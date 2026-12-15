@@ -3,9 +3,9 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/product/:slug", "destination": "/product" },
-    { "source": "/brand/:slug", "destination": "/brand" },
-    { "source": "/category/:slug", "destination": "/category" }
+    { "source": "/product/(.*)", "destination": "/product" },
+    { "source": "/brand/(.*)", "destination": "/brand" },
+    { "source": "/category/(.*)", "destination": "/category" }
   ],
   "headers": [
     {
