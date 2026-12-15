@@ -662,6 +662,21 @@ section('12) brands.js — name key, display names, suggestions, sorting');
     [{ name: 'ب', brand: 'ی' }, { name: 'الف', brand: 'ی' }, { name: 'ج', brand: '' }, { name: 'آ', brand: 'ا' }],
     (p) => p.brand, (p) => p.name);
   eq('brand then name with Persian collation', sorted.map((p) => p.name).join(','), 'آ,الف,ب,ج');
+
+  // the product form's brand payload keys (brand_id / clear_brand) — see tests/product-brand.test.js
+  const plan = (o) => JSON.stringify(Brands.brandPlan(o));
+  eq('brand form plan (new, no brand)', plan({ isNew: true, typed: '' }),
+     JSON.stringify({ brand_id: null, clear_brand: true }));
+  eq('brand form plan (new, typed brand)', plan({ isNew: true, typed: ' شارلوت ' }),
+     JSON.stringify({ resolve: 'شارلوت' }));
+  eq('brand form plan (brandless, empty)', plan({ isNew: false, typed: '', brand_id: null, brand_name: '' }),
+     JSON.stringify({ brand_id: null, clear_brand: false }));
+  eq('brand form plan (branded, empty clears)', plan({ isNew: false, typed: '', brand_id: 'b1', brand_name: 'شارلوت' }),
+     JSON.stringify({ brand_id: null, clear_brand: true }));
+  eq('brand form plan (untouched keeps brand)', plan({ isNew: false, typed: 'شارلوت', brand_id: 'b1', brand_name: 'شارلوت' }),
+     JSON.stringify({ brand_id: 'b1', clear_brand: false }));
+  eq('brand form plan (new name resolves)', plan({ isNew: false, typed: 'دیور', brand_id: null, brand_name: '' }),
+     JSON.stringify({ resolve: 'دیور' }));
 }
 
 /* ------------------------------------------------------------------ result */

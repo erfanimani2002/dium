@@ -1,3 +1,22 @@
+## fix / 2026-12-15 — product form lost the brand on save
+
+Editing (or creating) a product and picking a brand — including the «افزودن برند جدید»
+button — saved the product without its brand. The save handler in `screens.js` built the
+payload with the RPC's names (`p_brand_id`, `p_clear_brand`) while `DB.saveProduct()` reads
+`brand_id` / `clear_brand`, so the brand was always sent as `null` with `clear = false` and
+`save_product` kept the old (empty) brand.
+
+- `brands.js` — new pure helper `Brands.brandPlan({ isNew, typed, brand_id, brand_name })`
+  that returns the `DB.saveProduct()` payload (`brand_id` / `clear_brand`) or
+  `{ resolve: name }` when the typed name must be looked up/created.
+- `screens.js` — `openProduct()` now builds the payload through `Brands.brandPlan`; the
+  RPC `p_*` names live only inside `db.js`. New, kept, changed and cleared brands all work.
+- Tests — `tests/product-brand.test.js` (20 checks: `DB.saveProduct` key mapping, the
+  register-then-save flow, the whole form matrix, and a source guard that `screens.js`
+  never passes the RPC `p_*` names); `Brands.brandPlan` cases added to
+  `tests/brands.test.js` (51), `tools/run-tests.mjs` section 12 and `tests.html` section 12.
+- `sw.js` — cache bumped to `dium-v10` so installed PWAs pick up the fixed JS.
+
 ## brands / 2026-12 — brand as a first-class entity (برند)
 
 Products used to carry the brand inside their name («کانسیلر شارلوت»), which made

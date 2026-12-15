@@ -97,4 +97,31 @@ eq('sort by brand then name', sorted.map(function (p) { return p.brand + ':' + p
   ['ا:آ', 'ی:الف', 'ی:ب', ':' + 'ج']);
 eq('sort is stable for the caller (copy)', products.map(function (p) { return p.name; }).join(','), 'ب,الف,ج,آ');
 
+/* ------------------------------------------------- product form plan ------ */
+// The product form's brand field must hand DB.saveProduct() the payload keys
+// brand_id / clear_brand (not the RPC's p_* names — that mismatch left
+// "register a brand then save" products brandless).
+eq('plan new product without a brand', Brands.brandPlan({ isNew: true, typed: '' }),
+  { brand_id: null, clear_brand: true });
+eq('plan new product with a brand resolves it', Brands.brandPlan({ isNew: true, typed: ' شارلوت ' }),
+  { resolve: 'شارلوت' });
+eq('plan brandless product, empty field stays brandless',
+  Brands.brandPlan({ isNew: false, typed: '', brand_id: null, brand_name: '' }),
+  { brand_id: null, clear_brand: false });
+eq('plan branded product, empty field clears the brand',
+  Brands.brandPlan({ isNew: false, typed: '', brand_id: 'b1', brand_name: 'شارلوت' }),
+  { brand_id: null, clear_brand: true });
+eq('plan untouched existing brand is kept',
+  Brands.brandPlan({ isNew: false, typed: 'شارلوت', brand_id: 'b1', brand_name: 'شارلوت' }),
+  { brand_id: 'b1', clear_brand: false });
+eq('plan unchanged brand through ZWNJ is kept',
+  Brands.brandPlan({ isNew: false, typed: 'شار\u200Cلوت', brand_id: 'b1', brand_name: 'شارلوت' }),
+  { brand_id: 'b1', clear_brand: false });
+eq('plan brandless product with a new brand resolves it',
+  Brands.brandPlan({ isNew: false, typed: 'دیور', brand_id: null, brand_name: '' }),
+  { resolve: 'دیور' });
+eq('plan changing the brand resolves the new name',
+  Brands.brandPlan({ isNew: false, typed: 'دیور', brand_id: 'b1', brand_name: 'شارلوت' }),
+  { resolve: 'دیور' });
+
 console.log('\n' + passed + ' brand helper checks passed');

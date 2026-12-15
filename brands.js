@@ -157,6 +157,24 @@
     });
   }
 
+  /* Product-form brand field → the DB.saveProduct() payload keys
+     (brand_id / clear_brand, not the RPC's p_* names). Returns the payload
+     directly when the choice is known, or { resolve: <name> } when the typed
+     name still has to be looked up or created. */
+  function brandPlan(opts) {
+    opts = opts || {};
+    var typed = String(opts.typed == null ? '' : opts.typed).trim();
+    var currentId = opts.brand_id || null;
+    if (!typed) {
+      return currentId ? { brand_id: null, clear_brand: true }
+                       : { brand_id: null, clear_brand: !!opts.isNew };
+    }
+    if (!opts.isNew && currentId && nameKey(typed) === nameKey(opts.brand_name)) {
+      return { brand_id: currentId, clear_brand: false };
+    }
+    return { resolve: typed };
+  }
+
   var Brands = {
     nameKey: nameKey,
     displayName: displayName,
@@ -164,6 +182,7 @@
     itemLabel: itemLabel,
     stripBrand: stripBrand,
     suggestSplit: suggestSplit,
+    brandPlan: brandPlan,
     compareFa: compareFa,
     sortByBrandThenName: sortByBrandThenName
   };

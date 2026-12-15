@@ -539,19 +539,16 @@
               path = await DB.uploadProductPhoto(photo.file);
               fill.style.width = '100%';
             }
-            /* Resolve the brand before saving. Untouched keeps the current id;
-               an empty field clears it; a new name creates the brand inline. */
+            /* Resolve the brand before saving. An untouched existing brand is
+               kept; an empty field clears it; a new name creates the brand inline. */
             var typedBrand = brandInput.value.trim();
-            var brandPayload;
-            if (isNew) {
-              brandPayload = { p_brand_id: typedBrand ? await resolveBrand(typedBrand) : null, p_clear_brand: !typedBrand };
-            } else if (!typedBrand) {
-              brandPayload = { p_brand_id: null, p_clear_brand: !!p.brand_id };
-            } else if (p.brand_id && Brands.nameKey(typedBrand) === Brands.nameKey(brandNameOf(p))) {
-              brandPayload = { p_brand_id: p.brand_id, p_clear_brand: false };
-            } else {
-              brandPayload = { p_brand_id: await resolveBrand(typedBrand), p_clear_brand: false };
-            }
+            var plan = Brands.brandPlan({
+              isNew: isNew, typed: typedBrand,
+              brand_id: p ? p.brand_id : null, brand_name: brandNameOf(p)
+            });
+            var brandPayload = plan.resolve === undefined
+              ? plan
+              : { brand_id: await resolveBrand(plan.resolve), clear_brand: false };
             var id = await DB.saveProduct(Object.assign({
               id: p ? p.id : null, name: nm, photo_path: path, sale_price: saleVal, purchase_price: costVal,
               manual_unavailable: manual.checked, archived: archived.checked, sort_order: p ? p.sort_order : 0,

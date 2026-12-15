@@ -566,6 +566,15 @@
         [{ name: 'ب', brand: 'ی' }, { name: 'الف', brand: 'ی' }, { name: 'ج', brand: '' }, { name: 'آ', brand: 'ا' }],
         function (p) { return p.brand; }, function (p) { return p.name; });
       eq('ترتیب برند سپس نام', sorted.map(function (p) { return p.name; }).join(','), 'آ,الف,ب,ج');
+
+      /* payload فرم محصول برای DB.saveProduct: brand_id / clear_brand (نه نام‌های p_*) */
+      var plan = function (o) { return JSON.stringify(Brands.brandPlan(o)); };
+      ok('طرح برند: محصول جدید بدون برند', plan({ isNew: true, typed: '' }) === JSON.stringify({ brand_id: null, clear_brand: true }));
+      ok('طرح برند: محصول جدید با برند', plan({ isNew: true, typed: ' شارلوت ' }) === JSON.stringify({ resolve: 'شارلوت' }));
+      ok('طرح برند: بدون برند و خالی', plan({ isNew: false, typed: '', brand_id: null, brand_name: '' }) === JSON.stringify({ brand_id: null, clear_brand: false }));
+      ok('طرح برند: خالی کردن برند فعلی', plan({ isNew: false, typed: '', brand_id: 'b1', brand_name: 'شارلوت' }) === JSON.stringify({ brand_id: null, clear_brand: true }));
+      ok('طرح برند: حفظ برند فعلی', plan({ isNew: false, typed: 'شارلوت', brand_id: 'b1', brand_name: 'شارلوت' }) === JSON.stringify({ brand_id: 'b1', clear_brand: false }));
+      ok('طرح برند: نام جدید', plan({ isNew: false, typed: 'دیور', brand_id: null, brand_name: '' }) === JSON.stringify({ resolve: 'دیور' }));
     })();
 
     summary.className = 'chip ' + (failed ? 'bad' : 'ok');
