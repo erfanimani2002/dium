@@ -24,27 +24,34 @@
 </head>
 <body class="shop-body" data-shop-page="order">
 
+<div class="app-ambient" aria-hidden="true">
+  <span class="app-ambient__blob app-ambient__blob--1"></span>
+  <span class="app-ambient__blob app-ambient__blob--2"></span>
+  <span class="app-ambient__blob app-ambient__blob--3"></span>
+  <span class="app-ambient__blob app-ambient__blob--4"></span>
+</div>
+
 <a class="shop-skip" href="#shop-main" data-i18n="skip">رفتن به محتوا</a>
 
-<header class="shop-header" id="shop-header">
+<header class="shop-header glass glass--thin" id="shop-header">
   <div class="shop-header__top shop-container">
     <button class="shop-icon-btn" id="shop-menu-btn" type="button" aria-label="منو" aria-controls="shop-drawer" aria-expanded="false" data-i18n-aria="menu">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span class="icon-slot" data-shop-icon="menu" aria-hidden="true"></span>
     </button>
     <a class="shop-logo" href="/shop" aria-label="دیوم — فروشگاه">
       <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="150" height="40">
     </a>
     <form class="shop-search" id="shop-search" role="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <span class="icon-slot" data-shop-icon="search" aria-hidden="true"></span>
       <input type="search" name="q" autocomplete="off" placeholder="جست‌وجوی محصول یا برند…" aria-label="جست‌وجو" data-i18n-placeholder="searchPlaceholder">
       <div class="shop-suggest" id="shop-suggest" hidden></div>
     </form>
     <div class="shop-actions">
       <a class="shop-icon-btn" href="/wishlist" aria-label="علاقه‌مندی‌ها" data-i18n-aria="wishlist">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-9.3A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.7C19 15.6 12 20 12 20Z"/></svg>
+        <span class="icon-slot" data-shop-icon="heart" aria-hidden="true"></span>
       </a>
       <a class="shop-icon-btn shop-cart" href="/cart" aria-label="سبد خرید" data-i18n-aria="cart">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8h12l-1 11H7L6 8Z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>
+        <span class="icon-slot" data-shop-icon="cart" aria-hidden="true"></span>
         <span class="shop-cart-count" id="shop-cart-count" hidden>۰</span>
       </a>
     </div>
@@ -60,11 +67,11 @@
 </header>
 
 <div class="shop-scrim" id="shop-scrim" hidden></div>
-<aside class="shop-drawer" id="shop-drawer" hidden aria-label="منوی فروشگاه">
+<aside class="shop-drawer glass glass--thick" id="shop-drawer" hidden aria-label="منوی فروشگاه">
   <div class="shop-drawer__head">
     <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="130" height="34">
     <button class="shop-icon-btn" id="shop-drawer-close" type="button" aria-label="بستن" data-i18n-aria="close">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      <span class="icon-slot" data-shop-icon="close" aria-hidden="true"></span>
     </button>
   </div>
   <nav class="shop-drawer__nav" aria-label="منوی موبایل">
@@ -119,9 +126,11 @@
 <script src="/shop/shop-data.js"></script>
 <script src="/shop/shop-cart.js"></script>
 <script src="/shop/shop-wishlist.js"></script>
+<script src="/shop/shop-icons.js"></script>
 <script src="/shop/shop-ui.js"></script>
 <script src="/shop/shop-mini-cart.js"></script>
 <script src="/shop/shop.js"></script>
+<script src="/shop/shop-chrome.js"></script>
 <script src="/shop/shop-image.js"></script>
 <script src="/shop/shop-order.js"></script>
 </body>

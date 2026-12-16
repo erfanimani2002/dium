@@ -23,27 +23,34 @@
 </head>
 <body class="shop-body" data-shop-page="catalog">
 
+<div class="app-ambient" aria-hidden="true">
+  <span class="app-ambient__blob app-ambient__blob--1"></span>
+  <span class="app-ambient__blob app-ambient__blob--2"></span>
+  <span class="app-ambient__blob app-ambient__blob--3"></span>
+  <span class="app-ambient__blob app-ambient__blob--4"></span>
+</div>
+
 <a class="shop-skip" href="#shop-main" data-i18n="skip">رفتن به محتوا</a>
 
-<header class="shop-header" id="shop-header">
+<header class="shop-header glass glass--thin" id="shop-header">
   <div class="shop-header__top shop-container">
     <button class="shop-icon-btn" id="shop-menu-btn" type="button" aria-label="منو" aria-controls="shop-drawer" aria-expanded="false" data-i18n-aria="menu">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <span class="icon-slot" data-shop-icon="menu" aria-hidden="true"></span>
     </button>
     <a class="shop-logo" href="/shop" aria-label="دیوم — فروشگاه">
       <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="150" height="40">
     </a>
     <form class="shop-search" id="shop-search" role="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <span class="icon-slot" data-shop-icon="search" aria-hidden="true"></span>
       <input type="search" name="q" autocomplete="off" placeholder="جست‌وجوی محصول یا برند…" aria-label="جست‌وجو" data-i18n-placeholder="searchPlaceholder">
       <div class="shop-suggest" id="shop-suggest" hidden></div>
     </form>
     <div class="shop-actions">
       <a class="shop-icon-btn" href="/wishlist" aria-label="علاقه‌مندی‌ها" data-i18n-aria="wishlist">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-9.3A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.7C19 15.6 12 20 12 20Z"/></svg>
+        <span class="icon-slot" data-shop-icon="heart" aria-hidden="true"></span>
       </a>
       <a class="shop-icon-btn shop-cart" href="/cart" aria-label="سبد خرید" data-i18n-aria="cart">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8h12l-1 11H7L6 8Z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>
+        <span class="icon-slot" data-shop-icon="cart" aria-hidden="true"></span>
         <span class="shop-cart-count" id="shop-cart-count" hidden>۰</span>
       </a>
     </div>
@@ -59,11 +66,11 @@
 </header>
 
 <div class="shop-scrim" id="shop-scrim" hidden></div>
-<aside class="shop-drawer" id="shop-drawer" hidden aria-label="منوی فروشگاه">
+<aside class="shop-drawer glass glass--thick" id="shop-drawer" hidden aria-label="منوی فروشگاه">
   <div class="shop-drawer__head">
     <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="130" height="34">
     <button class="shop-icon-btn" id="shop-drawer-close" type="button" aria-label="بستن" data-i18n-aria="close">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      <span class="icon-slot" data-shop-icon="close" aria-hidden="true"></span>
     </button>
   </div>
   <nav class="shop-drawer__nav" aria-label="منوی موبایل">
@@ -79,17 +86,14 @@
 </aside>
 
 <main class="shop-main shop-container" id="shop-main">
-  <section class="shop-hero" aria-labelledby="shop-hero-title">
-    <div class="shop-hero__copy">
+  <header class="shop-page-head shop-page-head--catalog">
+    <div>
       <span class="shop-eyebrow">DIUM · SKINCARE</span>
-      <h1 class="shop-hero__title" id="shop-hero-title" data-i18n="heroTitle">مراقبت از پوست، با ظرافت</h1>
-      <p class="shop-hero__lede" data-i18n="heroLede">محصولات مراقبتی دیوم؛ انتخابی نرم و ساده برای هر روز.</p>
-      <a class="btn btn--primary btn--lg" href="#shop-products" data-i18n="heroCta">دیدن محصولات</a>
+      <h1>فروشگاه</h1>
+      <p data-i18n="heroLede">محصولات مراقبتی دیوم؛ انتخابی نرم و ساده برای هر روز.</p>
     </div>
-    <div class="shop-hero__art" aria-hidden="true">
-      <img src="/assets/logos/dium-tache-stacked.svg" alt="" width="280" height="112">
-    </div>
-  </section>
+    <span class="shop-count shop-count--lead" id="shop-count"></span>
+  </header>
 
   <section class="shop-section" aria-labelledby="shop-categories-title">
     <div class="shop-section__head">
@@ -98,7 +102,7 @@
     <div class="shop-cats" id="shop-categories"><div class="shop-empty">در حال بارگذاری…</div></div>
   </section>
 
-  <section class="shop-section" aria-labelledby="shop-brands-title">
+  <section class="shop-section shop-section--compact" aria-labelledby="shop-brands-title">
     <div class="shop-section__head">
       <h2 class="shop-section__title" id="shop-brands-title" data-i18n="brands">برندها</h2>
       <a class="shop-section__link" href="/brands">همهٔ برندها</a>
@@ -109,29 +113,45 @@
   <section class="shop-section" id="shop-products" aria-labelledby="shop-products-title">
     <div class="shop-section__head">
       <h2 class="shop-section__title" id="shop-products-title" data-i18n="products">محصولات</h2>
-      <span class="shop-count" id="shop-count"></span>
     </div>
-    <form class="shop-filters" id="shop-filters">
-      <input id="filter-q" type="search" placeholder="جست‌وجو در محصولات…" aria-label="جست‌وجو">
-      <select id="filter-brand" aria-label="برند"><option value="">همهٔ برندها</option></select>
-      <select id="filter-category" aria-label="دسته"><option value="">همهٔ دسته‌ها</option></select>
-      <select id="filter-sort" aria-label="ترتیب">
-        <option value="newest">جدیدترین</option>
-        <option value="price_asc">ارزان‌ترین</option>
-        <option value="price_desc">گران‌ترین</option>
-        <option value="best">پرفروش‌ترین</option>
-      </select>
-      <input id="filter-min" type="number" inputmode="numeric" placeholder="از قیمت" aria-label="از قیمت">
-      <input id="filter-max" type="number" inputmode="numeric" placeholder="تا قیمت" aria-label="تا قیمت">
-      <label class="shop-check"><input id="filter-available" type="checkbox"> فقط موجود</label>
-      <label class="shop-check"><input id="filter-discounted" type="checkbox"> فقط تخفیف‌دار</label>
-      <button type="button" class="btn btn--quiet btn--sm" id="filter-clear">پاک کردن</button>
-    </form>
-    <div class="shop-grid" id="shop-grid"></div>
-    <div class="shop-pagination" id="shop-pagination" hidden>
-      <button class="btn btn--secondary btn--sm" id="shop-prev" type="button">قبلی</button>
-      <span id="shop-page-info"></span>
-      <button class="btn btn--secondary btn--sm" id="shop-next" type="button">بعدی</button>
+    <div class="shop-filterbar" aria-label="فیلتر و مرتب‌سازی">
+      <button class="btn btn--secondary" id="shop-filter-open" type="button" aria-expanded="false" aria-controls="shop-filter-sheet">
+        <span class="icon-slot" data-shop-icon="filter" aria-hidden="true"></span>
+        فیلتر
+      </button>
+      <button class="btn btn--secondary" id="shop-sort-open" type="button" aria-expanded="false" aria-controls="shop-filter-sheet">
+        <span class="icon-slot" data-shop-icon="sort" aria-hidden="true"></span>
+        مرتب‌سازی
+      </button>
+    </div>
+    <div class="shop-catalog-layout">
+      <form class="shop-filters" id="shop-filters">
+        <input id="filter-q" type="search" placeholder="جست‌وجو در محصولات…" aria-label="جست‌وجو">
+        <select id="filter-brand" aria-label="برند"><option value="">همهٔ برندها</option></select>
+        <select id="filter-category" aria-label="دسته"><option value="">همهٔ دسته‌ها</option></select>
+        <div class="shop-sort-row">
+          <label for="filter-sort">ترتیب</label>
+          <select id="filter-sort" aria-label="ترتیب">
+            <option value="newest">جدیدترین</option>
+            <option value="price_asc">ارزان‌ترین</option>
+            <option value="price_desc">گران‌ترین</option>
+            <option value="best">پرفروش‌ترین</option>
+          </select>
+        </div>
+        <input id="filter-min" type="number" inputmode="numeric" placeholder="از قیمت" aria-label="از قیمت">
+        <input id="filter-max" type="number" inputmode="numeric" placeholder="تا قیمت" aria-label="تا قیمت">
+        <label class="shop-check"><input id="filter-available" type="checkbox"> فقط موجود</label>
+        <label class="shop-check"><input id="filter-discounted" type="checkbox"> فقط تخفیف‌دار</label>
+        <button type="button" class="btn btn--quiet btn--sm" id="filter-clear">پاک کردن</button>
+      </form>
+      <div class="shop-catalog-results">
+        <div class="shop-grid" id="shop-grid"></div>
+        <div class="shop-pagination" id="shop-pagination" hidden>
+          <button class="btn btn--secondary btn--sm" id="shop-prev" type="button">قبلی</button>
+          <span id="shop-page-info"></span>
+          <button class="btn btn--secondary btn--sm" id="shop-next" type="button">بعدی</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -176,9 +196,11 @@
 <script src="/shop/shop-data.js"></script>
 <script src="/shop/shop-cart.js"></script>
 <script src="/shop/shop-wishlist.js"></script>
+<script src="/shop/shop-icons.js"></script>
 <script src="/shop/shop-ui.js"></script>
 <script src="/shop/shop-mini-cart.js"></script>
 <script src="/shop/shop.js"></script>
+<script src="/shop/shop-chrome.js"></script>
 <script src="/shop/shop-catalog.js"></script>
 </body>
 </html>

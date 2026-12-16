@@ -61,11 +61,19 @@
       if (scrim) scrim.hidden = false;
       doc.documentElement.classList.add('shop-drawer-open');
       openBtn.setAttribute('aria-expanded', 'true');
+      var reveal = function () {
+        drawer.classList.add('is-open');
+        if (scrim) scrim.classList.add('is-open');
+      };
+      if (root.requestAnimationFrame) root.requestAnimationFrame(function () { root.requestAnimationFrame(reveal); });
+      else reveal();
       var first = focusables()[0];
       if (first) first.focus();
     }
 
     function close() {
+      drawer.classList.remove('is-open');
+      if (scrim) scrim.classList.remove('is-open');
       drawer.hidden = true;
       if (scrim) scrim.hidden = true;
       doc.documentElement.classList.remove('shop-drawer-open');
