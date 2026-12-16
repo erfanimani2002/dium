@@ -1305,3 +1305,7 @@
   /* five period options must fit a 320–360px screen without page scroll */
   .segmented > button { padding-inline: 9px; font-size: var(--fs-caption); }
 }
+
+/* storefront receipt thumbnail (Settings → پرداخت فروشگاه) */
+.receipt-link { display: inline-block; }
+.receipt-thumb { border-radius: var(--r-sm); border: 1px solid var(--line); object-fit: cover; background: var(--surface-2); }

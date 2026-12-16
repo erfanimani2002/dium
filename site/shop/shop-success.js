@@ -61,6 +61,8 @@
         (canSubmit
           ? '<div class="field"><label class="field__label" for="su-receipt">متن رسید (شماره پیگیری / ۴ رقم آخر کارت)</label>' +
             '<textarea class="field__input" id="su-receipt" rows="2"></textarea></div>' +
+            '<div class="field"><label class="field__label" for="su-receipt-file">یا تصویر رسید (JPG / PNG / WEBP، حداکثر ۳ مگابایت)</label>' +
+            '<input class="field__input" type="file" id="su-receipt-file" accept="image/jpeg,image/png,image/webp"></div>' +
             (state.error ? '<p class="field__error">' + esc(state.error) + '</p>' : '') +
             '<button type="button" class="btn btn--primary btn--lg" id="su-submit">ثبت رسید</button>'
           : (s.payment_status === 'awaiting_review' ? '<p class="field__hint">پس از بررسی فروشگاه، وضعیت به‌روزرسانی می‌شود.</p>' : '')) +
@@ -69,11 +71,20 @@
     if (copy) copy.addEventListener('click', function () { try { root.navigator.clipboard.writeText(s.public_code); root.ShopUI.toast('کد کپی شد'); } catch (e) { root.ShopUI.toast(s.public_code); } });
     var submit = $('#su-submit');
     if (submit) submit.addEventListener('click', function () {
+      var fileEl = $('#su-receipt-file');
+      var file = fileEl && fileEl.files && fileEl.files[0];
       var text = $('#su-receipt').value.trim();
-      if (!text) { state.error = 'متن رسید الزامی است.'; render(); return; }
+      if (!file && !text) { state.error = 'متن رسید یا تصویر رسید را وارد کنید.'; render(); return; }
       submit.disabled = true; submit.textContent = 'در حال ثبت…';
-      root.ShopDB.submitReceipt(state.code, state.phone, 'text', text, '').then(function (res) {
-        if (!res || !res.ok) { state.error = (res && res.status === 'pending') ? 'رسید قبلی در انتظار بررسی است.' : 'ثبت رسید ناموفق بود.'; render(); return; }
+      var p = file
+        ? root.ShopDB.submitReceiptImage(state.code, state.phone, file)
+        : root.ShopDB.submitReceipt(state.code, state.phone, 'text', text, '');
+      p.then(function (res) {
+        if (!res || !res.ok) {
+          state.error = (res && res.status === 'pending') ? 'رسید قبلی در انتظار بررسی است.'
+            : (res && res.message) ? res.message : 'ثبت رسید ناموفق بود.';
+          render(); return;
+        }
         state.error = ''; load();
       }).catch(function () { state.error = 'ثبت رسید ناموفق بود.'; render(); });
     });

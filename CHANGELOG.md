@@ -1,3 +1,21 @@
+## storefront phase 4b.2 / 2026-12-16 — image receipts
+
+- New Edge Function `storefront-receipt` (`--no-verify-jwt`, CORS answered in-function):
+  the page compresses the photo (`site/shop/shop-image.js`), posts base64, and the function
+  validates the order through `storefront_order_summary`, type-checks the bytes by magic
+  number and the 3 MB cap (`supabase/functions/_shared/receipt-image.ts`), uploads to the
+  private `order-receipts` bucket with the service role and records it via
+  `storefront_submit_receipt`; a failed submit removes the orphan object.
+- `/order/success`: the receipt form now accepts either text **or** an image (JPG/PNG/WEBP).
+- Manager → تنظیمات → «پرداخت فروشگاه»: an image receipt shows a thumbnail (a 1‑hour signed
+  URL through the new `DB.receiptUrl`; the bucket stays private).
+- No SQL change: `storefront_submit_receipt` already supported `kind='image'` and the bucket
+  was created by migration 007.
+- Tests: Deno **20** (new `receipt-image.test.ts`); the full upload was exercised end to end
+  against **staging** (real order → upload → `awaiting_review`, the object present and a
+  signed read), then the staging rows/object were removed. Production `storefront-receipt` is
+  deployed and answers the CORS preflight, `not_found` and bad-image cases.
+
 ## storefront phase 4b.1 / 2026-12-16 — discount codes
 
 - `migrations/008_storefront_discounts.sql` (+ `_down`): `discount_codes` (code, kind

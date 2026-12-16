@@ -45,6 +45,26 @@
         p_text: text || '', p_path: path || ''
       });
     },
+    /* The image goes through the storefront-receipt Edge Function (a guest has no
+       storage write). It compresses client-side first. */
+    submitReceiptImage: function (code, phone, file) {
+      if (!root.ShopImage) return Promise.reject(new Error('image helper missing'));
+      return root.ShopImage.compress(file).then(function (blob) {
+        return root.ShopImage.toBase64(blob);
+      }).then(function (base64) {
+        return fetch(cfg.supabaseUrl + '/functions/v1/storefront-receipt', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: cfg.supabaseAnonKey,
+            Authorization: 'Bearer ' + cfg.supabaseAnonKey
+          },
+          body: JSON.stringify({ code: code, phone: phone, image: base64 })
+        });
+      }).then(function (res) {
+        return res.json();
+      });
+    },
     product: function (slug) { return rpc('storefront_product', { p_slug: slug }); },
     brands: function () { return rpc('storefront_brands', {}); },
     brand: function (slug) { return rpc('storefront_brand', { p_slug: slug }); },

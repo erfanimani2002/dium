@@ -2112,6 +2112,15 @@
         if (!rows.length) { payList.appendChild(E('p', { class: 'muted small', text: 'پرداخت در انتظار بررسی نیست.' })); return; }
         rows.forEach(function (r) {
           var receipt = r.receipt || {};
+          var media = null;
+          if (receipt.kind === 'image' && receipt.path) {
+            var thumb = E('img', { class: 'receipt-thumb', alt: 'تصویر رسید', width: 120, height: 120 });
+            media = E('a', { class: 'receipt-link', href: '#', target: '_blank', rel: 'noopener' }, thumb);
+            DB.receiptUrl(receipt.path).then(function (u) { thumb.src = u; media.href = u; })
+              .catch(function () { media.replaceWith(E('p', { class: 'field__hint', text: 'تصویر رسید در دسترس نیست.' })); });
+          } else if (receipt.kind === 'text' && receipt.text) {
+            media = E('p', { class: 'small', text: 'متن رسید: ' + receipt.text });
+          }
           payList.appendChild(E('div', { class: 'card', style: 'padding:12px' },
             E('div', { class: 'cluster cluster--between' },
               E('div', { class: 'stack', style: 'gap:2px' },
@@ -2120,22 +2129,25 @@
               E('div', { class: 'cluster' },
                 btn('تأیید', { cls: 'btn--primary btn--sm', onClick: function (e) {
                   return UI.withBusy(e.currentTarget, async function () {
-                    await DB.reviewReceipt(r.order_id, true, '');
-                    UI.toast('پرداخت تأیید شد', 'ok');
-                    paintPending();
+                    try {
+                      await DB.reviewReceipt(r.order_id, true, '');
+                      UI.toast('پرداخت تأیید شد', 'ok');
+                      paintPending();
+                    } catch (err) { UI.toast(UI.errMessage(err), 'err'); }
                   });
                 } }),
                 btn('رد', { cls: 'btn--danger-quiet btn--sm', onClick: function (e) {
                   return UI.withBusy(e.currentTarget, async function () {
-                    var reason = await UI.prompt({ title: 'رد رسید', label: 'دلیل رد (برای مشتری نمایش داده می‌شود)' });
-                    if (reason == null || !reason.trim()) return;
-                    await DB.reviewReceipt(r.order_id, false, reason.trim());
-                    UI.toast('رسید رد شد', 'ok');
-                    paintPending();
+                    try {
+                      var reason = await UI.prompt({ title: 'رد رسید', label: 'دلیل رد (برای مشتری نمایش داده می‌شود)' });
+                      if (reason == null || !reason.trim()) return;
+                      await DB.reviewReceipt(r.order_id, false, reason.trim());
+                      UI.toast('رسید رد شد', 'ok');
+                      paintPending();
+                    } catch (err) { UI.toast(UI.errMessage(err), 'err'); }
                   });
                 } }))),
-            (receipt.kind === 'text' && receipt.text) ? E('p', { class: 'small', text: 'متن رسید: ' + receipt.text })
-              : (receipt.kind === 'image' ? E('p', { class: 'small', text: 'تصویر رسید ثبت شده است.' }) : null)));
+            media));
         });
       }).catch(function (e) { payList.appendChild(E('p', { class: 'muted small', text: UI.errMessage(e) })); });
     }

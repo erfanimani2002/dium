@@ -212,7 +212,11 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   the goods subtotal (`storefront_check_discount` previews it, `storefront_place_order` takes
   `p_discount_code` and re-resolves it server-side, reserving one use atomically). Cancel and
   expiry release the reservation. The owner manages codes in Manager → تنظیمات →
-  «کدهای تخفیف». Image receipts and the public-code tracker remain Phase 5.
+  «کدهای تخفیف». **Image receipts** use the `storefront-receipt` Edge Function
+  (`--no-verify-jwt`): the page compresses the photo (`shop-image.js`), posts base64, and the
+  function type-checks the bytes, uploads to the private `order-receipts` bucket with the
+  service role and records it; the Manager shows a signed URL. The public-code tracker
+  remains a later phase.
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -602,6 +606,7 @@ outside Iran and call Telegram normally. If Telegram is unreachable, orders stil
 ```bash
 supabase functions deploy telegram-webhook --no-verify-jwt   # Telegram calls this one
 supabase functions deploy send-invoice                        # JWT verification stays ON
+supabase functions deploy storefront-receipt --no-verify-jwt  # the public storefront calls this one
 ```
 
 Then register the webhook once (browser or curl), so Telegram forwards `/start`, `/stop` and
@@ -751,7 +756,7 @@ Notes:
 | Where | What |
 |-------|------|
 | `tests.html` in a browser | Money examples, rounding regressions, number parsing, post-list import fixtures, mixed payment (OWNER/M1–M9, error cases, 5,000-combo sweep, parity loop, `snappDeposit`, input parsing, reports identity), the admin client section ۶ (line-list totals, typed-«حذف» rule, snapshot override) and the `pageSplit` section ۷ (T1–T10, shape parity, a seeded 500-combo sweep). |
-| `deno test supabase/functions/_shared/format.test.ts` | 14 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`), the storefront `receipt_submitted` DM/push and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`). |
+| `deno test supabase/functions/_shared/` | 20 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`), the storefront `receipt_submitted` DM/push and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`) and the receipt image decoder (`sniffImageType` / `decodeBase64Image`, magic bytes + the 3 MB cap). |
 | `tests/mixed_payment.sql` in the SQL Editor | OWNER/M1–M9, all error cases, all 13 old examples and a 500-combo invariant sweep against `public.order_amounts` (no login needed; ends with `ALL PASSED`). |
 | `tests/admin_edit_delete.sql` in the SQL Editor | Admin RPCs on throw-away rows (rolled back): non-admin block on all 7 RPCs, delivered-order edit (2 cases + invariants), cash → mixed OWNER numbers, unknown-key rejection, delete (audit + `order_deleted` + pending processed), restore (same id, double-restore fails), product delete count + snapshots. Ends with `ALL PASSED`. |
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
@@ -836,6 +841,10 @@ Notes:
     سفارش‌ها with the code. A second use by the same phone is refused (per‑customer), a third
     by another phone hits the max‑uses limit; cancel an order that used the code and the code
     becomes usable again (used count drops).
+23. Storefront image receipt (Phase 4b): on `/order/success?code=…` choose a photo of the
+    transfer receipt (JPG/PNG/WEBP) and submit — it compresses in the browser, uploads through
+    `storefront-receipt`, and the owner sees a thumbnail under «پرداخت فروشگاه» (a signed URL;
+    the bucket is private). Approve/reject as with a text receipt.
 
 ---
 

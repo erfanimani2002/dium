@@ -713,6 +713,12 @@
   DB.archiveDiscountCode = function (id, archived) {
     return DB.rpc('archive_discount_code', { p_id: id, p_archived: archived !== false });
   };
+  DB.receiptUrl = async function (path) {
+    if (!App.supabase) throw new Error('اتصال به سرور برقرار نیست');
+    var res = await App.supabase.storage.from('order-receipts').createSignedUrl(path, 3600);
+    if (res.error) throw fail(res.error);
+    return res.data.signedUrl;
+  };
   DB.uploadProductMedia = async function (file) {
     if (!App.user) throw new Error('ابتدا وارد شوید');
     var packed = await compress(file, 1200, 1536 * 1024, 2 * 1024 * 1024);

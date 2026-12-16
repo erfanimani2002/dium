@@ -350,7 +350,7 @@ tests/*.sql          SQL suites (run on PGlite, transactional + rollback)
 tests.html           browser test page (loads site/*.js; still works from file://)
 tools/               Node runners (app files under site/), Telegram mock, icon generator,
                      serve-site.mjs (local clean-URL preview)
-supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, _shared
+supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, storefront-receipt, _shared
 ```
 
 - Indentation: **2 spaces**. No semicolon-free style — use semicolons, `var`/`function`
@@ -440,8 +440,13 @@ Conventions:
   the goods subtotal only; `storefront_check_discount` previews, `storefront_place_order`
   takes `p_discount_code` and re-resolves it, reserving one use atomically; cancel/expiry
   release it; the owner manages codes in Manager → تنظیمات → «کدهای تخفیف»
-  (`save_discount_code` / `archive_discount_code`). Image receipts and the public-code
-  tracker remain later phases.
+  (`save_discount_code` / `archive_discount_code`). **Image receipts** (Phase 4b): the page
+  compresses the photo (`shop-image.js`) and posts base64 to the `storefront-receipt` Edge
+  Function (`--no-verify-jwt`, CORS handled in-function), which validates the order through
+  `storefront_order_summary`, type-checks the bytes (`_shared/receipt-image.ts`), uploads to
+  the private `order-receipts` bucket with the service role and records it via
+  `storefront_submit_receipt`; the Manager reads it with a signed URL (`DB.receiptUrl`).
+  The public-code tracker remains a later phase.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
