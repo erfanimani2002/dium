@@ -104,9 +104,7 @@
     var brands = $('#shop-brands');
     if (brands) {
       brands.innerHTML = state.facets.brands.length
-        ? state.facets.brands.map(function (b) {
-            return '<a class="shop-brand-chip" href="/brand/' + encodeURIComponent(b.slug) + '">' + ShopUI.esc(b.name) + '</a>';
-          }).join('')
+        ? state.facets.brands.map(function (b) { return ShopUI.brandChip(b); }).join('')
         : '<div class="shop-empty">برندی ثبت نشده است.</div>';
     }
     syncControls();

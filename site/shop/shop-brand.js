@@ -14,9 +14,11 @@
 
   function renderBrands(host, list) {
     if (!list || !list.length) { notFound(host, 'برندی ثبت نشده است.'); return; }
-    host.innerHTML = '<div class="shop-brand-grid">' + list.map(function (b) {
+    host.innerHTML = '<header class="shop-page-head shop-page-head--catalog"><div>' +
+      '<span class="shop-eyebrow">DIUM · SKINCARE</span><h1>برندها</h1></div></header>' +
+      '<div class="shop-brand-grid">' + list.map(function (b) {
       return '<a class="shop-brand-card" href="/brand/' + encodeURIComponent(b.slug) + '">' +
-        (b.logo ? '<img src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name) + '" width="88" height="88" loading="lazy">' : '') +
+        (b.logo ? '<img src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name) + '" width="88" height="88" loading="lazy">' : '<span class="shop-brand-card__mark" aria-hidden="true">' + esc(String(b.name || '?').trim().charAt(0)) + '</span>') +
         '<b>' + esc(b.name) + '</b>' +
         (b.description ? '<span>' + esc(b.description) + '</span>' : '') +
       '</a>';

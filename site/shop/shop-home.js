@@ -21,9 +21,7 @@
     var host = $('#home-brands');
     if (!host) return;
     host.innerHTML = brands && brands.length
-      ? brands.map(function (b) {
-          return '<a class="shop-brand-chip" href="/brand/' + encodeURIComponent(b.slug) + '">' + esc(b.name) + '</a>';
-        }).join('')
+      ? brands.map(function (b) { return root.ShopUI.brandChip(b); }).join('')
       : '<div class="shop-empty">برندی ثبت نشده است.</div>';
   }
 

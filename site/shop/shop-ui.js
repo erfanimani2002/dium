@@ -1,5 +1,8 @@
 /* shop-ui.js — pure DOM/render helpers for the storefront: cards, grid,
-   gallery, variants, details, share and a small toast. No data fetching. */
+   gallery, variants, details, share and a small toast. No data fetching.
+   The markup is presentational only; every hook the other shop scripts use
+   (.shop-card*, data-wish*, #shop-gallery-main, .shop-gallery__thumb,
+   .shop-variant, .shop-details, .shop-empty) is preserved. */
 (function (root, doc) {
   'use strict';
 
@@ -10,6 +13,7 @@
   }
   function price(n) { return root.ShopI18n ? root.ShopI18n.money(n) : String(n); }
   function fa(n) { return root.ShopI18n ? root.ShopI18n.faNum(n) : String(n); }
+  function icon(name, opts) { return root.ShopIcons ? root.ShopIcons.svg(name, opts) : ''; }
 
   function discountPct(item) {
     var c = Number(item.compare_at), p = Number(item.price);
@@ -23,21 +27,21 @@
   function card(item) {
     var slug = encodeURIComponent(item.slug || '');
     var disc = discountPct(item);
-    var compare = item.compare_at ? '<span class="shop-card__compare">' + esc(price(item.compare_at)) + '</span>' : '';
+    var compare = item.compare_at ? '<span class="shop-card__compare shop-price__was">' + esc(price(item.compare_at)) + '</span>' : '';
     var badge = disc > 0 ? '<span class="shop-card__badge">٪' + esc(fa(disc)) + '</span>' : '';
     var pill = item.available
       ? '<span class="shop-pill shop-pill--in">موجود</span>'
       : '<span class="shop-pill shop-pill--out">ناموجود</span>';
     var image = item.image
       ? '<img src="' + esc(photo(item)) + '" alt="' + esc(item.name) + '" loading="lazy" width="400" height="400">'
-      : '';
+      : '<span class="shop-card__placeholder" aria-hidden="true"><img src="/assets/logos/dium-tache-icon.svg" alt="" width="120" height="120" loading="lazy"></span>';
     return '<div class="shop-card">' +
       '<a class="shop-card__link" href="/product/' + slug + '">' +
         '<span class="shop-card__media">' + image + badge + '</span>' +
         '<span class="shop-card__body">' +
           '<span class="shop-card__brand">' + esc(item.brand || '') + '</span>' +
           '<span class="shop-card__name">' + esc(item.name) + '</span>' +
-          '<span class="shop-card__price"><b>' + esc(price(item.price)) + '</b>' + compare + '</span>' +
+          '<span class="shop-card__price shop-price"><b class="shop-price__now">' + esc(price(item.price)) + '</b>' + compare + '</span>' +
         '</span>' +
         '<span class="shop-card__foot">' + pill + '<span class="shop-card__more">مشاهده</span></span>' +
       '</a>' +
@@ -45,7 +49,7 @@
         ' data-wish-slug="' + esc(item.slug || '') + '" data-wish-name="' + esc(item.name) + '"' +
         ' data-wish-price="' + esc(item.price) + '" data-wish-image="' + esc(item.image || '') + '"' +
         ' aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-9.3A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.7C19 15.6 12 20 12 20Z"/></svg>' +
+        icon('heart') +
       '</button>' +
     '</div>';
   }
@@ -58,10 +62,10 @@
   }
 
   function empty(host, text) {
-    if (host) host.innerHTML = '<div class="shop-empty">' + esc(text || 'موردی پیدا نشد.') + '</div>';
+    if (host) host.innerHTML = '<div class="shop-empty"><strong class="shop-empty__title">' + esc(text || 'موردی پیدا نشد.') + '</strong></div>';
   }
   function error(host, text) {
-    if (host) host.innerHTML = '<div class="shop-empty shop-empty--error">' + esc(text || 'خطا در دریافت اطلاعات.') + '</div>';
+    if (host) host.innerHTML = '<div class="shop-empty shop-empty--error"><strong class="shop-empty__title">' + esc(text || 'خطا در دریافت اطلاعات.') + '</strong></div>';
   }
   function skeleton(host, n) {
     if (!host) return;
@@ -71,6 +75,14 @@
     ).join('');
   }
 
+  function brandChip(b) {
+    var logo = b && b.logo
+      ? '<img class="shop-brand-chip__logo" src="' + esc(media(b.logo)) + '" alt="" width="40" height="40" loading="lazy">'
+      : '<span class="shop-brand-chip__mark" aria-hidden="true">' + esc(String((b && b.name) || '?').trim().charAt(0)) + '</span>';
+    return '<a class="shop-brand-chip" href="/brand/' + encodeURIComponent((b && b.slug) || '') + '">' +
+      logo + '<span>' + esc((b && b.name) || '') + '</span></a>';
+  }
+
   function gallery(product, host) {
     if (!host) return;
     var images = (product.images || []).slice();
@@ -78,33 +90,103 @@
     if (!images.length) { host.innerHTML = '<div class="shop-gallery__main shop-gallery__main--empty"></div>'; return; }
 
     function src(img) { return img.primary ? photo({ image: img.path }) : media(img.path); }
-    function mainHtml(img) {
+    function mainHtml(img, i) {
       if (img.kind === 'video') {
         return '<video controls playsinline preload="metadata" src="' + esc(src(img)) + '"></video>';
       }
-      return '<img src="' + esc(src(img)) + '" alt="' + esc(img.alt || product.name) + '" width="900" height="900">';
+      return '<img src="' + esc(src(img)) + '" alt="' + esc(img.alt || product.name) + '" width="900" height="900"' +
+        (i === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + '>';
+    }
+    function paint(i) {
+      var img = images[i] || images[0];
+      main.innerHTML = mainHtml(img, i);
+      var thumbs = host.querySelectorAll('.shop-gallery__thumb');
+      Array.prototype.forEach.call(thumbs, function (b) { b.classList.toggle('is-active', Number(b.dataset.index) === i); });
+      var dots = host.querySelectorAll('.shop-gallery__dot');
+      Array.prototype.forEach.call(dots, function (d) { d.classList.toggle('is-active', Number(d.dataset.index) === i); });
+      current = i;
     }
 
     host.innerHTML =
-      '<div class="shop-gallery__main" id="shop-gallery-main">' + mainHtml(images[0]) + '</div>' +
+      '<div class="shop-gallery__main" id="shop-gallery-main">' + mainHtml(images[0], 0) + '</div>' +
       (images.length > 1
         ? '<div class="shop-gallery__thumbs" role="list">' + images.map(function (img, i) {
             return '<button type="button" class="shop-gallery__thumb' + (i === 0 ? ' is-active' : '') +
               '" data-index="' + i + '" aria-label="تصویر ' + (i + 1) + '">' +
-              (img.kind === 'video' ? '<span class="shop-gallery__play">▶</span>' :
+              (img.kind === 'video' ? '<span class="shop-gallery__play">' + icon('image') + '</span>' :
                 '<img src="' + esc(src(img)) + '" alt="" width="120" height="120" loading="lazy">') +
               '</button>';
+          }).join('') + '</div>' +
+          '<div class="shop-gallery__dots" role="tablist" aria-label="تصاویر محصول">' + images.map(function (img, i) {
+            return '<button type="button" class="shop-gallery__dot' + (i === 0 ? ' is-active' : '') +
+              '" data-index="' + i + '" role="tab" aria-selected="' + (i === 0 ? 'true' : 'false') +
+              '" aria-label="تصویر ' + (i + 1) + '"></button>';
           }).join('') + '</div>'
         : '');
+
     var main = host.querySelector('#shop-gallery-main');
-    Array.prototype.forEach.call(host.querySelectorAll('.shop-gallery__thumb'), function (btn) {
-      btn.addEventListener('click', function () {
-        var img = images[Number(btn.dataset.index)] || images[0];
-        main.innerHTML = mainHtml(img);
-        Array.prototype.forEach.call(host.querySelectorAll('.shop-gallery__thumb'), function (b) {
-          b.classList.toggle('is-active', b === btn);
-        });
+    var current = 0;
+    Array.prototype.forEach.call(host.querySelectorAll('.shop-gallery__thumb, .shop-gallery__dot'), function (btn) {
+      btn.addEventListener('click', function () { paint(Number(btn.dataset.index) || 0); });
+    });
+
+    /* swipe on the main image (presentational) */
+    var startX = null;
+    main.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
+    main.addEventListener('touchend', function (e) {
+      if (startX == null) return;
+      var dx = e.changedTouches[0].clientX - startX;
+      startX = null;
+      if (Math.abs(dx) < 40) return;
+      var next = current + (dx < 0 ? 1 : -1);
+      paint(Math.max(0, Math.min(images.length - 1, next)));
+    }, { passive: true });
+
+    /* click-to-zoom lightbox (presentational; glass overlay) */
+    var lightbox = null;
+    var lastFocus = null;
+    function onLbKey(e) {
+      if (!lightbox) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); return; }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        var b = lightbox.querySelector('.shop-lightbox__close');
+        if (b) b.focus();
+      }
+    }
+    function closeLightbox() {
+      if (!lightbox) return;
+      var lb = lightbox;
+      lightbox = null;
+      lb.classList.remove('is-open');
+      doc.removeEventListener('keydown', onLbKey);
+      setTimeout(function () { if (lb.parentNode) lb.parentNode.removeChild(lb); }, 240);
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    function openLightbox(image, alt) {
+      if (lightbox) return;
+      lastFocus = doc.activeElement;
+      lightbox = doc.createElement('div');
+      lightbox.className = 'shop-lightbox';
+      lightbox.setAttribute('role', 'dialog');
+      lightbox.setAttribute('aria-modal', 'true');
+      lightbox.setAttribute('aria-label', 'نمایش تصویر');
+      lightbox.innerHTML = '<button type="button" class="shop-lightbox__close" aria-label="بستن">' + icon('close') + '</button>' +
+        '<img src="' + esc(image) + '" alt="' + esc(alt || '') + '">';
+      doc.body.appendChild(lightbox);
+      root.requestAnimationFrame(function () { lightbox.classList.add('is-open'); });
+      lightbox.addEventListener('click', function (e) {
+        if (e.target === lightbox || (e.target.closest && e.target.closest('.shop-lightbox__close'))) closeLightbox();
       });
+      doc.addEventListener('keydown', onLbKey);
+      var closeBtn = lightbox.querySelector('.shop-lightbox__close');
+      if (closeBtn) closeBtn.focus();
+    }
+    main.style.cursor = 'zoom-in';
+    main.addEventListener('click', function () {
+      var img = images[current];
+      if (!img || img.kind === 'video') return;
+      openLightbox(src(img), img.alt || product.name);
     });
   }
 
@@ -116,7 +198,7 @@
     host.innerHTML = '<span class="shop-variants__label">انتخاب نوع</span><div class="shop-variants__list">' +
       list.map(function (v) {
         return '<button type="button" class="shop-variant' + (v.available ? '' : ' is-disabled') +
-          '" data-variant="' + esc(v.id) + '"' + (v.available ? '' : ' disabled') + '>' +
+          '" data-variant="' + esc(v.id) + '" aria-pressed="false"' + (v.available ? '' : ' disabled') + '>' +
           (v.swatch_color ? '<span class="shop-variant__swatch" style="background:' + esc(v.swatch_color) + '"></span>' : '') +
           '<span>' + esc(v.name) + '</span></button>';
       }).join('') + '</div>';
@@ -124,7 +206,9 @@
       btn.addEventListener('click', function () {
         selected = list.filter(function (v) { return v.id === btn.dataset.variant; })[0] || null;
         Array.prototype.forEach.call(host.querySelectorAll('.shop-variant'), function (b) {
-          b.classList.toggle('is-active', b === btn);
+          var on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         if (onChange) onChange(selected);
       });
@@ -226,7 +310,7 @@
 
   root.ShopUI = {
     esc: esc, price: price, fa: fa, discountPct: discountPct,
-    card: card, grid: grid, empty: empty, error: error, skeleton: skeleton,
+    card: card, grid: grid, empty: empty, error: error, skeleton: skeleton, brandChip: brandChip,
     gallery: gallery, variants: variants, details: details, toast: toast, share: share,
     setMeta: setMeta, jsonLd: jsonLd
   };
