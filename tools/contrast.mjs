@@ -88,6 +88,48 @@ for (const [name, t] of Object.entries(themes)) {
   test(name, 'accent badge ink on fill', t.onAccent, t.accent, large);
 }
 
+/* ------------------------- storefront (light-only) explicit pairs -------- */
+/* The shop builds everything from the same tokens; these pairs cover the
+   storefront-specific surfaces and the worst-case ambient background under
+   glass. Keep them in sync with site/shop/shop.css. */
+{
+  const L = themes.light;
+  const creamHi = hex('#FFFDF0');
+  const blushInset = hex('#F6D8D6');
+  const pinkHi = hex('#F9E0E8');
+  const pink = hex('#F0C5D4');
+  const creamDeep = hex('#EADFB4');
+  const accentSoft = pillMix(L.accent, .16, L.surface);
+
+  test('light-shop', 'price on card surface', L.text, L.surface, body);
+  test('light-shop', 'price on raised surface', L.text, L.surfaceRaised, body);
+  test('light-shop', 'brand/caption muted on surface', L.textMuted, L.surface, body);
+  test('light-shop', 'hero title cocoa on cream-hi', hex('#604734'), creamHi, body);
+  test('light-shop', 'hero title cocoa on pink-hi', hex('#604734'), pinkHi, body);
+  test('light-shop', 'eyebrow cocoa on blush-hi', hex('#604734'), hex('#FCECEA'), body);
+  test('light-shop', 'discount pill cocoa on accent-soft', L.accentText, accentSoft, body);
+  test('light-shop', 'tab active text on accent lens', L.text, accentSoft, body);
+  test('light-shop', 'track/step muted on surface', L.textMuted, L.surface, body);
+  test('light-shop', 'field text on blush inset', L.text, blushInset, body);
+  test('light-shop', 'field label muted on surface', L.textMuted, L.surface, body);
+  test('light-shop', 'footer link muted on surface', L.textMuted, L.surface, body);
+
+  for (const [bk, under] of [['pink', pink], ['pink-hi', pinkHi], ['cream-deep', creamDeep], ['cream-hi', creamHi]]) {
+    for (const [layer, tint] of [['thin', rgba('#FFFDF0', .52)], ['tint', L.glassTint], ['thick', L.glassThick]]) {
+      const eff = over(tint, under);
+      test('light-shop', `tab text on glass-${layer} / ${bk}`, L.text, eff, body);
+      test('light-shop', `tab inactive on glass-${layer} / ${bk}`, L.textMuted, eff, body);
+      test('light-shop', `discount badge on glass-${layer} / ${bk}`, L.dangerText, eff, large);
+    }
+  }
+
+  test('light-shop', 'success pill', L.successText, pillMix(L.success, .16, L.surface), large);
+  test('light-shop', 'danger pill', L.dangerText, pillMix(L.danger, .14, L.surface), large);
+  test('light-shop', 'warning pill', L.warningText, pillMix(L.warning, .18, L.surface), large);
+  test('light-shop', 'info pill', L.infoText, pillMix(L.info, .16, L.surface), large);
+  test('light-shop', 'badge ink on accent', L.onAccent, L.accent, large);
+}
+
 let fails = 0;
 for (const r of rows) if (!r.ok) fails++;
 const pad = (s, n) => String(s).padEnd(n);

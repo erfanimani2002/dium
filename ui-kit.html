@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#33251B">
   <link rel="icon" href="site/assets/logos/dium-tache-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site/style.css">
+  <link rel="stylesheet" href="site/shop/shop.css">
 </head>
 <body>
   <!-- ambient background (fixed, non-scrolling) -->
@@ -367,6 +368,117 @@
       </div>
     </section>
 
+    <!-- ============ STOREFRONT components ============ -->
+    <section class="stack" id="storefront">
+      <h2 class="page-title" style="font-size:var(--fs-title)">فروشگاه — Storefront</h2>
+      <p class="page-lede">اجزای فروشگاه روی همان توکن‌ها، شعاع‌های هم‌مرکز و متریال شیشه‌ای ساخته شده‌اند. فروشگاه در نسخهٔ فعلی فقط روشن است؛ با دکمهٔ «روشن» بالای صفحه ببینید.</p>
+
+      <div class="cluster">
+        <button class="btn btn--primary">دکمهٔ اصلی</button>
+        <button class="btn btn--secondary">دکمهٔ ثانویه</button>
+        <button class="btn btn--quiet">آرام</button>
+        <button class="btn btn--danger-quiet">حذف</button>
+        <span class="shop-pill shop-pill--in">موجود</span>
+        <span class="shop-pill shop-pill--out">ناموجود</span>
+        <span class="shop-pill shop-pill--disc">٪۱۹</span>
+        <span class="shop-pill shop-pill--warn">در انتظار</span>
+      </div>
+
+      <div class="shop-chips">
+        <button class="shop-chip is-active" type="button">همه</button>
+        <button class="shop-chip" type="button">مراقبت از پوست</button>
+        <button class="shop-chip" type="button">آبرسانی</button>
+      </div>
+
+      <div class="grid grid--3">
+        <div class="shop-card">
+          <a class="shop-card__link" href="#storefront">
+            <span class="shop-card__media">
+              <img src="brand-kit/mockups/dium-tache-bottle.svg" alt="" width="400" height="400">
+              <span class="shop-card__badge">٪۱۹</span>
+            </span>
+            <span class="shop-card__body">
+              <span class="shop-card__brand">دیوم</span>
+              <span class="shop-card__name">سرم ویتامین C</span>
+              <span class="shop-card__price shop-price"><b class="shop-price__now">۸۹۰٬۰۰۰ تومان</b><span class="shop-card__compare shop-price__was">۱٬۱۰۰٬۰۰۰ تومان</span></span>
+            </span>
+            <span class="shop-card__foot"><span class="shop-pill shop-pill--in">موجود</span><span class="shop-card__more">مشاهده</span></span>
+          </a>
+          <button type="button" class="shop-card__wish" aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false"><span class="icon-slot" data-shop-icon="heart" aria-hidden="true"></span></button>
+        </div>
+        <div class="shop-card">
+          <a class="shop-card__link" href="#storefront">
+            <span class="shop-card__media"><span class="shop-card__placeholder" aria-hidden="true"><img src="site/assets/logos/dium-tache-icon.svg" alt="" width="120" height="120"></span></span>
+            <span class="shop-card__body">
+              <span class="shop-card__brand">گلو</span>
+              <span class="shop-card__name">کرم آبرسان</span>
+              <span class="shop-card__price shop-price"><b class="shop-price__now">۶۴۰٬۰۰۰ تومان</b></span>
+            </span>
+            <span class="shop-card__foot"><span class="shop-pill shop-pill--in">موجود</span><span class="shop-card__more">مشاهده</span></span>
+          </a>
+          <button type="button" class="shop-card__wish is-active" aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="true"><span class="icon-slot" data-shop-icon="heart" aria-hidden="true"></span></button>
+        </div>
+        <div class="shop-card">
+          <a class="shop-card__link" href="#storefront">
+            <span class="shop-card__media"><span class="shop-card__placeholder" aria-hidden="true"><img src="site/assets/logos/dium-tache-icon.svg" alt="" width="120" height="120"></span></span>
+            <span class="shop-card__body">
+              <span class="shop-card__brand">نیلا</span>
+              <span class="shop-card__name">پاک‌کنندهٔ ملایم</span>
+              <span class="shop-card__price shop-price"><b class="shop-price__now">۴۲۰٬۰۰۰ تومان</b><span class="shop-card__compare shop-price__was">۵۲۰٬۰۰۰ تومان</span></span>
+            </span>
+            <span class="shop-card__foot"><span class="shop-pill shop-pill--out">ناموجود</span><span class="shop-card__more">مشاهده</span></span>
+          </a>
+          <button type="button" class="shop-card__wish" aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false"><span class="icon-slot" data-shop-icon="heart" aria-hidden="true"></span></button>
+        </div>
+      </div>
+
+      <div class="grid grid--2">
+        <div class="shop-form card stack" style="margin:0">
+          <div class="field"><label class="field__label" for="kit-shop-name">نام و نام خانوادگی</label><input class="field__input" id="kit-shop-name" placeholder="نام"></div>
+          <div class="field"><label class="field__label" for="kit-shop-phone">شماره موبایل</label><input class="field__input ltr" id="kit-shop-phone" inputmode="numeric" dir="ltr" placeholder="۰۹۱۲۱۲۳۴۵۶۷"></div>
+          <div class="field__error">شماره موبایل معتبر نیست.</div>
+          <div class="shop-pdp__buy">
+            <div class="shop-qty" role="group" aria-label="تعداد">
+              <button type="button" class="shop-qty__btn" aria-label="کمتر">−</button>
+              <input class="shop-qty__input" value="۱" aria-label="تعداد">
+              <button type="button" class="shop-qty__btn" aria-label="بیشتر">+</button>
+            </div>
+            <button type="button" class="btn btn--primary grow">افزودن به سبد</button>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="shop-price shop-price--lg"><span class="shop-price__now">۸۹۰٬۰۰۰ تومان</span><span class="shop-price__was">۱٬۱۰۰٬۰۰۰ تومان</span><span class="shop-pill shop-pill--disc">٪۱۹</span></div>
+          <div class="shop-empty"><strong class="shop-empty__title">سبد خرید خالی است.</strong><button type="button" class="btn btn--primary btn--sm">دیدن محصولات</button></div>
+        </div>
+      </div>
+
+      <div class="glass glass--thick" style="padding:16px;border-radius:var(--r-bar)">
+        <p class="small muted" style="margin-block:0 8px">نوار پایین موبایل (نمونهٔ ثابت)</p>
+        <nav class="shop-tabbar glass" style="position:static;inset:auto;display:flex;inline-size:100%;max-inline-size:440px;margin-inline:auto" aria-label="نمونهٔ نوار پایین">
+          <span class="shop-tabbar__lens" aria-hidden="true"></span>
+          <a class="shop-tabbar__item is-active" href="#storefront"><span class="icon-slot" data-shop-icon="home" aria-hidden="true"></span><span class="shop-tabbar__label">خانه</span></a>
+          <a class="shop-tabbar__item" href="#storefront"><span class="icon-slot" data-shop-icon="store" aria-hidden="true"></span><span class="shop-tabbar__label">فروشگاه</span></a>
+          <a class="shop-tabbar__item" href="#storefront"><span class="icon-slot" data-shop-icon="tag" aria-hidden="true"></span><span class="shop-tabbar__label">برندها</span></a>
+          <a class="shop-tabbar__item" href="#storefront"><span class="icon-slot" data-shop-icon="cart" aria-hidden="true"></span><span class="shop-tabbar__label">سبد خرید</span></a>
+          <a class="shop-tabbar__item" href="#storefront"><span class="icon-slot" data-shop-icon="heart" aria-hidden="true"></span><span class="shop-tabbar__label">علاقه‌مندی‌ها</span></a>
+        </nav>
+      </div>
+
+      <div class="shop-sheet glass glass--thick" style="position:relative;inset:auto;transform:none;opacity:1;max-height:none;margin-inline:auto;inline-size:min(560px,100%)" role="dialog" aria-label="نمونهٔ شیت فیلتر">
+        <div class="shop-sheet__grabber" aria-hidden="true"></div>
+        <div class="shop-sheet__head"><span class="shop-sheet__title">فیلتر و مرتب‌سازی</span><button type="button" class="shop-icon-btn" aria-label="بستن"><span class="icon-slot" data-shop-icon="close" aria-hidden="true"></span></button></div>
+        <div class="shop-sheet__body">
+          <div class="shop-filters">
+            <input type="search" placeholder="جست‌وجو در محصولات…" aria-label="جست‌وجو">
+            <select aria-label="ترتیب"><option>جدیدترین</option><option>ارزان‌ترین</option></select>
+            <label class="shop-check"><input type="checkbox"> فقط موجود</label>
+          </div>
+        </div>
+      </div>
+
+      <p class="small faint">شیشه فقط روی لایهٔ ناوبری/کنترل است؛ کارت‌ها و فرم‌ها سطح یکدست دارند. حداکثر سه لایهٔ بلور در هر صفحه.</p>
+    </section>
+
     <p class="small faint" style="margin-block:32px">فونت: Vazirmatn (متغیر، ۳۰۰–۸۰۰). همه دارایی‌ها محلی هستند.</p>
   </main>
 
@@ -400,6 +512,8 @@
   <div id="kit-toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
 
   <script src="site/icons.js"></script>
+  <script src="site/shop/shop-icons.js"></script>
+  <script src="site/shop/shop-chrome.js"></script>
   <script>
     (function () {
       'use strict';

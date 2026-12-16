@@ -106,7 +106,8 @@ const PRESETS = {
     { name: 'kit/light', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'light' },
     { name: 'kit/dark-rt', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'dark', sim: 'rt' },
     { name: 'kit/light-contrast', path: '/ui-kit.html', w: 1440, h: 3200, theme: 'light', sim: 'contrast' },
-    { name: 'kit/phone-dark', path: '/ui-kit.html', w: 390, h: 3600, theme: 'dark' }
+    { name: 'kit/phone-dark', path: '/ui-kit.html', w: 390, h: 3600, theme: 'dark' },
+    { name: 'kit/storefront-light', path: '/ui-kit.html#storefront', w: 1440, h: 1400, theme: 'light' }
   ],
   app: appPreset(),
   track: trackPreset()
@@ -316,9 +317,13 @@ function storefrontMockSource() {
     };
     try {
       var path = location.pathname;
-      if ((path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
-      if (path === '/wishlist' && !localStorage.getItem('dium-shop-wishlist')) localStorage.setItem('dium-shop-wishlist', JSON.stringify(WISH));
-      if (path === '/order/success') sessionStorage.setItem('dium-order-phone', '9121234567');
+      var empty = location.search.indexOf('empty=1') >= 0;
+      if (empty) {
+        try { localStorage.removeItem('dium-shop-cart'); localStorage.removeItem('dium-shop-wishlist'); } catch (e0) {}
+      }
+      if (!empty && (path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
+      if (!empty && path === '/wishlist' && !localStorage.getItem('dium-shop-wishlist')) localStorage.setItem('dium-shop-wishlist', JSON.stringify(WISH));
+      if (path === '/order/success' || location.search.indexOf('result=1') >= 0) sessionStorage.setItem('dium-order-phone', '9121234567');
     } catch (e) {}
 
     var realFetch = window.fetch ? window.fetch.bind(window) : null;
@@ -354,17 +359,47 @@ const STOREFRONT_PAGES = [
   { key: 'order', path: '/order', wait: '#or-lookup' },
   { key: 'success', path: '/order/success?code=DM-8F3K2', wait: '#su-copy' }
 ];
-function storefrontPreset(prefix) {
+function storefrontPreset(prefix, viewportOnly) {
   const shots = [];
   for (const pg of STOREFRONT_PAGES) {
-    shots.push({ name: prefix + '/390-' + pg.key, path: pg.path, w: 390, h: 844, wait: pg.wait });
-    shots.push({ name: prefix + '/1280-' + pg.key, path: pg.path, w: 1280, h: 800, wait: pg.wait });
+    shots.push({ name: prefix + '/390-' + pg.key, path: pg.path, w: 390, h: 844, wait: pg.wait, viewportOnly: viewportOnly });
+    shots.push({ name: prefix + '/1280-' + pg.key, path: pg.path, w: 1280, h: 800, wait: pg.wait, viewportOnly: viewportOnly });
   }
   return shots;
 }
 
 PRESETS.storefront = storefrontPreset('storefront');
+PRESETS['storefront-viewport'] = storefrontPreset('storefront-viewport', true);
 PRESETS['storefront-baseline'] = storefrontPreset('storefront-baseline');
+const CLICK_WHEN = (id, then) => `(function f(){var el=document.getElementById(${JSON.stringify(id)});if(!el){setTimeout(f,100);return;}el.click();${then || ''}})()`;
+PRESETS['storefront-interactions'] = [
+  { name: 'interactions/390-drawer', path: '/shop', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-menu-btn'), wait: '#shop-drawer:not([hidden])' },
+  { name: 'interactions/390-filter-sheet', path: '/shop', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-filter-open'), wait: '#shop-filter-sheet:not([hidden])' },
+  { name: 'interactions/390-mini-cart', path: '/product/serum-vitamin-c', w: 390, h: 844, viewportOnly: true,
+    eval: "(function f(){var v=document.querySelector('.shop-variant:not(.is-disabled)');var b=document.getElementById('pdp-add');if(!v||!b){setTimeout(f,100);return;}v.click();b.click();})()",
+    wait: '#shop-mini:not([hidden])',
+    probe: "(()=>{var m=document.getElementById('shop-mini');var p=document.querySelector('.shop-mini');var s=document.querySelector('.shop-mini__scrim');var r=e=>{var x=e.getBoundingClientRect();return [Math.round(x.x),Math.round(x.y),Math.round(x.width),Math.round(x.height)]};return {exists:!!m,hidden:m?m.hidden:null,scrim:s?getComputedStyle(s).display:null,rect:p?r(p):null,display:p?getComputedStyle(p).display:null,bg:p?getComputedStyle(p).backgroundColor:null,count:window.ShopCart?ShopCart.count():-1};})()" },
+  { name: 'interactions/390-lightbox', path: '/product/serum-vitamin-c', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-gallery-main'), wait: '.shop-lightbox' },
+  {
+    name: 'interactions/390-checkout-review', path: '/checkout', w: 390, h: 844, viewportOnly: true,
+    eval: "(function f(){var n=document.getElementById('co-name');if(!n){setTimeout(f,100);return;}" +
+      "n.value='مریم احمدی';document.getElementById('co-phone').value='09121234567';" +
+      "document.getElementById('co-province').value='تهران';document.getElementById('co-city').value='تهران';" +
+      "document.getElementById('co-address').value='خیابان نمونه، پلاک ۱';document.getElementById('co-postal').value='1234567890';" +
+      "document.getElementById('co-next').click();" +
+      "setTimeout(function(){var b=document.getElementById('co-next');if(b)b.click();},400);})()",
+    wait: '#co-terms'
+  },
+  { name: 'interactions/390-cart-empty', path: '/cart?empty=1', w: 390, h: 844, viewportOnly: true, wait: '#cart-root .shop-empty' },
+  { name: 'interactions/390-wishlist-empty', path: '/wishlist?empty=1', w: 390, h: 844, viewportOnly: true, wait: '#wishlist-root .shop-empty' },
+  {
+    name: 'interactions/390-order-result', path: '/order', w: 390, h: 844, viewportOnly: true,
+    eval: "(function f(){var n=document.getElementById('or-name');if(!n){setTimeout(f,100);return;}" +
+      "n.value='مریم احمدی';document.getElementById('or-phone').value='09121234567';" +
+      "document.getElementById('or-lookup').click();})()",
+    wait: '#su-copy'
+  }
+];
 
 const preset = process.argv[2] || 'kit';
 const SHOTS = PRESETS[preset];
