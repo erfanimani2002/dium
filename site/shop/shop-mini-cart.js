@@ -62,14 +62,28 @@
     if (total) total.textContent = 'جمع: ' + root.ShopUI.price(root.ShopCart.subtotal(lines));
   }
 
+  var lastFocus = null;
+  function focusables(wrap) {
+    return Array.prototype.slice.call(
+      wrap.querySelectorAll('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])')
+    ).filter(function (el) { return el.offsetParent !== null; });
+  }
+
   function open() {
     build();
     render();
-    doc.getElementById('shop-mini').hidden = false;
+    lastFocus = doc.activeElement;
+    var w = doc.getElementById('shop-mini');
+    if (!w) return;
+    w.hidden = false;
+    var items = focusables(w);
+    if (items[0]) items[0].focus();
   }
   function close() {
     var w = doc.getElementById('shop-mini');
-    if (w) w.hidden = true;
+    if (!w || w.hidden) return;
+    w.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
   function wire() {
@@ -95,6 +109,17 @@
       }
     });
     root.addEventListener('dium:cart-added', open);
+    doc.addEventListener('keydown', function (e) {
+      var w = doc.getElementById('shop-mini');
+      if (!w || w.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;
+      var items = focusables(w);
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
   }
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wire);

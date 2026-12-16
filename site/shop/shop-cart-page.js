@@ -6,6 +6,9 @@
   var current = [];
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
+  function pageHead() {
+    return '<header class="shop-page-head shop-page-head--catalog"><div><h1>سبد خرید</h1></div></header>';
+  }
 
   function lineHtml(l, i) {
     var bad = !!l._invalid || l._available === false;
@@ -68,11 +71,11 @@
   function render(lines) {
     current = lines;
     if (!lines.length) {
-      host.innerHTML = '<div class="shop-empty">سبد خرید خالی است.' +
+      host.innerHTML = pageHead() + '<div class="shop-empty">سبد خرید خالی است.' +
         '<a class="btn btn--primary btn--sm" href="/shop">دیدن محصولات</a></div>';
       return;
     }
-    host.innerHTML = '<div class="shop-cart"><div class="shop-cart__lines">' +
+    host.innerHTML = pageHead() + '<div class="shop-cart"><div class="shop-cart__lines">' +
       lines.map(lineHtml).join('') + '</div><aside class="shop-cart__summary" id="cart-summary"></aside></div>';
     renderSummary(lines);
     Array.prototype.forEach.call(host.querySelectorAll('[data-cart-minus]'), function (b) {

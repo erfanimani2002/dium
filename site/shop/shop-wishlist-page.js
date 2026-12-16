@@ -4,15 +4,18 @@
   var host;
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
+  function pageHead() {
+    return '<header class="shop-page-head shop-page-head--catalog"><div><h1>علاقه‌مندی‌ها</h1></div></header>';
+  }
 
   function render() {
     var list = root.ShopWishlist.read();
     if (!list.length) {
-      host.innerHTML = '<div class="shop-empty">لیست علاقه‌مندی‌ها خالی است.' +
+      host.innerHTML = pageHead() + '<div class="shop-empty">لیست علاقه‌مندی‌ها خالی است.' +
         '<a class="btn btn--primary btn--sm" href="/shop">دیدن محصولات</a></div>';
       return;
     }
-    host.innerHTML = '<div class="shop-grid">' + list.map(function (it) {
+    host.innerHTML = pageHead() + '<div class="shop-grid">' + list.map(function (it) {
       return '<div class="shop-card">' +
         '<a class="shop-card__link" href="/product/' + encodeURIComponent(it.slug) + '">' +
           '<span class="shop-card__media">' +

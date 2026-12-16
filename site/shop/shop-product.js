@@ -16,34 +16,44 @@
 
   function render(host, p) {
     var categories = p.categories || [];
+    var cat0 = categories[0];
     host.innerHTML =
+      '<nav class="shop-breadcrumb" aria-label="مسیر صفحه">' +
+        '<a href="/">خانه</a>' + root.ShopIcons.svg('chevron-start', { rtl: false }) +
+        '<a href="/shop">فروشگاه</a>' +
+        (cat0 ? root.ShopIcons.svg('chevron-start', { rtl: false }) + '<a href="/category/' + encodeURIComponent(cat0.slug) + '">' + esc(cat0.name) + '</a>' : '') +
+        root.ShopIcons.svg('chevron-start', { rtl: false }) + '<span aria-current="page">' + esc(p.name) + '</span>' +
+      '</nav>' +
       '<div class="shop-pdp">' +
         '<div class="shop-pdp__gallery" id="pdp-gallery"></div>' +
         '<div class="shop-pdp__info">' +
-          '<a class="shop-pdp__brand" href="/brands">' + esc(p.brand || '') + '</a>' +
-          '<h1 class="shop-pdp__title">' + esc(p.name) + '</h1>' +
-          '<div class="shop-pdp__price" id="pdp-price"></div>' +
-          (p.short_description ? '<p class="shop-pdp__short">' + esc(p.short_description) + '</p>' : '') +
-          '<div class="shop-variants" id="pdp-variants" hidden></div>' +
-          '<div class="shop-pdp__buy" id="pdp-buy">' +
-            '<div class="shop-qty" role="group" aria-label="تعداد">' +
-              '<button type="button" class="shop-qty__btn" id="pdp-minus" aria-label="کمتر">−</button>' +
-              '<input class="shop-qty__input" id="pdp-qty" value="۱" inputmode="numeric" aria-label="تعداد">' +
-              '<button type="button" class="shop-qty__btn" id="pdp-plus" aria-label="بیشتر">+</button>' +
+          '<div class="shop-pdp__buybox">' +
+            '<a class="shop-pdp__brand" href="/brands">' + esc(p.brand || '') + '</a>' +
+            '<h1 class="shop-pdp__title">' + esc(p.name) + '</h1>' +
+            '<div class="shop-pdp__price shop-price" id="pdp-price" aria-live="polite"></div>' +
+            (p.short_description ? '<p class="shop-pdp__short">' + esc(p.short_description) + '</p>' : '') +
+            '<div class="shop-variants" id="pdp-variants" hidden></div>' +
+            '<div class="shop-pdp__buy" id="pdp-buy">' +
+              '<div class="shop-qty" role="group" aria-label="تعداد">' +
+                '<button type="button" class="shop-qty__btn" id="pdp-minus" aria-label="کمتر">−</button>' +
+                '<input class="shop-qty__input" id="pdp-qty" value="۱" inputmode="numeric" aria-label="تعداد">' +
+                '<button type="button" class="shop-qty__btn" id="pdp-plus" aria-label="بیشتر">+</button>' +
+              '</div>' +
+              '<button type="button" class="btn btn--primary btn--lg grow" id="pdp-add">افزودن به سبد</button>' +
             '</div>' +
-            '<button type="button" class="btn btn--primary btn--lg grow" id="pdp-add">افزودن به سبد</button>' +
+            '<span class="sr-only" id="pdp-qty-live" aria-live="polite"></span>' +
+            '<div class="shop-pdp__actions">' +
+              '<button type="button" class="btn btn--quiet btn--sm" id="pdp-share">' + root.ShopIcons.svg('share') + ' اشتراک‌گذاری</button>' +
+              '<button type="button" class="btn btn--quiet btn--sm" id="pdp-wishlist" data-soon>' + root.ShopIcons.svg('heart') + ' علاقه‌مندی</button>' +
+            '</div>' +
+            '<div id="pdp-details"></div>' +
+            (p.description ? '<div class="shop-pdp__desc">' + esc(p.description).replace(/\n/g, '<br>') + '</div>' : '') +
           '</div>' +
-          '<div class="shop-pdp__actions">' +
-            '<button type="button" class="btn btn--quiet btn--sm" id="pdp-share">اشتراک‌گذاری</button>' +
-            '<button type="button" class="btn btn--quiet btn--sm" id="pdp-wishlist" data-soon>علاقه‌مندی</button>' +
-          '</div>' +
-          '<div id="pdp-details"></div>' +
-          (p.description ? '<div class="shop-pdp__desc">' + esc(p.description).replace(/\n/g, '<br>') + '</div>' : '') +
         '</div>' +
       '</div>' +
       '<section class="shop-section"><div class="shop-section__head"><h2 class="shop-section__title">محصولات مشابه</h2></div>' +
         '<div class="shop-grid" id="pdp-similar"></div></section>' +
-      '<div class="shop-sticky-buy" id="pdp-sticky" hidden>' +
+      '<div class="shop-sticky-buy glass glass--thick" id="pdp-sticky" hidden>' +
         '<span id="pdp-sticky-price"></span>' +
         '<button type="button" class="btn btn--primary" id="pdp-sticky-add">افزودن به سبد</button>' +
       '</div>';
@@ -60,9 +70,9 @@
     function paintPrice() {
       var price = variantPrice();
       var compare = p.compare_at && p.compare_at > price
-        ? '<span class="shop-card__compare">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
+        ? '<span class="shop-card__compare shop-price__was">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
       var disc = p.compare_at > price ? Math.round((p.compare_at - price) * 100 / p.compare_at) : 0;
-      $('#pdp-price').innerHTML = '<b>' + esc(root.ShopUI.price(price)) + '</b>' + compare +
+      $('#pdp-price').innerHTML = '<b class="shop-price__now">' + esc(root.ShopUI.price(price)) + '</b>' + compare +
         (disc ? '<span class="shop-pill shop-pill--disc">٪' + esc(root.ShopUI.fa(disc)) + '</span>' : '') +
         (available() ? '' : '<span class="shop-pill shop-pill--out">ناموجود</span>');
       var sp = $('#pdp-sticky-price'); if (sp) sp.textContent = root.ShopUI.price(price);
@@ -81,6 +91,8 @@
     function setQty(n) {
       qty = Math.max(1, Math.min(99, Math.floor(n) || 1));
       qtyInput.value = root.ShopI18n.faNum(qty);
+      var live = $('#pdp-qty-live');
+      if (live) live.textContent = 'تعداد: ' + root.ShopI18n.faNum(qty);
     }
     setQty(1);
     $('#pdp-minus').addEventListener('click', function () { setQty(qty - 1); });
