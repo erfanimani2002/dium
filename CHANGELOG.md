@@ -1,3 +1,18 @@
+## storefront phase 5 / 2026-12-16 — public order look-up
+
+- `/order` (`site/order.html`) — the public storefront tracker: enter the 12-char order code
+  **and** the phone used to place the order and see the status, totals, card-to-card details
+  and, while unpaid/rejected, the text/image receipt form. Backed by the existing
+  `storefront_order_summary` RPC (no new SQL), so the phone is still required — a code alone is
+  never enough to read an order.
+- `site/shop/shop-order.js` is the shared view for `/order` and `/order/success`
+  (replacing `shop-success.js`); it auto-boots on whichever root the page has, keeps the
+  existing `su-*` element ids, and prefills the phone from `sessionStorage` after checkout.
+- The storefront's «پیگیری سفارش» links (nav, drawer, footer across the shells, and the `/`
+  button) now point at `/order`; `/track` remains the manager's name + phone tracker.
+- Tests: the shipped-asset check now covers `/order` (all references resolve); `run-tests` 232
+  and every `tests/*.test.js` unchanged.
+
 ## storefront phase 4b.3 / 2026-12-16 — receipt review from the bot, live manager, no DM spam
 
 - **Bug — orders didn't update after approving a receipt:** the `supabase_realtime`

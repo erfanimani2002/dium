@@ -30,7 +30,7 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | `site/shop.html`, `site/shop/` | Public storefront at `/shop` (Phase 2: catalog, search/filter/sort, PDP shell, brands) |
 | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
 | `site/cart.html`, `site/wishlist.html` | Guest cart (revalidated against the server) and wishlist pages |
-| `site/checkout.html`, `site/order/success.html` | Guest checkout (3 steps → `storefront_place_order`) and the order/payment success page at `/order/success?code=…` |
+| `site/checkout.html`, `site/order/success.html`, `site/order.html` | Guest checkout (3 steps → `storefront_place_order`), the post-order page at `/order/success?code=…` and the public look-up at `/order` (code + phone); both order pages share `shop/shop-order.js` |
 | `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
@@ -149,6 +149,7 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | `/cart` | guest cart | `site/cart.html` |
 | `/wishlist` | wishlist | `site/wishlist.html` |
 | `/checkout` | guest checkout (card-to-card, text receipt) | `site/checkout.html` |
+| `/order` | public order look-up (code + phone) and status/receipt | `site/order.html` |
 | `/order/success` | order + payment status and receipt form (`?code=…`) | `site/order/success.html` |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
@@ -225,6 +226,10 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
     live (and a review also reloads the orders list immediately).
   - `push.ts` no longer sends a duplicate `TTL` header; a push failure is best-effort and no
     longer fails the outbox group (which used to re-send the Telegram DM up to 5×).
+- Phase 5: the public order look-up at `/order` (code + phone) reuses `storefront_order_summary`
+  and shares `site/shop/shop-order.js` with `/order/success` — it shows the status, the totals,
+  the card-to-card details and the text/image receipt form. The storefront's «پیگیری سفارش»
+  links now point at `/order`; `/track` stays the manager's name+phone tracker.
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -862,6 +867,10 @@ Notes:
     rejects the order and the buttons disappear; an unlinked chat cannot act. After a review,
     سفارشها shows «پرداخت‌شده» without a manual refresh (realtime + an immediate reload). Each
     shop order produces exactly one DM per event (no repeats).
+25. Public order look-up (Phase 5): open `/order`, enter an order's 12-char code and the phone
+    used to place it — the status, totals and card details appear and, if it is unpaid/rejected,
+    the receipt form. The storefront's «پیگیری سفارش» (nav/footer, and `/` button) opens
+    `/order`; `/track` still works with name + phone.
 
 ---
 
