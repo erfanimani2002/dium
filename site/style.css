@@ -1309,3 +1309,28 @@
 /* storefront receipt thumbnail (Settings → پرداخت فروشگاه) */
 .receipt-link { display: inline-block; }
 .receipt-thumb { border-radius: var(--r-sm); border: 1px solid var(--line); object-fit: cover; background: var(--surface-2); }
+
+/* -------------------------------------------------- print invoice (Phase 6) */
+#print-root { display: none; }
+.invoice { color: #241c15; background: #fff; }
+.invoice__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-block-end: 2px solid #604734; padding-block-end: 10px; }
+.invoice__title h1 { margin: 0; font-size: 20px; font-weight: 800; }
+.invoice__title span { font-size: 12px; opacity: .7; }
+.invoice__meta, .invoice__party, .invoice__pay { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-block: 12px; font-size: 13px; }
+.invoice__meta > div, .invoice__party > div, .invoice__pay > div { display: grid; }
+.invoice__meta span, .invoice__party span, .invoice__pay span { font-size: 11px; opacity: .65; }
+.invoice__wide { flex-basis: 100%; }
+.invoice__items { inline-size: 100%; border-collapse: collapse; margin-block: 12px; font-size: 13px; }
+.invoice__items th, .invoice__items td { border: 1px solid #d9c9b8; padding: 6px 8px; text-align: right; }
+.invoice__items th { background: #f6efe6; font-weight: 700; }
+.invoice__items .num { text-align: center; font-variant-numeric: tabular-nums; }
+.invoice__totals { display: grid; gap: 4px; margin-inline-start: auto; inline-size: min(320px, 100%); font-size: 13px; }
+.invoice__totals > div { display: flex; justify-content: space-between; gap: 12px; }
+.invoice__grand { border-block-start: 1px solid #d9c9b8; margin-block-start: 4px; padding-block-start: 6px; font-weight: 800; font-size: 15px; }
+.invoice__foot { margin-block-start: 18px; border-block-start: 1px solid #d9c9b8; padding-block-start: 8px; font-size: 11px; opacity: .7; text-align: center; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.is-printing { background: #fff !important; }
+  body.is-printing > *:not(#print-root) { display: none !important; }
+  #print-root { display: block !important; }
+}

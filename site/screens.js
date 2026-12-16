@@ -1374,9 +1374,69 @@
       { label: 'ویرایش', icon: 'edit', onClick: function () { openEditOrder(o, onChange); } },
       { label: 'مرجوعی', icon: 'refresh', onClick: function () { openReturn(o); } },
       { label: 'ارسال فاکتور', icon: 'send', onClick: function () { DB.sendInvoice(o.id).then(function () { UI.toast('فاکتور به تلگرام ارسال شد', 'ok'); }).catch(function (e) { UI.toast(UI.errMessage(e), 'err'); }); } },
+      { label: 'چاپ / PDF', icon: 'printer', onClick: function () { printInvoice(o); } },
       { sep: true },
       { label: 'حذف', icon: 'trash', danger: true, onClick: function () { deleteOrder(o, onChange); } }
     ], { label: 'گزینه‌های سفارش' });
+  }
+
+  /* A print-ready invoice: built into #print-root and shown by the print
+     stylesheet, so «چاپ / PDF» uses the browser's own print dialog (save as
+     PDF on every platform). */
+  function printInvoice(o) {
+    var rows = (o.items || []).map(function (i, n) {
+      return '<tr>' +
+        '<td>' + fa(n + 1) + '</td>' +
+        '<td>' + UI.esc(Brands.itemLabel(i)) + '</td>' +
+        '<td class="num">' + fa(i.qty) + '</td>' +
+        '<td class="num">' + UI.esc(plain(i.sale)) + '</td>' +
+        '<td class="num">' + UI.esc(plain(Number(i.qty) * Number(i.sale))) + '</td>' +
+      '</tr>';
+    }).join('');
+    var html =
+      '<div class="invoice" dir="rtl">' +
+        '<header class="invoice__head">' +
+          '<img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="150" height="40">' +
+          '<div class="invoice__title"><h1>فاکتور فروش</h1><span>دیوم — مراقبت از پوست</span></div>' +
+        '</header>' +
+        '<section class="invoice__meta">' +
+          '<div><span>شماره سفارش</span><b class="ltr">' + UI.esc(String(o.id || '').slice(0, 8).toUpperCase()) + '</b></div>' +
+          '<div><span>تاریخ</span><b>' + UI.esc(dateTime(o.created_at)) + '</b></div>' +
+          '<div><span>وضعیت</span><b>' + UI.esc(UI.statusLabel(o.status)) + '</b></div>' +
+        '</section>' +
+        '<section class="invoice__party">' +
+          '<div><span>مشتری</span><b>' + UI.esc(o.customer || '—') + '</b></div>' +
+          '<div><span>موبایل</span><b class="ltr">' + UI.esc(o.phone || '—') + '</b></div>' +
+          '<div class="invoice__wide"><span>آدرس</span><b>' + UI.esc(o.address || '—') +
+            (o.postal_code ? ' — کد پستی ' + UI.esc(o.postal_code) : '') + '</b></div>' +
+        '</section>' +
+        '<table class="invoice__items"><thead><tr>' +
+          '<th>#</th><th>کالا</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table>' +
+        '<section class="invoice__totals">' +
+          '<div><span>جمع کالاها</span><b>' + UI.esc(money(o.sub)) + '</b></div>' +
+          (Number(o.discount) > 0 ? '<div><span>تخفیف</span><b>− ' + UI.esc(money(o.discount)) + '</b></div>' : '') +
+          '<div><span>هزینه ارسال (' + UI.esc(UI.shippingLabel(o.shipping_method)) + ')</span><b>' + UI.esc(money(o.shipping_fee)) + '</b></div>' +
+          '<div class="invoice__grand"><span>مبلغ کل</span><b>' + UI.esc(money(o.total)) + '</b></div>' +
+        '</section>' +
+        '<section class="invoice__pay">' +
+          '<div><span>روش پرداخت</span><b>' + UI.esc(UI.methodLabel(o.method)) + ' · ' + UI.esc(UI.shippingPaymentLabel(o.shipping_payment_method)) + '</b></div>' +
+          (o.tracking ? '<div><span>کد رهگیری پست</span><b class="ltr">' + UI.esc(o.tracking) + '</b></div>' : '') +
+        '</section>' +
+        '<footer class="invoice__foot">دیوم — مراقبت از پوست</footer>' +
+      '</div>';
+
+    var root = document.getElementById('print-root');
+    if (!root) { root = E('div', { id: 'print-root' }); document.body.appendChild(root); }
+    root.innerHTML = html;
+    var cleanup = function () {
+      document.body.classList.remove('is-printing');
+      root.innerHTML = '';
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    document.body.classList.add('is-printing');
+    setTimeout(function () { try { window.print(); } catch (e) { cleanup(); } }, 80);
   }
 
   function changeStatus(o, target, onChange) {
@@ -1427,6 +1487,7 @@
     var next = (UI.nextActions(o) || [])[0];
     if (next) acts.push({ label: next.label, cls: 'btn--primary', onClick: function (close) { close(); changeStatus(o, next.status, function () { show('orders'); }); } });
     acts.push({ label: 'ویرایش', onClick: function (close) { close(); openEditOrder(o, function () { show('orders'); }); } });
+    acts.push({ label: 'چاپ / PDF', onClick: function (close) { close(); printInvoice(o); } });
     acts.push({ label: 'مرجوعی', onClick: function (close) { close(); openReturn(o); } });
     UI.sheet({ title: 'سفارش ' + (o.customer || ''), body: body, actions: acts });
   }

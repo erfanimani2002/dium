@@ -1,3 +1,16 @@
+## storefront phase 6 / 2026-12-16 — print-to-PDF invoice
+
+- The orders screen gains **«چاپ / PDF»** (order card «گزینه‌ها» menu and the order sheet). It
+  builds a clean, light, RTL invoice into a hidden `#print-root` and opens the browser print
+  dialog via the new `@media print` stylesheet (`site/style.css`), so «Save as PDF» produces a
+  PDF on every platform. The invoice shows the logo, order number/date/status, customer and
+  address, the item table (qty · unit · line total) and the totals (goods, discount, shipping,
+  grand total) plus payment method and the post tracking code. No new dependencies; the
+  Telegram invoice (`send-invoice`) is unchanged.
+- Added a `printer` icon to `site/icons.js`. SW cache `dium-v17`.
+- Tests: `ui-exports` (69 members), `responsive-layout`, `contrast` 96/96 and the shipped-asset
+  check all pass; the print dialog itself is a manual step (see README item 26).
+
 ## storefront phase 5.1 / 2026-12-16 — track by name + phone
 
 - `/order` now asks for the **name and phone** used at checkout instead of the order code.

@@ -875,6 +875,9 @@ Notes:
     — the status, totals and card details appear and, if it is unpaid/rejected, the receipt form.
     A wrong name/phone shows «سفارشی ... پیدا نشد». The storefront's «پیگیری سفارش» (nav/footer,
     and the `/` button) opens `/order`; `/track` still works with name + phone.
+26. Print invoice (Phase 6): on an order card open «گزینه‌ها» (or the order sheet) → «چاپ / PDF».
+    The browser's print dialog opens with a clean RTL invoice (logo, number, date, status,
+    customer, address, item table, totals and payment/tracking). «Save as PDF» produces the PDF.
 
 ---
 
