@@ -133,13 +133,30 @@
       root.ShopUI.empty($('#pdp-similar'), 'محصول مشابهی نیست.');
     }
 
-    doc.title = p.seo_title || (p.name + ' | دیوم');
-    var md = doc.querySelector('meta[name="description"]');
-    if (md && p.seo_description) md.setAttribute('content', p.seo_description);
-    var ogTitle = doc.querySelector('meta[property="og:title"]');
-    if (ogTitle) ogTitle.setAttribute('content', p.seo_title || p.name);
-    var ogDesc = doc.querySelector('meta[property="og:description"]');
-    if (ogDesc && p.seo_description) ogDesc.setAttribute('content', p.seo_description);
+    var url = root.location.origin + '/product/' + encodeURIComponent(p.slug || '');
+    var fullName = p.brand ? (p.name + ' ' + p.brand) : p.name;
+    root.ShopUI.setMeta({
+      title: p.seo_title || (p.name + ' | دیوم'),
+      description: p.seo_description || undefined,
+      canonical: url,
+      type: 'product',
+      image: p.image ? root.ShopDB.photoUrl(p.image) : undefined
+    });
+    root.ShopUI.jsonLd('ld-product', {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: fullName,
+      image: p.image ? [root.ShopDB.photoUrl(p.image)] : undefined,
+      description: p.seo_description || undefined,
+      brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
+      offers: {
+        '@type': 'Offer',
+        url: url,
+        priceCurrency: 'IRT',
+        price: Number(p.price) || 0,
+        availability: p.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+      }
+    });
   }
 
   function boot() {

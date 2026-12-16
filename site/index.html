@@ -1,22 +1,18 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>دیوم | مراقبت از پوست</title>
-  <meta name="description" content="دیوم؛ محصولات مراقبت از پوست. فروشگاه آنلاین به‌زودی باز می‌شود.">
+  <meta name="description" content="فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.">
   <link rel="canonical" href="https://dium-cosmetic.vercel.app/">
-  <!-- TODO(launch): remove this noindex when the storefront goes live. -->
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#33251B">
-  <meta name="application-name" content="دیوم">
-  <meta name="apple-mobile-web-app-title" content="دیوم">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#FCF7D9">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="دیوم">
   <meta property="og:locale" content="fa_IR">
   <meta property="og:title" content="دیوم | مراقبت از پوست">
-  <meta property="og:description" content="دیوم؛ محصولات مراقبت از پوست. فروشگاه آنلاین به‌زودی باز می‌شود.">
+  <meta property="og:description" content="فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.">
   <meta property="og:url" content="https://dium-cosmetic.vercel.app/">
   <meta property="og:image" content="https://dium-cosmetic.vercel.app/assets/logos/dium-tache-avatar.png">
   <meta property="og:image:type" content="image/png">
@@ -25,72 +21,171 @@
   <meta property="og:image:alt" content="دیوم">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="دیوم | مراقبت از پوست">
-  <meta name="twitter:description" content="دیوم؛ محصولات مراقبت از پوست. فروشگاه آنلاین به‌زودی باز می‌شود.">
+  <meta name="twitter:description" content="فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.">
   <meta name="twitter:image" content="https://dium-cosmetic.vercel.app/assets/logos/dium-tache-avatar.png">
-  <meta name="twitter:image:alt" content="دیوم">
-  <link rel="icon" href="assets/logos/dium-tache-icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="/assets/logos/dium-tache-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/shop/shop.css">
   <script>
-    /* Same theme bootstrap as manager.html: honour the saved/system theme and
-       the reduced-glass choice so the storefront matches the app. */
+    /* TEMPORARY compatibility bridges (remove once old links have aged out):
+       - old Telegram DMs / push notifications point at /?view=orders&order=…
+       - the owner's already-installed PWA starts at "/" and its identity moved
+         to /manager. The storefront has no manifest, so a normal visitor is
+         never in standalone display mode here. */
     (function () {
       try {
-        var t = localStorage.getItem('dium-theme');
-        if (t !== 'light' && t !== 'dark') {
-          t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        if (location.search.indexOf('view=') !== -1) { location.replace('/manager' + location.search + location.hash); return; }
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+          location.replace('/manager' + location.search + location.hash);
         }
-        document.documentElement.setAttribute('data-theme', t);
-        var g = localStorage.getItem('dium-glass');
-        document.documentElement.setAttribute('data-glass', g === 'reduced' ? 'reduced' : 'full');
-        var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.content = t === 'dark' ? '#33251B' : '#FCF7D9';
-      } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+      } catch (e) { /* ignore */ }
     })();
   </script>
 </head>
-<body>
+<body class="shop-body" data-shop-page="home">
 
-<div class="app-ambient" aria-hidden="true">
-  <span class="app-ambient__blob app-ambient__blob--1"></span>
-  <span class="app-ambient__blob app-ambient__blob--2"></span>
-  <span class="app-ambient__blob app-ambient__blob--3"></span>
-  <span class="app-ambient__blob app-ambient__blob--4"></span>
-</div>
+<a class="shop-skip" href="#shop-main" data-i18n="skip">رفتن به محتوا</a>
 
-<main class="login">
-  <div class="login__card glass glass--thick glass--refract">
-    <div class="login__brand">
-      <img class="logo-light" src="assets/logos/dium-tache-stacked.svg" alt="دیوم" width="240" height="96">
-      <img class="logo-dark" src="assets/logos/dium-tache-dark.svg" alt="دیوم" width="240" height="96">
-      <span class="login__title">به‌زودی</span>
+<header class="shop-header" id="shop-header">
+  <div class="shop-header__top shop-container">
+    <button class="shop-icon-btn" id="shop-menu-btn" type="button" aria-label="منو" aria-controls="shop-drawer" aria-expanded="false" data-i18n-aria="menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="shop-logo" href="/" aria-label="دیوم — فروشگاه">
+      <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="150" height="40">
+    </a>
+    <form class="shop-search" id="shop-search" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input type="search" name="q" autocomplete="off" placeholder="جست‌وجوی محصول یا برند…" aria-label="جست‌وجو" data-i18n-placeholder="searchPlaceholder">
+      <div class="shop-suggest" id="shop-suggest" hidden></div>
+    </form>
+    <div class="shop-actions">
+      <a class="shop-icon-btn" href="/wishlist" aria-label="علاقه‌مندی‌ها" data-i18n-aria="wishlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20s-7-4.4-7-9.3A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.7C19 15.6 12 20 12 20Z"/></svg>
+      </a>
+      <a class="shop-icon-btn shop-cart" href="/cart" aria-label="سبد خرید" data-i18n-aria="cart">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8h12l-1 11H7L6 8Z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>
+        <span class="shop-cart-count" id="shop-cart-count" hidden>۰</span>
+      </a>
     </div>
-    <p class="muted" style="text-align:center;margin:0 0 8px">فروشگاه دیوم در حال آماده‌سازی است.</p>
-    <a class="btn btn--primary btn--lg btn--block" href="/order">پیگیری سفارش</a>
-    <p class="small muted" style="text-align:center;margin:12px 0 0">
-      برای دیدن وضعیت سفارش، شماره موبایل و نام خود را وارد کنید.
-    </p>
   </div>
+  <nav class="shop-nav" aria-label="ناوبری فروشگاه">
+    <a href="/shop">فروشگاه</a>
+    <a href="/brands">برندها</a>
+    <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
+    <a href="#shop-notice" data-soon>تماس</a>
+    <a href="#shop-notice" data-soon>سوالات متداول</a>
+    <a href="/order">پیگیری سفارش</a>
+  </nav>
+</header>
+
+<div class="shop-scrim" id="shop-scrim" hidden></div>
+<aside class="shop-drawer" id="shop-drawer" hidden aria-label="منوی فروشگاه">
+  <div class="shop-drawer__head">
+    <img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="130" height="34">
+    <button class="shop-icon-btn" id="shop-drawer-close" type="button" aria-label="بستن" data-i18n-aria="close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <nav class="shop-drawer__nav" aria-label="منوی موبایل">
+    <a href="/shop">فروشگاه</a>
+    <a href="/brands">برندها</a>
+    <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
+    <a href="#shop-notice" data-soon>تماس</a>
+    <a href="#shop-notice" data-soon>سوالات متداول</a>
+    <a href="/order">پیگیری سفارش</a>
+    <a href="/wishlist">علاقه‌مندی‌ها</a>
+    <a href="/cart">سبد خرید</a>
+  </nav>
+</aside>
+
+<main class="shop-main shop-container" id="shop-main">
+  <section class="shop-hero" aria-labelledby="shop-hero-title">
+    <div class="shop-hero__copy">
+      <span class="shop-eyebrow">DIUM · SKINCARE</span>
+      <h1 class="shop-hero__title" id="shop-hero-title" data-i18n="heroTitle">مراقبت از پوست، با ظرافت</h1>
+      <p class="shop-hero__lede" data-i18n="heroLede">محصولات مراقبتی دیوم؛ انتخابی نرم و ساده برای هر روز.</p>
+      <div class="cluster">
+        <a class="btn btn--primary btn--lg" href="/shop" data-i18n="heroCta">دیدن محصولات</a>
+        <a class="btn btn--quiet btn--lg" href="/brands">برندها</a>
+      </div>
+    </div>
+    <div class="shop-hero__art" aria-hidden="true">
+      <img src="/assets/logos/dium-tache-stacked.svg" alt="" width="280" height="112">
+    </div>
+  </section>
+
+  <div id="home-root">
+    <section class="shop-section" aria-labelledby="home-categories-title">
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-categories-title" data-i18n="categories">دسته‌بندی‌ها</h2>
+        <a class="shop-section__link" href="/shop">همهٔ محصولات</a>
+      </div>
+      <div class="shop-cats" id="home-categories"><div class="shop-empty">در حال بارگذاری…</div></div>
+    </section>
+
+    <section class="shop-section" aria-labelledby="home-brands-title">
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-brands-title" data-i18n="brands">برندها</h2>
+        <a class="shop-section__link" href="/brands">همهٔ برندها</a>
+      </div>
+      <div class="shop-brands" id="home-brands"><div class="shop-empty">در حال بارگذاری…</div></div>
+    </section>
+
+    <section class="shop-section" aria-labelledby="home-new-title">
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-new-title">جدیدترین محصولات</h2>
+        <a class="shop-section__link" href="/shop">همهٔ محصولات</a>
+      </div>
+      <div class="shop-grid" id="home-grid"></div>
+    </section>
+  </div>
+
+  <div id="shop-notice" class="shop-notice" role="status" aria-live="polite" hidden></div>
 </main>
 
-<script>
-  /* TEMPORARY compatibility bridge (remove once old links have aged out):
-     old Telegram DMs and push notifications point at /?view=orders&order=…
-     Send those legacy deep links to the manager. */
-  (function () {
-    if (location.search.indexOf('view=') !== -1) {
-      location.replace('/manager' + location.search + location.hash);
-    }
-  })();
-</script>
-<script>
-  /* TEMPORARY compatibility bridge: the owner's already-installed PWA starts
-     at "/" and its identity changed to /manager. Send an installed app there. */
-  (function () {
-    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
-      location.replace('/manager' + location.search + location.hash);
-    }
-  })();
-</script>
+<footer class="shop-footer">
+  <div class="shop-container shop-footer__grid">
+    <div class="shop-footer__col shop-footer__brand">
+      <img src="/assets/logos/dium-tache-stacked.svg" alt="دیوم" width="170" height="68">
+      <p data-i18n="heroLede">محصولات مراقبتی دیوم؛ انتخابی نرم و ساده برای هر روز.</p>
+    </div>
+    <div class="shop-footer__col">
+      <h2>فروشگاه</h2>
+      <a href="/shop">همهٔ محصولات</a>
+      <a href="/brands">برندها</a>
+      <a href="/order">پیگیری سفارش</a>
+    </div>
+    <div class="shop-footer__col">
+      <h2>راهنما</h2>
+      <a href="#shop-notice" data-soon>ارسال</a>
+      <a href="#shop-notice" data-soon>مرجوعی</a>
+      <a href="#shop-notice" data-soon>سوالات متداول</a>
+    </div>
+    <div class="shop-footer__col">
+      <h2>دیوم</h2>
+      <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
+      <a href="#shop-notice" data-soon>تماس</a>
+      <a href="https://ig.me/m/dium.co" target="_blank" rel="noopener noreferrer">اینستاگرام</a>
+    </div>
+  </div>
+  <div class="shop-container shop-footer__bottom">
+    <span data-i18n="footerNote">دیوم — مراقبت از پوست</span>
+    <span><span data-i18n="rights">همهٔ حقوق محفوظ است.</span> · <span id="shop-year"></span></span>
+  </div>
+</footer>
+
+<noscript><p style="padding:16px;text-align:center">برای استفاده از فروشگاه، جاوااسکریپت را فعال کنید.</p></noscript>
+
+<script src="/config.js"></script>
+<script src="/shop/shop-i18n.js"></script>
+<script src="/shop/shop-data.js"></script>
+<script src="/shop/shop-cart.js"></script>
+<script src="/shop/shop-wishlist.js"></script>
+<script src="/shop/shop-ui.js"></script>
+<script src="/shop/shop-mini-cart.js"></script>
+<script src="/shop/shop.js"></script>
+<script src="/shop/shop-home.js"></script>
 </body>
 </html>

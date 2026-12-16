@@ -26,7 +26,7 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 
 | Path | Purpose |
 |------|---------|
-| `site/index.html` | Public storefront at `/` (a temporary branded «coming soon» page) |
+| `site/index.html` | Public storefront home at `/` (hero, categories, brands, newest products) |
 | `site/shop.html`, `site/shop/` | Public storefront at `/shop` (Phase 2: catalog, search/filter/sort, PDP shell, brands) |
 | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
 | `site/cart.html`, `site/wishlist.html` | Guest cart (revalidated against the server) and wishlist pages |
@@ -140,7 +140,7 @@ Production host: `https://dium-cosmetic.vercel.app`.
 
 | URL | What it serves | Source file |
 |---|---|---|
-| `/` | public storefront — a temporary «coming soon» page | `site/index.html` |
+| `/` | public storefront home | `site/index.html` |
 | `/shop` | public storefront catalog | `site/shop.html` |
 | `/product/:slug` | product detail shell | `site/product.html` (rewrite) |
 | `/brand/:slug` | brand page shell | `site/brand.html` (rewrite) |
@@ -151,6 +151,8 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | `/checkout` | guest checkout (card-to-card, text receipt) | `site/checkout.html` |
 | `/order` | public order look-up (name + phone) and status/receipt | `site/order.html` |
 | `/order/success` | order + payment status and receipt form (`?code=…`) | `site/order/success.html` |
+| `/robots.txt` | crawler rules (storefront allowed; `/manager`, `/track` and the transactional pages blocked) | `site/robots.txt` |
+| `/sitemap.xml` | XML sitemap of `/`, `/shop`, `/brands` and every visible product/brand/category | Vercel rewrite → `storefront-sitemap` Edge Function |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -232,6 +234,17 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   and returns the storefront summary (including the code, used internally to submit a receipt).
   `/order` and `/order/success` share `site/shop/shop-order.js`. The storefront's «پیگیری سفارش»
   links now point at `/order`; `/track` stays the manager's name+phone tracker.
+- Phase 6: the orders screen has **«چاپ / PDF»** (row menu + order sheet) — a light, RTL invoice
+  rendered into a hidden `#print-root` and shown by a `@media print` stylesheet, so the browser's
+  print dialog / «Save as PDF» produces the invoice (logo, customer, items, totals, payment,
+  tracking).
+- Phase 7 (launch): `/` is now the real storefront home (hero, categories, brands, newest
+  products) and the storefront's public pages are indexable — the `noindex` is removed from
+  `/`, `/shop`, `/product`, `/brand`, `/category`, `/brands` (kept on the transactional pages and
+  `/manager`, `/track`). `robots.txt` allows the shop and blocks the app/tracker/checkout. A
+  dynamic `sitemap.xml` (`storefront-sitemap` Edge Function, via a Vercel rewrite) lists the
+  visible products, brands and categories. Product/brand/category pages set their title,
+  description, canonical, Open Graph tags and JSON‑LD (`shop-ui.js` `setMeta` / `jsonLd`).
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -878,6 +891,10 @@ Notes:
 26. Print invoice (Phase 6): on an order card open «گزینه‌ها» (or the order sheet) → «چاپ / PDF».
     The browser's print dialog opens with a clean RTL invoice (logo, number, date, status,
     customer, address, item table, totals and payment/tracking). «Save as PDF» produces the PDF.
+27. Launch (Phase 7): open `/` — the real storefront home (hero, دسته‌بندی‌ها, برندها, جدیدترین
+    محصولات), not the «به‌زودی» card. `/robots.txt` allows the shop and blocks `/manager` and
+    `/cart`; `/sitemap.xml` lists the product/brand/category URLs. On a product page the DevTools
+    Elements panel shows a single `<link rel="canonical">` and an `application/ld+json` Product block.
 
 ---
 

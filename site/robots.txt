@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+
+# the admin app, the legacy tracker and the transactional pages stay out of search
+Disallow: /manager
+Disallow: /track
+Disallow: /cart
+Disallow: /wishlist
+Disallow: /checkout
+Disallow: /order
+
+Sitemap: https://dium-cosmetic.vercel.app/sitemap.xml

@@ -133,6 +133,19 @@ const server = http.createServer((req, res) => {
     }
   }
 
+  /* vercel.json rewrite: /sitemap.xml is served by the storefront-sitemap Edge
+     Function in production; the local preview returns the static route list. */
+  if (pathname === '/sitemap.xml') {
+    const origin = `http://${HOST}:${PORT}`;
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      ['/', '/shop', '/brands'].map((p) => `  <url><loc>${origin}${p}</loc></url>`).join('\n') +
+      '\n</urlset>\n';
+    const body = Buffer.from(xml, 'utf8');
+    res.writeHead(200, { ...GLOBAL_HEADERS, 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': String(body.length) });
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  }
+
   const file = safeFile(pathname);
   if (!file) return notFound(res, req.method);
   if (isFile(file)) return serveFile(res, file, pathname, req.method);

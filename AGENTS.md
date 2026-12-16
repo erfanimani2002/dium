@@ -350,7 +350,7 @@ tests/*.sql          SQL suites (run on PGlite, transactional + rollback)
 tests.html           browser test page (loads site/*.js; still works from file://)
 tools/               Node runners (app files under site/), Telegram mock, icon generator,
                      serve-site.mjs (local clean-URL preview)
-supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, storefront-receipt, _shared
+supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, storefront-receipt, storefront-sitemap, _shared
 ```
 
 - Indentation: **2 spaces**. No semicolon-free style — use semicolons, `var`/`function`
@@ -378,7 +378,7 @@ Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: 
 
 | URL | Source | Notes |
 |---|---|---|
-| `/` | `site/index.html` | public coming-soon; bridges old `/?view=…` links to `/manager` |
+| `/` | `site/index.html` | public storefront home; bridges old `/?view=…` links to `/manager` |
 | `/shop` | `site/shop.html` + `site/shop/` | public storefront catalog (Phase 2, light-only) |
 | `/product/:slug`, `/brand/:slug`, `/category/:slug`, `/brands` | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | storefront shells (Vercel rewrites) |
 | `/manager` | `site/manager.html` | the admin PWA; service-worker scope `"/manager"` |
@@ -386,6 +386,8 @@ Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: 
 | `/checkout` | `site/checkout.html` | guest checkout (Phase 4a), outside the service worker |
 | `/order` | `site/order.html` | public order look-up (name + phone), Phase 5 |
 | `/order/success` | `site/order/success.html` | order/payment status + receipt form (`?code=…`) |
+| `/robots.txt` | `site/robots.txt` | crawler rules: storefront allowed; `/manager`, `/track`, `/cart`, `/wishlist`, `/checkout`, `/order` blocked |
+| `/sitemap.xml` | Vercel rewrite → `storefront-sitemap` | XML sitemap of `/`, `/shop`, `/brands` + visible products/brands/categories |
 
 Conventions:
 
@@ -459,6 +461,12 @@ Conventions:
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
+- Launch (Phase 7): `/` is the storefront home; the public catalog pages (`/`, `/shop`,
+  `/product`, `/brand`, `/category`, `/brands`) are indexable (no `noindex`), while the
+  transactional pages and `/manager`, `/track` stay `noindex` **and** are blocked in
+  `robots.txt`. `sitemap.xml` is the `storefront-sitemap` Edge Function behind a Vercel rewrite
+  (it reads only the public storefront RPCs). `shop-ui.js` (`setMeta` / `jsonLd`) sets
+  title/description/canonical/OG and JSON‑LD on product/brand/category pages.
 - Safety: migrations are additive with `_down.sql`; apply them on staging first, then
   production after a backup. Never grant `SELECT` on `products`/`orders` to `anon`.
 

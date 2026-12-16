@@ -156,6 +156,62 @@
     toastTimer = setTimeout(function () { el.hidden = true; }, 2600);
   }
 
+  /* --------------------------------------------------------------- SEO */
+  function setProp(property, content) {
+    if (!content) return;
+    var el = doc.head.querySelector('meta[property="' + property + '"]');
+    if (!el) {
+      el = doc.createElement('meta');
+      el.setAttribute('property', property);
+      doc.head.appendChild(el);
+    }
+    el.setAttribute('content', content);
+  }
+  function setName(name, content) {
+    if (!content) return;
+    var el = doc.head.querySelector('meta[name="' + name + '"]');
+    if (!el) {
+      el = doc.createElement('meta');
+      el.setAttribute('name', name);
+      doc.head.appendChild(el);
+    }
+    el.setAttribute('content', content);
+  }
+  /* Keep the document head in step with the rendered page (title, description,
+     canonical, Open Graph / Twitter, and an optional JSON-LD block). */
+  function setMeta(opts) {
+    opts = opts || {};
+    var canonical = opts.canonical || (root.location.origin + root.location.pathname);
+    if (opts.title) doc.title = opts.title;
+    setName('description', opts.description);
+    setProp('og:title', opts.title);
+    setProp('og:description', opts.description);
+    setProp('og:url', canonical);
+    setProp('og:type', opts.type || 'website');
+    setProp('og:image', opts.image);
+    setProp('twitter:card', opts.image ? 'summary_large_image' : 'summary');
+    setProp('twitter:title', opts.title);
+    setProp('twitter:description', opts.description);
+    setProp('twitter:image', opts.image);
+    var link = doc.head.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = doc.createElement('link');
+      link.rel = 'canonical';
+      doc.head.appendChild(link);
+    }
+    link.href = canonical;
+  }
+  function jsonLd(id, data) {
+    var el = doc.getElementById(id);
+    if (!el) {
+      el = doc.createElement('script');
+      el.type = 'application/ld+json';
+      el.id = id;
+      doc.head.appendChild(el);
+    }
+    el.textContent = JSON.stringify(data);
+  }
+
   function share(product) {
     var url = root.location.origin + '/product/' + encodeURIComponent(product.slug || '');
     if (root.navigator && root.navigator.share) {
@@ -171,6 +227,7 @@
   root.ShopUI = {
     esc: esc, price: price, fa: fa, discountPct: discountPct,
     card: card, grid: grid, empty: empty, error: error, skeleton: skeleton,
-    gallery: gallery, variants: variants, details: details, toast: toast, share: share
+    gallery: gallery, variants: variants, details: details, toast: toast, share: share,
+    setMeta: setMeta, jsonLd: jsonLd
   };
 })(window, document);

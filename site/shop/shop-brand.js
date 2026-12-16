@@ -21,6 +21,7 @@
         (b.description ? '<span>' + esc(b.description) + '</span>' : '') +
       '</a>';
     }).join('') + '</div>';
+    root.ShopUI.setMeta({ title: 'برندها | دیوم', canonical: root.location.origin + '/brands' });
   }
 
   function renderBrand(host, b) {
@@ -31,7 +32,12 @@
         '<div><h1>' + esc(b.name) + '</h1>' + (b.description ? '<p>' + esc(b.description) + '</p>' : '') + '</div>' +
       '</header><div class="shop-grid" id="brand-grid"></div>';
     root.ShopUI.grid(b.products, $('#brand-grid'));
-    doc.title = b.name + ' | دیوم';
+    root.ShopUI.setMeta({
+      title: b.name + ' | دیوم',
+      description: b.description || undefined,
+      canonical: root.location.origin + '/brand/' + encodeURIComponent(b.slug || ''),
+      image: b.logo ? root.ShopDB.mediaUrl(b.logo) : undefined
+    });
   }
 
   function renderCategory(host, c) {
@@ -42,7 +48,12 @@
         '<div><h1>' + esc(c.name) + '</h1>' + (c.seo_description ? '<p>' + esc(c.seo_description) + '</p>' : '') + '</div>' +
       '</header><div class="shop-grid" id="category-grid"></div>';
     root.ShopUI.grid(c.products, $('#category-grid'));
-    doc.title = (c.seo_title || c.name) + ' | دیوم';
+    root.ShopUI.setMeta({
+      title: (c.seo_title || c.name) + ' | دیوم',
+      description: c.seo_description || undefined,
+      canonical: root.location.origin + '/category/' + encodeURIComponent(c.slug || ''),
+      image: c.image ? root.ShopDB.mediaUrl(c.image) : undefined
+    });
   }
 
   function boot() {

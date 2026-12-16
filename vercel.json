@@ -3,6 +3,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/sitemap.xml", "destination": "https://vrcgudrfndkikcczuwec.supabase.co/functions/v1/storefront-sitemap" },
     { "source": "/product/(.*)", "destination": "/product" },
     { "source": "/brand/(.*)", "destination": "/brand" },
     { "source": "/category/(.*)", "destination": "/category" }

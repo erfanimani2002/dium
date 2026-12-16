@@ -1,3 +1,24 @@
+## storefront phase 7 / 2026-12-16 — launch + SEO
+
+- `/` is now the real storefront home (`site/index.html`): the brand hero, categories, brands and
+  the newest products (a new `shop/shop-home.js` reading `storefront_home` + `storefront_search`).
+  The legacy bridges (`/?view=…` → `/manager`, an installed PWA → `/manager`) are kept in the
+  head. The «به‌زودی» card is gone.
+- The storefront's public pages are **indexable**: the launch `noindex` is removed from `/`,
+  `/shop`, `/product`, `/brand`, `/category`, `/brands`; the transactional pages (`/cart`,
+  `/wishlist`, `/checkout`, `/order`, `/order/success`) keep `noindex`.
+- `site/robots.txt` allows the shop and blocks `/manager`, `/track`, `/cart`, `/wishlist`,
+  `/checkout`, `/order`, and points at the sitemap.
+- `sitemap.xml` is a new Edge Function `storefront-sitemap` (anonymous) behind a Vercel rewrite;
+  it reads only the public storefront RPCs and lists `/`, `/shop`, `/brands` plus every visible
+  product/brand/category. Verified live (real category + product URLs).
+- `shop-ui.js` gains `setMeta` / `jsonLd`; product pages set title/description/canonical/OG and a
+  `Product` JSON‑LD (name, brand, image, price, availability), brand/category pages set
+  title/description/canonical, and the home sets a `WebSite` search JSON‑LD. `serve-site.mjs`
+  emulates the `/sitemap.xml` rewrite locally.
+- Tests: shipped-asset check (all references resolve, including the new `/`), `run-tests` 232,
+  every `tests/*.test.js`, `deno` 23, SQL 24/24, contrast 96/96 unchanged.
+
 ## storefront phase 6 / 2026-12-16 — print-to-PDF invoice
 
 - The orders screen gains **«چاپ / PDF»** (order card «گزینه‌ها» menu and the order sheet). It
