@@ -48,6 +48,22 @@
       .replace(/[٠-٩]/g, function (d) { return String(AR_DIGITS.indexOf(d)); });
   }
 
+  /* National mobile digits: accepts «۰۹۱۲…», «912…», «+98 912…», «00989…»,
+     with spaces/dashes, and returns the 10 digits without the country/leading
+     zero (e.g. «9121234567»). This is exactly what the server keeps —
+     storefront_place_order takes right(digits, 10). */
+  function phoneDigits(value) {
+    var d = toEnDigits(value).replace(/[^0-9]/g, '');
+    if (d.indexOf('0098') === 0) d = d.slice(4);
+    else if (d.indexOf('98') === 0 && d.length >= 12) d = d.slice(2);
+    while (d.charAt(0) === '0') d = d.slice(1);
+    return d;
+  }
+
+  function isValidMobile(value) {
+    return /^9\d{9}$/.test(phoneDigits(value));
+  }
+
   function faNum(value) {
     return new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
   }
@@ -64,6 +80,8 @@
     STR: STR,
     t: t,
     toEnDigits: toEnDigits,
+    phoneDigits: phoneDigits,
+    isValidMobile: isValidMobile,
     faNum: faNum,
     money: money
   };

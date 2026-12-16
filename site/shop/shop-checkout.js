@@ -155,12 +155,20 @@
           name: val('co-name'), phone: val('co-phone'), province: val('co-province'),
           city: val('co-city'), address: val('co-address'), postal: val('co-postal'), note: val('co-note')
         };
+        /* Keep exactly what was typed so a validation error does not wipe the
+           form (the fields are rendered from state.data). */
+        state.data = d;
+        saveData();
         if (!d.name) { state.error = 'نام و نام خانوادگی الزامی است.'; render(); return; }
-        if (root.ShopI18n.toEnDigits(d.phone).replace(/[^0-9]/g, '').length !== 10) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
+        if (!root.ShopI18n.isValidMobile(d.phone)) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
         if (!d.province || !d.city) { state.error = 'استان و شهر الزامی است.'; render(); return; }
         if (!d.address) { state.error = 'آدرس الزامی است.'; render(); return; }
-        if (root.ShopI18n.toEnDigits(d.postal).replace(/[^0-9]/g, '').length !== 10) { state.error = 'کد پستی باید ۱۰ رقم باشد.'; render(); return; }
-        state.data = d; saveData();
+        var postal = root.ShopI18n.toEnDigits(d.postal).replace(/[^0-9]/g, '');
+        if (postal.length !== 10) { state.error = 'کد پستی باید ۱۰ رقم باشد.'; render(); return; }
+        d.phone = '0' + root.ShopI18n.phoneDigits(d.phone);
+        d.postal = postal;
+        state.data = d;
+        saveData();
       }
       state.step = Math.min(3, state.step + 1); render();
     });

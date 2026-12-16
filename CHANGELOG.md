@@ -1,3 +1,15 @@
+## storefront phase 4a.1 / 2026-12-16 — fix checkout phone validation
+
+- Fixed a bug that rejected every valid mobile: the checkout required exactly **10**
+  digits, but an Iranian mobile is **11** (`09xxxxxxxxx`), so «شماره موبایل معتبر نیست»
+  always fired and the step‑1 form re‑rendered empty.
+- `shop-i18n.js` gains `phoneDigits()` (accepts `09…`, `9…`, `+98…`, `0098…`, Persian/Arabic
+  digits, spaces/dashes; returns the server's canonical 10‑digit national form) and
+  `isValidMobile()`. `shop-checkout.js` and `shop-success.js` use them.
+- The checkout and the success lookup now keep exactly what was typed across a validation
+  error instead of wiping the form.
+- Tests: new `node tests/shop-phone.test.js` **22**; every `tests/*.test.js` still passes.
+
 ## storefront phase 4a / 2026-12-16 — guest checkout, card-to-card, receipt review
 
 - `/checkout` (`site/checkout.html` + `shop/shop-checkout.js`, `shop/shop-locations.js`):

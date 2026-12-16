@@ -2,7 +2,7 @@
    status and the text receipt form. Polls the summary while awaiting review. */
 (function (root, doc) {
   'use strict';
-  var host, state = { code: '', phone: '', summary: null, settings: {}, error: '', timer: null };
+  var host, state = { code: '', phone: '', phoneDraft: '', summary: null, settings: {}, error: '', timer: null };
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
 
@@ -22,12 +22,14 @@
       host.innerHTML = '<section class="shop-form card"><h2>پیگیری سفارش</h2>' +
         '<p>برای دیدن وضعیت سفارش، شماره موبایلی که سفارش با آن ثبت شده را وارد کنید.</p>' +
         '<div class="field"><label class="field__label" for="su-phone">شماره موبایل</label>' +
-        '<input class="field__input ltr" id="su-phone" inputmode="numeric" dir="ltr"></div>' +
+        '<input class="field__input ltr" id="su-phone" inputmode="numeric" dir="ltr" value="' + esc(state.phoneDraft || '') + '"></div>' +
         (state.error ? '<p class="field__error">' + esc(state.error) + '</p>' : '') +
         '<button type="button" class="btn btn--primary" id="su-verify">نمایش سفارش</button></section>';
       $('#su-verify').addEventListener('click', function () {
-        var p = root.ShopI18n.toEnDigits($('#su-phone').value).replace(/[^0-9]/g, '');
-        if (p.length !== 10) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
+        var raw = $('#su-phone').value;
+        state.phoneDraft = raw;
+        var p = root.ShopI18n.phoneDigits(raw);
+        if (!root.ShopI18n.isValidMobile(p)) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
         state.phone = p; load();
       });
       return;

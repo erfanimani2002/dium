@@ -754,6 +754,7 @@ Notes:
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
 | `node tests/shop-cart.test.js` | 18 checks: guest cart merge/quantity/subtotal/remove/replace + wishlist toggle/remove (localStorage stubs). |
+| `node tests/shop-phone.test.js` | 22 checks: the checkout's mobile normalizer (`phoneDigits`/`isValidMobile`) — local `09…`, national `9…`, `+98`, `0098`, Persian/Arabic digits, spaces/dashes; rejects landlines, short and non‑mobile input. |
 
 **Manual checklist — run once after every deploy**
 
