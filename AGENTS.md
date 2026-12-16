@@ -383,6 +383,8 @@ Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: 
 | `/product/:slug`, `/brand/:slug`, `/category/:slug`, `/brands` | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | storefront shells (Vercel rewrites) |
 | `/manager` | `site/manager.html` | the admin PWA; service-worker scope `"/manager"` |
 | `/track` | `site/track.html` | public tracker; never controlled by the service worker |
+| `/checkout` | `site/checkout.html` | guest checkout (Phase 4a), outside the service worker |
+| `/order/success` | `site/order/success.html` | order/payment status + receipt form (`?code=…`) |
 
 Conventions:
 
@@ -427,8 +429,15 @@ Conventions:
 - Cart/wishlist (Phase 3): `shop-cart.js` (`localStorage` `dium-shop-cart`),
   `shop-wishlist.js` (`dium-shop-wishlist`), `shop-mini-cart.js` (drawer after an add),
   `/cart` (`shop-cart-page.js`, revalidates lines via `storefront_product` and reads the
-  post fee from `storefront_settings`) and `/wishlist` (`shop-wishlist-page.js`). Checkout
-  is **Phase 4**; the cart's checkout button is a notice until then.
+  post fee from `storefront_settings`) and `/wishlist` (`shop-wishlist-page.js`).
+- Checkout (Phase 4a): `/checkout` (`shop-checkout.js` + `shop-locations.js`) posts to
+  `storefront_place_order` — the server resolves prices, holds stock, applies the post fee
+  and computes `total`; the 30-minute hold is released by the `dium-storefront-expiry` cron
+  (`expire_storefront_orders`). Payment is **card-to-card with a text receipt**
+  (`storefront_submit_receipt` on `/order/success`, `shop-success.js`); the owner approves or
+  rejects it in Manager → تنظیمات → «پرداخت فروشگاه» (`admin_pending_payments` /
+  `admin_review_receipt`). Discount codes, image receipts and the public-code tracker are
+  Phase 4b / 5. Migration `007_storefront_checkout.sql`.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.

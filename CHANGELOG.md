@@ -1,3 +1,35 @@
+## storefront phase 4a / 2026-12-16 — guest checkout, card-to-card, receipt review
+
+- `/checkout` (`site/checkout.html` + `shop/shop-checkout.js`, `shop/shop-locations.js`):
+  a 3-step guest checkout (delivery → payment → confirm) that revalidates every line via
+  `storefront_product`, reads the post fee from `storefront_settings`, and posts to the new
+  `storefront_place_order` RPC. The server is authoritative: it resolves sale prices, holds
+  stock, applies the post fee and computes the `total`; the client only collects inputs and
+  renders errors. A per-session idempotency key makes a double submit return the same order.
+- `/order/success?code=…` (`site/order/success.html` + `shop/shop-success.js`): shows the
+  12-char public code, the item list, the totals, the card-to-card details and the payment
+  status; the buyer submits a **text** receipt (tracking number / last 4 digits) which the
+  owner reviews. While a receipt is «در انتظار بررسی» the page polls the summary.
+- Payment is **card-to-card**; the owner sets the bank/card/holder in Manager → تنظیمات →
+  «پرداخت فروشگاه», sees the pending receipts there and approves or rejects each one.
+  Approval marks the order «پرداخت‌شده»; rejection lets the buyer submit a new receipt.
+- A placed order gets a **30-minute hold**; `expire_storefront_orders` +
+  the `dium-storefront-expiry` cron cancel an unpaid order and restore its stock exactly once.
+- `migrations/007_storefront_checkout.sql` (+ `_down`): `order_storefront`, `order_payments`,
+  `order_receipts`, `storefront_attempts`, the `set_setting`/`storefront_settings` overrides,
+  `cancel_order_internal` + `cancel_order`, `storefront_place_order`, `storefront_order_summary`,
+  `storefront_submit_receipt`, `admin_pending_payments`, `admin_review_receipt` and the private
+  `order-receipts` bucket. Additive only (nothing historical is recalculated) and mirrored in
+  `setup.sql`. Applied to staging (checkout test PASS) and production after a verified backup;
+  production verified: 7 RPCs, the cron, the private bucket, 0 anon grants on the new tables.
+- `format.ts`/`format.test.ts`: the new `receipt_submitted` owner DM + push.
+- The cart's «ادامه به پرداخت» now hands off to `/checkout`.
+- Tests: SQL **24/24** (new `tests/storefront_checkout.sql`: place order, idempotency,
+  hold/expiry, receipt submit + review + resubmit, card settings, the anon surface), Deno
+  **14**, `run-tests` 232, every `tests/*.test.js`, contrast 96/96, function-contract,
+  brand-migration 16/16, upgrade-test 4/4, `telegram-smoke --mock` 15/15, and the shipped-asset
+  check (all `/checkout` and `/order/success` references resolve).
+
 ## storefront phase 3 / 2026-12-16 — guest cart, mini-cart and wishlist
 
 - `/cart`: reads the guest cart, revalidates every line against `storefront_product`

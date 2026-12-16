@@ -302,6 +302,20 @@ Deno.test('push payload is lock-screen safe and brand-correct', () => {
   );
 });
 
+/* ------------------------------------------------ storefront receipt ------ */
+Deno.test('a submitted receipt notifies the owner', () => {
+  const receiptRow: OutboxRow = {
+    id: 901, kind: 'receipt_submitted', order_id: CASH.id, actor: null,
+    payload: { receipt_id: 'r1', kind: 'text' },
+  };
+  const m = mergeEvents([receiptRow]);
+  const dm = buildEventDm(CASH, m);
+  includes(dm.text, 'رسید', 'the receipt DM mentions the receipt');
+  const push = buildPush(CASH, m, BASE);
+  assertEquals(push.title, 'رسید جدید', 'the receipt push title');
+  clean(dm.text, 'receipt dm');
+});
+
 /* ------------------------------------------------- channel idempotency ---- */
 Deno.test('the channel is only touched when the text changed', () => {
   assertEquals(channelAction(null, null, 'h1'), 'create', 'first time posts a message');

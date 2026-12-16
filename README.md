@@ -30,6 +30,7 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | `site/shop.html`, `site/shop/` | Public storefront at `/shop` (Phase 2: catalog, search/filter/sort, PDP shell, brands) |
 | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
 | `site/cart.html`, `site/wishlist.html` | Guest cart (revalidated against the server) and wishlist pages |
+| `site/checkout.html`, `site/order/success.html` | Guest checkout (3 steps → `storefront_place_order`) and the order/payment success page at `/order/success?code=…` |
 | `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
@@ -147,6 +148,8 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | `/brands` | all brands | `site/brands.html` |
 | `/cart` | guest cart | `site/cart.html` |
 | `/wishlist` | wishlist | `site/wishlist.html` |
+| `/checkout` | guest checkout (card-to-card, text receipt) | `site/checkout.html` |
+| `/order/success` | order + payment status and receipt form (`?code=…`) | `site/order/success.html` |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -199,8 +202,13 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   `product-media` bucket) + `005_storefront_product_image.sql` (PDP primary image fix).
 - Phase 3: `migrations/006_storefront_settings.sql` (public `storefront_settings()` with
   `post_fee` only). Cart/wishlist are guest localStorage; `/cart` revalidates lines via
-  `storefront_product` and shows the post estimate. **Checkout is Phase 4** — the cart's
-  «ادامه به پرداخت» explains that payment is not live yet.
+  `storefront_product` and shows the post estimate.
+- Phase 4a: `migrations/007_storefront_checkout.sql` — guest checkout with **card-to-card**
+  payment and a **text** receipt. `storefront_place_order` is server-authoritative (prices,
+  stock hold, shipping, `total`), 30-minute hold with a `dium-storefront-expiry` cron; the
+  buyer submits a receipt on `/order/success`, the owner approves or rejects it in Manager →
+  تنظیمات → «پرداخت فروشگاه»; a rejected order lets the buyer resubmit. Discount codes,
+  image receipts and the public-code tracker are Phase 4b / 5.
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -668,7 +676,9 @@ Notes:
    `migrations/003_harden_public_table_grants.sql` (table-grant hardening) →
    `migrations/004_storefront_admin.sql` (Manager storefront writes + search + media bucket) →
    `migrations/005_storefront_product_image.sql` (PDP image fix) →
-   `migrations/006_storefront_settings.sql` (public post_fee only).
+   `migrations/006_storefront_settings.sql` (public post_fee only) →
+   `migrations/007_storefront_checkout.sql` (guest checkout, card-to-card payments, the
+   receipt review, the 30-minute hold + expiry cron and the private `order-receipts` bucket).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -698,6 +708,10 @@ Notes:
    metadata-only backfill of old order lines (`legacy_name = true`, name untouched).
    It never splits a product name and never recalculates money; the owner does the
    name splitting in «مدیریت برندها» after confirming the suggestions.
+   `migrations/002–007_storefront_*.sql` add the public storefront (sidecar tables + safe
+   read RPCs, table-grant hardening, Manager storefront writes, the public settings RPC and
+   guest checkout). Until 007 is applied `/checkout` reports a missing-RPC error and places
+   no order; run it before deploying the checkout frontend (after a verified backup).
 3. Supabase Dashboard → **Authentication → Providers → Email** → turn **OFF** «Allow new users to
    sign up» (the app has only its hand-created users, section 5.4 of the spec).
 4. Set the secrets (10.2), deploy the four functions (10.3, 10.6, 10.7), register the Telegram
@@ -729,13 +743,13 @@ Notes:
 | Where | What |
 |-------|------|
 | `tests.html` in a browser | Money examples, rounding regressions, number parsing, post-list import fixtures, mixed payment (OWNER/M1–M9, error cases, 5,000-combo sweep, parity loop, `snappDeposit`, input parsing, reports identity), the admin client section ۶ (line-list totals, typed-«حذف» rule, snapshot override) and the `pageSplit` section ۷ (T1–T10, shape parity, a seeded 500-combo sweep). |
-| `deno test supabase/functions/_shared/format.test.ts` | 13 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`) and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`). |
+| `deno test supabase/functions/_shared/format.test.ts` | 14 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`), the storefront `receipt_submitted` DM/push and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`). |
 | `tests/mixed_payment.sql` in the SQL Editor | OWNER/M1–M9, all error cases, all 13 old examples and a 500-combo invariant sweep against `public.order_amounts` (no login needed; ends with `ALL PASSED`). |
 | `tests/admin_edit_delete.sql` in the SQL Editor | Admin RPCs on throw-away rows (rolled back): non-admin block on all 7 RPCs, delivered-order edit (2 cases + invariants), cash → mixed OWNER numbers, unknown-key rejection, delete (audit + `order_deleted` + pending processed), restore (same id, double-restore fails), product delete count + snapshots. Ends with `ALL PASSED`. |
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite**, plus the SQL ↔ JS `brand_name_key` parity table. 23 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, the anon surface), plus the SQL ↔ JS `brand_name_key` parity table. 24 checks. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
@@ -800,6 +814,13 @@ Notes:
     link) / post shipped without a code / preparing / cancelled: all texts exact. Network
     tab: exactly one request to `/rest/v1/rpc/track_orders`, no forbidden fields in the
     payload/response, nothing stored in localStorage/cookies.
+21. Storefront checkout (Phase 4): publish a stocked product, add it to the cart, open
+    `/checkout`, fill the delivery form (délivery → post), see the card details from
+    Manager → تنظیمات → «پرداخت فروشگاه», place the order — the stock drops and the order
+    appears in سفارش‌ها with a 12-char public code. On `/order/success?code=…` submit a text
+    receipt; the owner sees it under «پرداخت فروشگاه» with تأیید/رد. Approve → the order
+    becomes «پرداخت‌شده»; reject → the buyer may submit again; leave an order past 30 minutes
+    and the expiry cron cancels it and restores the stock exactly once.
 
 ---
 

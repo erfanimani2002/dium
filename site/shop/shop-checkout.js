@@ -1,0 +1,202 @@
+/* shop-checkout.js — 3-step guest checkout -> storefront_place_order (anon).
+   The server is authoritative; this page only collects inputs and shows errors. */
+(function (root, doc) {
+  'use strict';
+  var host;
+  var state = { step: 1, data: {}, lines: [], settings: {}, error: '' };
+  function $(s, c) { return (c || doc).querySelector(s); }
+  function esc(s) { return root.ShopUI.esc(s); }
+  function readData() { try { return JSON.parse(root.sessionStorage.getItem('dium-checkout') || '{}'); } catch (e) { return {}; } }
+  function saveData() { try { root.sessionStorage.setItem('dium-checkout', JSON.stringify(state.data)); } catch (e) {} }
+  function idem() {
+    var k = null;
+    try { k = root.sessionStorage.getItem('dium-checkout-idem'); } catch (e) {}
+    if (!k) {
+      k = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID()
+        : 'idem-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      try { root.sessionStorage.setItem('dium-checkout-idem', k); } catch (e) {}
+    }
+    return k;
+  }
+  function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+  function revalidate() {
+    var lines = root.ShopCart.read();
+    if (!lines.length) { state.lines = []; return Promise.resolve([]); }
+    return Promise.all(lines.map(function (l) {
+      if (!l.slug) return Promise.resolve({ l: l, p: null });
+      return root.ShopDB.product(l.slug).then(function (p) { return { l: l, p: p }; }).catch(function () { return { l: l, p: null }; });
+    })).then(function (results) {
+      state.lines = results.map(function (r) {
+        var l = r.l, p = r.p, v = null;
+        var item = {
+          product_id: l.product_id, variant_id: l.variant_id, slug: l.slug,
+          name: l.name, variant_name: l.variant_name, qty: l.qty, price: l.price, image: l.image
+        };
+        if (!p) { item._invalid = 'محصول دیگر در فروشگاه نیست'; return item; }
+        if (l.variant_id) v = (p.variants || []).filter(function (x) { return x.id === l.variant_id; })[0];
+        if (l.variant_id && !v) { item._invalid = 'نوع انتخاب‌شده حذف شده است'; return item; }
+        item.name = p.name; item.image = p.image; item.price = v ? v.price : p.price;
+        item._available = v ? v.available : p.available;
+        if (!item._available) item._invalid = 'موجود نیست';
+        return item;
+      });
+      return state.lines;
+    });
+  }
+  function valid() { return state.lines.filter(function (l) { return !l._invalid; }); }
+  function subtotal() { return root.ShopCart.subtotal(valid()); }
+  function shipping() { return Number(state.settings.post_fee) || 0; }
+
+  function stepsHtml() {
+    return '<ol class="shop-steps">' + ['اطلاعات', 'پرداخت', 'تأیید'].map(function (s, i) {
+      var n = i + 1;
+      return '<li class="shop-step' + (state.step === n ? ' is-active' : '') + (state.step > n ? ' is-done' : '') + '">' + esc(s) + '</li>';
+    }).join('') + '</ol>';
+  }
+  function itemsHtml() {
+    return '<div class="shop-cart__lines">' + state.lines.map(function (l) {
+      return '<div class="shop-cart__line' + (l._invalid ? ' is-bad' : '') + '">' +
+        (l.image ? '<img src="' + esc(root.ShopDB.photoUrl(l.image)) + '" alt="" width="72" height="72">' : '') +
+        '<div class="shop-cart__body"><b>' + esc(l.name) + '</b>' +
+          (l.variant_name ? '<span>' + esc(l.variant_name) + '</span>' : '') +
+          '<span class="shop-cart__unit">' + esc(root.ShopUI.price(l.price)) + ' × ' + root.ShopUI.fa(l.qty) + '</span>' +
+          (l._invalid ? '<span class="shop-cart__note shop-cart__note--bad">' + esc(l._invalid) + '</span>' : '') +
+        '</div>' +
+        '<div class="shop-cart__line-total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+  function summaryHtml() {
+    return '<div class="shop-cart__summary"><h2>خلاصه سفارش</h2>' +
+      '<div class="shop-cart__row"><span>جمع کالاها</span><b>' + esc(root.ShopUI.price(subtotal())) + '</b></div>' +
+      '<div class="shop-cart__row"><span>هزینه ارسال (پست)</span><b>' + esc(root.ShopUI.price(shipping())) + '</b></div>' +
+      '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(subtotal() + shipping())) + '</b></div></div>';
+  }
+
+  function step1Html() {
+    var d = state.data;
+    var provinces = (root.ShopLocations && root.ShopLocations.provinces) || [];
+    return '<section class="shop-form card"><h2>۱. اطلاعات تحویل</h2>' +
+      '<div class="grid grid--2">' +
+        '<div class="field"><label class="field__label" for="co-name">نام و نام خانوادگی</label><input class="field__input" id="co-name" value="' + esc(d.name || '') + '" maxlength="160"></div>' +
+        '<div class="field"><label class="field__label" for="co-phone">شماره موبایل</label><input class="field__input ltr" id="co-phone" inputmode="numeric" dir="ltr" value="' + esc(d.phone || '') + '" placeholder="۰۹۱۲۱۲۳۴۵۶۷"></div>' +
+      '</div>' +
+      '<div class="grid grid--2">' +
+        '<div class="field"><label class="field__label" for="co-province">استان</label><select class="field__input" id="co-province">' +
+          '<option value="">انتخاب کنید</option>' + provinces.map(function (p) { return '<option value="' + esc(p.name) + '"' + (d.province === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label class="field__label" for="co-city">شهر</label><input class="field__input" id="co-city" list="co-cities" value="' + esc(d.city || '') + '"><datalist id="co-cities"></datalist></div>' +
+      '</div>' +
+      '<div class="field"><label class="field__label" for="co-address">آدرس</label><textarea class="field__input" id="co-address" rows="3">' + esc(d.address || '') + '</textarea></div>' +
+      '<div class="grid grid--2">' +
+        '<div class="field"><label class="field__label" for="co-postal">کد پستی</label><input class="field__input ltr" id="co-postal" inputmode="numeric" dir="ltr" maxlength="10" value="' + esc(d.postal || '') + '"></div>' +
+        '<div class="field"><label class="field__label" for="co-note">یادداشت (اختیاری)</label><input class="field__input" id="co-note" maxlength="1000" value="' + esc(d.note || '') + '"></div>' +
+      '</div>' +
+      '<div class="shop-form__actions"><button type="button" class="btn btn--primary btn--lg" id="co-next">مرحله بعد</button></div>' +
+    '</section>';
+  }
+
+  function step2Html() {
+    var s = state.settings;
+    var card = s.card_number ? ('<p class="shop-card-info"><b>شماره کارت:</b> <span class="ltr">' + esc(s.card_number) + '</span></p>') : '<p class="field__hint">اطلاعات کارت هنوز توسط فروشگاه ثبت نشده است.</p>';
+    return '<section class="shop-form card"><h2>۲. ارسال و پرداخت</h2>' +
+      '<p>روش ارسال: <b>پست</b> — هزینه ' + esc(root.ShopUI.price(shipping())) + '</p>' +
+      '<div class="shop-pay-note">' +
+        '<p>پرداخت به‌صورت <b>کارت به کارت</b> است. مبلغ را به کارت زیر واریز کنید و سپس رسید را ثبت کنید.</p>' +
+        (s.bank_name ? '<p><b>' + esc(s.bank_name) + '</b>' + (s.card_holder ? ' — ' + esc(s.card_holder) : '') + '</p>' : '') +
+        card +
+      '</div>' +
+      '<div class="shop-form__actions"><button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
+      '<button type="button" class="btn btn--primary btn--lg" id="co-next">مرحله بعد</button></div>' +
+    '</section>';
+  }
+
+  function step3Html() {
+    return '<section class="shop-form card"><h2>۳. تأیید سفارش</h2>' +
+      itemsHtml() + summaryHtml() +
+      '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
+      '<p class="field__hint">پس از ثبت، ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
+      '<div class="shop-form__actions"><button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
+      '<button type="button" class="btn btn--primary btn--lg" id="co-place">ثبت سفارش</button></div>' +
+    '</section>';
+  }
+
+  function render() {
+    if (!state.lines.length) {
+      host.innerHTML = '<div class="shop-empty">سبد خرید خالی است.<a class="btn btn--primary btn--sm" href="/shop">دیدن محصولات</a></div>';
+      return;
+    }
+    var invalid = state.lines.filter(function (l) { return l._invalid; });
+    host.innerHTML = stepsHtml() +
+      (invalid.length ? '<div class="shop-empty shop-empty--error">برخی اقلام سبد دیگر موجود یا قابل سفارش نیستند. <a class="btn btn--secondary btn--sm" href="/cart">بازگشت به سبد</a></div>' : '') +
+      (state.error ? '<div class="shop-empty shop-empty--error">' + esc(state.error) + '</div>' : '') +
+      '<div id="co-step"></div>';
+    var box = $('#co-step');
+    box.innerHTML = state.step === 1 ? step1Html() : (state.step === 2 ? step2Html() : step3Html());
+    wire();
+  }
+
+  function wire() {
+    var province = $('#co-province');
+    function fillCities() {
+      var cities = $('#co-cities');
+      if (!cities || !province) return;
+      var p = (root.ShopLocations.provinces || []).filter(function (x) { return x.name === province.value; })[0];
+      cities.innerHTML = (p ? p.cities : []).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('');
+    }
+    if (province) { province.addEventListener('change', fillCities); fillCities(); }
+    var back = $('#co-back');
+    if (back) back.addEventListener('click', function () { state.error = ''; state.step = Math.max(1, state.step - 1); render(); });
+    var next = $('#co-next');
+    if (next) next.addEventListener('click', function () {
+      state.error = '';
+      if (state.step === 1) {
+        var d = {
+          name: val('co-name'), phone: val('co-phone'), province: val('co-province'),
+          city: val('co-city'), address: val('co-address'), postal: val('co-postal'), note: val('co-note')
+        };
+        if (!d.name) { state.error = 'نام و نام خانوادگی الزامی است.'; render(); return; }
+        if (root.ShopI18n.toEnDigits(d.phone).replace(/[^0-9]/g, '').length !== 10) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
+        if (!d.province || !d.city) { state.error = 'استان و شهر الزامی است.'; render(); return; }
+        if (!d.address) { state.error = 'آدرس الزامی است.'; render(); return; }
+        if (root.ShopI18n.toEnDigits(d.postal).replace(/[^0-9]/g, '').length !== 10) { state.error = 'کد پستی باید ۱۰ رقم باشد.'; render(); return; }
+        state.data = d; saveData();
+      }
+      state.step = Math.min(3, state.step + 1); render();
+    });
+    var place = $('#co-place');
+    if (place) place.addEventListener('click', function (e) {
+      if (!$('#co-terms') || !$('#co-terms').checked) { state.error = 'پذیرش قوانین الزامی است.'; render(); return; }
+      state.error = '';
+      place.disabled = true;
+      place.textContent = 'در حال ثبت…';
+      var d = state.data;
+      root.ShopDB.placeOrder({
+        p_items: valid().map(function (l) { return { product_id: l.product_id, variant_id: l.variant_id, qty: l.qty }; }),
+        p_customer: d.name, p_phone: d.phone, p_address: d.address, p_postal_code: d.postal,
+        p_province: d.province, p_city: d.city, p_note: d.note || '',
+        p_idempotency_key: idem(), p_terms: true
+      }).then(function (res) {
+        if (!res || !res.ok) { place.disabled = false; place.textContent = 'ثبت سفارش'; state.error = (res && res.message) || 'ثبت سفارش ناموفق بود.'; render(); return; }
+        try { root.sessionStorage.setItem('dium-order-phone', d.phone); root.sessionStorage.removeItem('dium-checkout-idem'); } catch (e2) {}
+        root.ShopCart.clear();
+        root.location.href = '/order/success?code=' + encodeURIComponent(res.public_code);
+      }).catch(function (err) {
+        place.disabled = false; place.textContent = 'ثبت سفارش';
+        state.error = 'ثبت سفارش ناموفق بود؛ اتصال را بررسی کنید.'; render();
+      });
+    });
+  }
+
+  function boot() {
+    host = $('#checkout-root');
+    if (!host) return;
+    state.data = readData();
+    Promise.all([revalidate(), root.ShopDB.settings().catch(function () { return {}; })]).then(function (r) {
+      state.settings = r[1] || {};
+      render();
+    }).catch(function (e) { root.ShopUI.error(host, 'خطا در آماده‌سازی پرداخت.'); console.error(e); });
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(window, document);

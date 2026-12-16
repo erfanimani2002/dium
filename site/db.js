@@ -121,7 +121,10 @@
       telegram_paused: DEFAULTS.telegram_paused,
       allow_negative_stock: DEFAULTS.allow_negative_stock,
       low_stock_threshold: DEFAULTS.low_stock_threshold,
-      expense_categories: DEFAULTS.expense_categories.slice()
+      expense_categories: DEFAULTS.expense_categories.slice(),
+      storefront_bank_name: '',
+      storefront_card_number: '',
+      storefront_card_holder: ''
     };
     (res.data || []).forEach(function (row) {
       var v = row.value;
@@ -138,6 +141,8 @@
           var arr = JSON.parse(v);
           if (Array.isArray(arr)) s.expense_categories = arr.map(String);
         } catch (e) { /* keep defaults */ }
+      } else if (row.key === 'storefront_bank_name' || row.key === 'storefront_card_number' || row.key === 'storefront_card_holder') {
+        s[row.key] = String(v || '');
       }
     });
     App.settings = s;
@@ -692,6 +697,12 @@
   };
   DB.saveBrandStorefront = function (brandId, data) {
     return DB.rpc('save_brand_storefront', { p_brand_id: brandId, p_data: data || {} });
+  };
+  DB.pendingPayments = function () {
+    return DB.rpc('admin_pending_payments');
+  };
+  DB.reviewReceipt = function (orderId, approve, reason) {
+    return DB.rpc('admin_review_receipt', { p_order_id: orderId, p_approve: !!approve, p_reason: reason || '' });
   };
   DB.uploadProductMedia = async function (file) {
     if (!App.user) throw new Error('ابتدا وارد شوید');

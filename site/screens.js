@@ -2101,6 +2101,64 @@
     ]));
     paintCatList();
 
+    var cardBank = input({ value: s.storefront_bank_name || '', placeholder: 'نام بانک' });
+    var cardNumber = input({ value: s.storefront_card_number || '', placeholder: '6037 …' });
+    var cardHolder = input({ value: s.storefront_card_holder || '', placeholder: 'نام صاحب کارت' });
+    var payList = E('div', { class: 'stack' });
+    function paintPending() {
+      clear(payList);
+      DB.pendingPayments().then(function (rows) {
+        rows = rows || [];
+        if (!rows.length) { payList.appendChild(E('p', { class: 'muted small', text: 'پرداخت در انتظار بررسی نیست.' })); return; }
+        rows.forEach(function (r) {
+          var receipt = r.receipt || {};
+          payList.appendChild(E('div', { class: 'card', style: 'padding:12px' },
+            E('div', { class: 'cluster cluster--between' },
+              E('div', { class: 'stack', style: 'gap:2px' },
+                E('strong', { text: r.customer + ' — ' + UI.fmtMoney(r.total) + ' تومان' }),
+                E('span', { class: 'field__hint', text: 'کد: ' + r.public_code + ' · ' + r.phone })),
+              E('div', { class: 'cluster' },
+                btn('تأیید', { cls: 'btn--primary btn--sm', onClick: function (e) {
+                  return UI.withBusy(e.currentTarget, async function () {
+                    await DB.reviewReceipt(r.order_id, true, '');
+                    UI.toast('پرداخت تأیید شد', 'ok');
+                    paintPending();
+                  });
+                } }),
+                btn('رد', { cls: 'btn--danger-quiet btn--sm', onClick: function (e) {
+                  return UI.withBusy(e.currentTarget, async function () {
+                    var reason = await UI.prompt({ title: 'رد رسید', label: 'دلیل رد (برای مشتری نمایش داده می‌شود)' });
+                    if (reason == null || !reason.trim()) return;
+                    await DB.reviewReceipt(r.order_id, false, reason.trim());
+                    UI.toast('رسید رد شد', 'ok');
+                    paintPending();
+                  });
+                } }))),
+            (receipt.kind === 'text' && receipt.text) ? E('p', { class: 'small', text: 'متن رسید: ' + receipt.text })
+              : (receipt.kind === 'image' ? E('p', { class: 'small', text: 'تصویر رسید ثبت شده است.' }) : null)));
+        });
+      }).catch(function (e) { payList.appendChild(E('p', { class: 'muted small', text: UI.errMessage(e) })); });
+    }
+    host.appendChild(settingsGroup('پرداخت فروشگاه', [
+      E('p', { class: 'field__hint', text: 'اطلاعات کارت برای پرداخت کارت‌به‌کارت مشتریان فروشگاه.' }),
+      UI.field('نام بانک', cardBank),
+      UI.field('شماره کارت', cardNumber),
+      UI.field('نام صاحب کارت', cardHolder),
+      btn('ذخیره اطلاعات کارت', { cls: 'btn--primary btn--sm', onClick: function (e) {
+        return UI.withBusy(e.currentTarget, async function () {
+          await DB.setSetting('storefront_bank_name', cardBank.value.trim());
+          await DB.setSetting('storefront_card_number', cardNumber.value.trim());
+          await DB.setSetting('storefront_card_holder', cardHolder.value.trim());
+          S.settings = await DB.loadSettings(); App.settings = S.settings;
+          UI.toast('اطلاعات کارت ذخیره شد', 'ok');
+        });
+      } }),
+      E('div', { class: 'divider' }),
+      E('p', { class: 'field__hint', text: 'رسیدهای در انتظار بررسی:' }),
+      payList
+    ]));
+    paintPending();
+
     var cats = E('textarea', { class: 'field__input', rows: 2 }); cats.value = (s.expense_categories || []).join('، ');
     host.appendChild(settingsGroup('دسته‌های هزینه', [cats, E('p', { class: 'field__hint', text: 'دسته‌ها را با ویرگول جدا کنید.' }), btn('ذخیره دسته‌ها', { cls: 'btn--primary btn--sm', onClick: function (e) { return UI.withBusy(e.currentTarget, async function () { var arr = cats.value.split(/[،,]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!arr.length) throw new Error('حداقل یک دسته وارد کنید'); await DB.setSetting('expense_categories', JSON.stringify(arr)); S.settings = await DB.loadSettings(); App.settings = S.settings; UI.toast('دسته‌ها ذخیره شد', 'ok'); }); } })]));
 

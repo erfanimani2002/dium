@@ -23,6 +23,9 @@ begin
       ('anon',          'storefront_product(text)'),
       ('anon',          'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
       ('anon',          'storefront_settings()'),
+      ('anon',          'storefront_order_summary(text,text)'),
+      ('anon',          'storefront_place_order(jsonb,text,text,text,text,text,text,text,text,boolean)'),
+      ('anon',          'storefront_submit_receipt(text,text,text,text,text)'),
       ('anon',          'track_orders(text,text)'),
 
       -- RLS helpers + every application RPC
@@ -75,6 +78,11 @@ begin
       ('authenticated', 'storefront_product(text)'),
       ('authenticated', 'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
       ('authenticated', 'storefront_settings()'),
+      ('authenticated', 'storefront_order_summary(text,text)'),
+      ('authenticated', 'storefront_place_order(jsonb,text,text,text,text,text,text,text,text,boolean)'),
+      ('authenticated', 'storefront_submit_receipt(text,text,text,text,text)'),
+      ('authenticated', 'admin_pending_payments()'),
+      ('authenticated', 'admin_review_receipt(uuid,boolean,text)'),
       ('authenticated', 'add_product_media(uuid,text,text,text,integer)'),
       ('authenticated', 'archive_category(uuid,boolean)'),
       ('authenticated', 'delete_category(uuid)'),
@@ -107,6 +115,10 @@ begin
       ('service_role',  'storefront_product(text)'),
       ('service_role',  'storefront_search(text,text,text,bigint,bigint,boolean,boolean,text,integer,integer)'),
       ('service_role',  'storefront_settings()'),
+      ('service_role',  'storefront_order_summary(text,text)'),
+      ('service_role',  'storefront_place_order(jsonb,text,text,text,text,text,text,text,text,boolean)'),
+      ('service_role',  'storefront_submit_receipt(text,text,text,text,text)'),
+      ('service_role',  'expire_storefront_orders()'),
       ('service_role',  'track_orders(text,text)')
   ),
   actual as (
@@ -210,7 +222,9 @@ begin
       $q$public.archive_category('00000000-0000-0000-0000-000000000001'::uuid, false)$q$,
       $q$public.delete_category('00000000-0000-0000-0000-000000000001'::uuid)$q$,
       $q$public.set_product_categories('00000000-0000-0000-0000-000000000001'::uuid, '{}'::uuid[], null)$q$,
-      $q$public.save_brand_storefront('00000000-0000-0000-0000-000000000001'::uuid, '{}'::jsonb)$q$
+      $q$public.save_brand_storefront('00000000-0000-0000-0000-000000000001'::uuid, '{}'::jsonb)$q$,
+      $q$public.admin_pending_payments()$q$,
+      $q$public.admin_review_receipt('00000000-0000-0000-0000-000000000001'::uuid, true, 'x')$q$
     ];
     c text;
     v_err text;

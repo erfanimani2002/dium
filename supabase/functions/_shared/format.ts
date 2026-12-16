@@ -372,6 +372,8 @@ export function buildEventDm(order: Order | null, m: Merged): DmMessage {
     lines.push(`✅ تسویه شد. سفارش ${customer} آماده ارسال است`);
   } else if (m.statusTo === 'paid') {
     lines.push(`💵 پول سفارش ${customer} رسید`);
+  } else if (m.has('receipt_submitted')) {
+    lines.push(`🧾 رسید سفارش ${customer} ثبت شد و در انتظار بررسی است`);
   } else if (m.has('tracking_changed')) {
     lines.push(
       m.trackingTo
@@ -428,6 +430,9 @@ export function buildPush(order: Order | null, m: Merged, baseUrl: string): Push
     body = customer;
   } else if (m.statusTo === 'paid') {
     title = 'پول سفارش رسید';
+    body = customer;
+  } else if (m.has('receipt_submitted')) {
+    title = 'رسید جدید';
     body = customer;
   } else if (m.pinned !== null) {
     title = m.pinned ? 'سفارش سنجاق شد' : 'سنجاق سفارش برداشته شد';

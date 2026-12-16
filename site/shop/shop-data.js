@@ -34,6 +34,14 @@
     catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
     search: function (params) { return rpc('storefront_search', params || {}); },
     settings: function () { return rpc('storefront_settings', {}); },
+    placeOrder: function (payload) { return rpc('storefront_place_order', payload || {}); },
+    orderSummary: function (code, phone) { return rpc('storefront_order_summary', { p_code: code, p_phone: phone }); },
+    submitReceipt: function (code, phone, kind, text, path) {
+      return rpc('storefront_submit_receipt', {
+        p_code: code, p_phone: phone, p_kind: kind || 'text',
+        p_text: text || '', p_path: path || ''
+      });
+    },
     product: function (slug) { return rpc('storefront_product', { p_slug: slug }); },
     brands: function () { return rpc('storefront_brands', {}); },
     brand: function (slug) { return rpc('storefront_brand', { p_slug: slug }); },

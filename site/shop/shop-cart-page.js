@@ -56,7 +56,10 @@
     var checkout = $('#cart-checkout');
     if (checkout) {
       checkout.disabled = valid.length === 0;
-      checkout.addEventListener('click', function () { root.ShopUI.toast('پرداخت در فاز بعد فعال می‌شود.'); });
+      checkout.addEventListener('click', function () {
+        if (valid.length === 0) return;
+        root.location.href = '/checkout';
+      });
     }
     var clear = $('#cart-clear');
     if (clear) clear.addEventListener('click', function () { root.ShopCart.clear(); load(); });
