@@ -7,6 +7,9 @@
     discount: { input: '', code: '', amount: 0 }, discountMsg: '' };
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
+  function pageHead() {
+    return '<header class="shop-page-head shop-page-head--catalog"><div><h1>پرداخت</h1></div></header>';
+  }
   function readData() { try { return JSON.parse(root.sessionStorage.getItem('dium-checkout') || '{}'); } catch (e) { return {}; } }
   function saveData() { try { root.sessionStorage.setItem('dium-checkout', JSON.stringify(state.data)); } catch (e) {} }
   function idem() {
@@ -164,14 +167,15 @@
 
   function render() {
     if (!state.lines.length) {
-      host.innerHTML = '<div class="shop-empty">سبد خرید خالی است.<a class="btn btn--primary btn--sm" href="/shop">دیدن محصولات</a></div>';
+      host.innerHTML = pageHead() + '<div class="shop-empty">سبد خرید خالی است.<a class="btn btn--primary btn--sm" href="/shop">دیدن محصولات</a></div>';
       return;
     }
     var invalid = state.lines.filter(function (l) { return l._invalid; });
-    host.innerHTML = stepsHtml() +
+    host.innerHTML = pageHead() + stepsHtml() +
       (invalid.length ? '<div class="shop-empty shop-empty--error">برخی اقلام سبد دیگر موجود یا قابل سفارش نیستند. <a class="btn btn--secondary btn--sm" href="/cart">بازگشت به سبد</a></div>' : '') +
       (state.error ? '<div class="shop-empty shop-empty--error">' + esc(state.error) + '</div>' : '') +
-      '<div id="co-step"></div>';
+      '<div class="shop-checkout-layout"><div id="co-step"></div>' +
+        '<aside class="shop-checkout-aside" aria-label="خلاصه سفارش">' + summaryHtml() + '</aside></div>';
     var box = $('#co-step');
     box.innerHTML = state.step === 1 ? step1Html() : (state.step === 2 ? step2Html() : step3Html());
     wire();

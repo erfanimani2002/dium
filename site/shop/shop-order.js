@@ -39,7 +39,7 @@
     };
 
     function renderLookup() {
-      var heading = '<h2>' + esc(state.heading) + '</h2>';
+      var heading = '<h1 class="shop-page-title">' + esc(state.heading) + '</h1>';
 
       if (state.mode === 'name') {
         host.innerHTML = '<section class="shop-form card">' + heading +
@@ -91,20 +91,76 @@
       });
     }
 
+    function copyText(value, message) {
+      try {
+        if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+          root.navigator.clipboard.writeText(value).then(function () { root.ShopUI.toast(message); });
+        } else { root.ShopUI.toast(value); }
+      } catch (e) { root.ShopUI.toast(value); }
+    }
+
+    function timelineHtml(s) {
+      var pay = s.payment_status, ord = s.order_status;
+      var paid = pay === 'confirmed';
+      var shipped = ord === 'shipped' || ord === 'delivered';
+      var hint = pay === 'awaiting_review' ? 'رسید شما در حال بررسی است'
+        : (pay === 'rejected' ? 'رسید رد شد؛ می‌توانید رسید جدید ثبت کنید'
+        : (pay === 'expired' ? 'مهلت پرداخت به پایان رسید' : ''));
+      var steps = [
+        { label: 'ثبت شد', hint: '' },
+        { label: paid ? 'پرداخت تأیید شد' : 'در انتظار پرداخت و رسید', hint: hint },
+        { label: 'تأیید فروشگاه', hint: '' },
+        { label: 'ارسال', hint: shipped ? 'سفارش ارسال شد' : '' }
+      ];
+      var current = paid ? (shipped ? 3 : 2) : 1;
+      return '<ol class="shop-timeline">' + steps.map(function (st, i) {
+        var cls = i < current ? ' is-done' : (i === current ? ' is-current' : '');
+        return '<li class="shop-timeline__step' + cls + '"' + (i === current ? ' aria-current="step"' : '') + '>' +
+          '<span class="shop-timeline__dot" aria-hidden="true">' + (i < current ? '✓' : root.ShopI18n.faNum(i + 1)) + '</span>' +
+          '<span><span class="shop-timeline__label">' + esc(st.label) + '</span>' +
+          (st.hint ? '<span class="shop-timeline__hint">' + esc(st.hint) + '</span>' : '') + '</span></li>';
+      }).join('') + '</ol>';
+    }
+
+    function startCountdown(s) {
+      var el = $('#su-countdown');
+      if (!el) return;
+      if (state.countdownTimer) { clearTimeout(state.countdownTimer); state.countdownTimer = null; }
+      var end = Date.parse(s.expires_at || '');
+      if (!isFinite(end)) { el.hidden = true; return; }
+      function tick() {
+        var left = end - Date.now();
+        if (left <= 0) { el.textContent = 'مهلت پرداخت به پایان رسید.'; return; }
+        var m = Math.floor(left / 60000);
+        var sec = Math.floor((left % 60000) / 1000);
+        el.textContent = 'فرصت باقی‌مانده: ' + root.ShopI18n.faNum(m) + ':' + (sec < 10 ? '۰' : '') + root.ShopI18n.faNum(sec);
+        state.countdownTimer = setTimeout(tick, 1000);
+      }
+      el.hidden = false;
+      tick();
+    }
+
     function renderSummary() {
       var s = state.summary;
       var canSubmit = s.payment_status === 'unpaid' || s.payment_status === 'rejected';
       var card = state.settings;
+      var tone = s.payment_status === 'confirmed' ? 'shop-pill--ok'
+        : (s.payment_status === 'awaiting_review' ? 'shop-pill--warn'
+        : (s.payment_status === 'rejected' || s.payment_status === 'expired' ? 'shop-pill--out' : 'shop-pill--info'));
       var items = (s.items || []).map(function (i) {
         return '<li>' + esc(i.name) + (i.brand ? ' ' + esc(i.brand) : '') +
           (i.variant_name ? ' / ' + esc(i.variant_name) : '') + ' × ' + root.ShopUI.fa(i.qty) + '</li>';
       }).join('');
       host.innerHTML =
         '<section class="shop-form card">' +
-          '<h2>' + esc(state.heading) + '</h2>' +
+          '<div class="shop-success__head">' +
+            '<h1 class="shop-page-title">' + esc(state.heading) + '</h1>' +
+            '<span class="shop-pill ' + tone + '">' + esc(paymentLabel(s.payment_status)) + '</span>' +
+          '</div>' +
+          timelineHtml(s) +
           '<p class="shop-success__code">کد سفارش: <b class="ltr">' + esc(s.public_code) + '</b> ' +
             '<button type="button" class="btn btn--quiet btn--sm" id="su-copy">کپی</button></p>' +
-          '<p><b>وضعیت:</b> ' + esc(paymentLabel(s.payment_status)) + '</p>' +
+          (s.expires_at && canSubmit ? '<p class="shop-countdown" id="su-countdown" aria-live="polite"></p>' : '') +
           '<ul class="shop-success__items">' + items + '</ul>' +
           '<div class="shop-cart__row"><span>جمع کالاها</span><b>' + esc(root.ShopUI.price(s.sub)) + '</b></div>' +
           (Number(s.discount) > 0 ? '<div class="shop-cart__row shop-cart__row--discount"><span>تخفیف' +
@@ -114,13 +170,17 @@
           '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(s.total)) + '</b></div>' +
           '<div class="shop-pay-note"><p>مبلغ را به کارت زیر واریز کنید و سپس رسید را ثبت کنید:</p>' +
             (card.bank_name ? '<p><b>' + esc(card.bank_name) + '</b>' + (card.card_holder ? ' — ' + esc(card.card_holder) : '') + '</p>' : '') +
-            (card.card_number ? '<p><b>شماره کارت:</b> <span class="ltr">' + esc(card.card_number) + '</span></p>' : '<p class="field__hint">اطلاعات کارت هنوز ثبت نشده است.</p>') +
+            (card.card_number
+              ? '<div class="shop-copy-row"><span><b>شماره کارت:</b> <span class="ltr">' + esc(card.card_number) + '</span></span>' +
+                '<button type="button" class="btn btn--secondary btn--sm" id="su-copy-card">' + root.ShopIcons.svg('copy') + ' کپی شماره کارت</button></div>'
+              : '<p class="field__hint">اطلاعات کارت هنوز ثبت نشده است.</p>') +
           '</div>' +
           (canSubmit
             ? '<div class="field"><label class="field__label" for="su-receipt">متن رسید (شماره پیگیری / ۴ رقم آخر کارت)</label>' +
               '<textarea class="field__input" id="su-receipt" rows="2"></textarea></div>' +
               '<div class="field"><label class="field__label" for="su-receipt-file">یا تصویر رسید (JPG / PNG / WEBP، حداکثر ۳ مگابایت)</label>' +
-              '<input class="field__input" type="file" id="su-receipt-file" accept="image/jpeg,image/png,image/webp"></div>' +
+              '<input class="field__input" type="file" id="su-receipt-file" accept="image/jpeg,image/png,image/webp">' +
+              '<img id="su-receipt-preview" class="shop-receipt-preview" alt="پیش‌نمایش رسید" hidden></div>' +
               (state.error ? '<p class="field__error">' + esc(state.error) + '</p>' : '') +
               '<button type="button" class="btn btn--primary btn--lg" id="su-submit">ثبت رسید</button>'
             : (s.payment_status === 'awaiting_review' ? '<p class="field__hint">پس از بررسی فروشگاه، وضعیت به‌روزرسانی می‌شود.</p>' : '')) +
@@ -130,10 +190,18 @@
           '</div>' +
         '</section>';
 
+      if (canSubmit) startCountdown(s);
+
       var copy = $('#su-copy');
-      if (copy) copy.addEventListener('click', function () {
-        try { root.navigator.clipboard.writeText(s.public_code); root.ShopUI.toast('کد کپی شد'); }
-        catch (e) { root.ShopUI.toast(s.public_code); }
+      if (copy) copy.addEventListener('click', function () { copyText(s.public_code, 'کد کپی شد'); });
+      var copyCard = $('#su-copy-card');
+      if (copyCard) copyCard.addEventListener('click', function () { copyText(card.card_number, 'شماره کارت کپی شد'); });
+      var fileInput = $('#su-receipt-file');
+      if (fileInput) fileInput.addEventListener('change', function () {
+        var f = fileInput.files && fileInput.files[0];
+        var prev = $('#su-receipt-preview');
+        if (!f || !prev) { if (prev) prev.hidden = true; return; }
+        try { prev.src = root.URL.createObjectURL(f); prev.hidden = false; } catch (e) { prev.hidden = true; }
       });
       var submit = $('#su-submit');
       if (submit) submit.addEventListener('click', function () {
