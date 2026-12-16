@@ -668,4 +668,8 @@
 .shop-terms { align-items: flex-start; }
 .shop-success__code { font-size: var(--fs-strong); }
 .shop-success__items { margin: 0; padding-inline-start: var(--s-5); color: var(--text-muted); font-size: var(--fs-small); display: grid; gap: 2px; }
+.shop-discount { display: grid; gap: var(--s-2); margin-block: var(--s-4); }
+.shop-discount__row { display: flex; gap: var(--s-2); align-items: stretch; }
+.shop-discount__row .field__input { flex: 1 1 auto; }
+.shop-cart__row--discount b { color: var(--success); }
 @media (min-width: 900px) { .shop-form { padding: var(--s-6); } }

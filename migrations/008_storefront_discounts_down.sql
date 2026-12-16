@@ -1,0 +1,335 @@
+-- 008_storefront_discounts_down.sql — emergency rollback: drops the discount
+-- tables/RPCs and restores the phase-4a storefront_place_order (10 args),
+-- cancel_order_internal (no release) and storefront_order_summary.
+begin;
+
+revoke all on function public.archive_discount_code(uuid, boolean) from authenticated;
+revoke all on function public.save_discount_code(uuid, text, text, bigint, bigint, integer, integer, timestamptz, timestamptz, boolean, text) from authenticated;
+revoke all on function public.admin_discount_codes() from authenticated;
+revoke all on function public.storefront_check_discount(text, text, bigint) from anon, authenticated, service_role;
+revoke all on function public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean, text) from anon, authenticated, service_role;
+
+drop function if exists public.archive_discount_code(uuid, boolean);
+drop function if exists public.save_discount_code(uuid, text, text, bigint, bigint, integer, integer, timestamptz, timestamptz, boolean, text);
+drop function if exists public.admin_discount_codes();
+drop function if exists public.storefront_check_discount(text, text, bigint);
+drop function if exists public.storefront_resolve_discount(text, bigint, text);
+drop function if exists public.storefront_norm_code(text);
+
+drop function if exists public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean, text);
+
+-- restore phase-4a storefront_order_summary
+create or replace function public.storefront_order_summary(p_code text, p_phone text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_phone text; v_code text; v jsonb;
+begin
+  v_phone := right(regexp_replace(public.normalize_digits(coalesce(p_phone, '')), '[^0-9]', '', 'g'), 10);
+  v_code := upper(trim(coalesce(p_code, '')));
+  if char_length(v_phone) <> 10 or char_length(v_code) < 6 then
+    return jsonb_build_object('ok', false, 'status', 'invalid');
+  end if;
+  select jsonb_build_object(
+    'ok', true, 'public_code', s.public_code,
+    'order_status', o.status, 'payment_status', p.status,
+    'total', o.total, 'sub', o.sub, 'shipping_fee', o.shipping_fee,
+    'created_at', o.created_at, 'expires_at', s.expires_at,
+    'review_deadline', p.review_deadline,
+    'items', (select coalesce(jsonb_agg(jsonb_build_object(
+                 'name', coalesce(i->>'name', ''),
+                 'brand', coalesce(i->>'brand', ''),
+                 'variant_name', coalesce(i->>'variant_name', ''),
+                 'qty', (i->>'qty')::int,
+                 'sale', (i->>'sale')::bigint)
+               order by ord), '[]'::jsonb)
+              from jsonb_array_elements(o.items) with ordinality as t(i, ord)))
+    into v
+    from public.order_storefront s
+    join public.orders o on o.id = s.order_id
+    join public.order_payments p on p.order_id = s.order_id
+   where s.public_code = v_code
+     and right(regexp_replace(public.normalize_digits(o.phone), '[^0-9]', '', 'g'), 10) = v_phone
+   limit 1;
+  if v is null then return jsonb_build_object('ok', false, 'status', 'not_found'); end if;
+  return v;
+end;
+$$;
+
+-- restore phase-4a cancel_order_internal (no discount release)
+create or replace function public.cancel_order_internal(p_order_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare o record; it record;
+begin
+  select * into o from public.orders where id = p_order_id for update;
+  if not found then raise exception 'سفارش پیدا نشد'; end if;
+  if o.status = 'cancelled' then return; end if;
+  if o.status in ('shipped', 'delivered') then
+    raise exception 'این سفارش ارسال شده و قابل لغو نیست؛ برای پیگیری سنجاق کنید';
+  end if;
+  if not o.stock_restored then
+    for it in
+      select (e->>'product_id')::uuid as pid,
+             nullif(e->>'variant_id', '')::uuid as vid,
+             (e->>'qty')::integer as qty
+        from jsonb_array_elements(o.items) as e
+    loop
+      if exists (select 1 from public.products where id = it.pid) then
+        perform public.apply_stock_delta(it.pid, it.vid, it.qty, 'cancel_restore', o.id, null, 'لغو سفارش');
+      end if;
+    end loop;
+  end if;
+  update public.orders
+     set status = 'cancelled', stock_restored = true, last_actor = auth.uid(),
+         status_history = status_history || public.order_history_entry('cancelled', null)
+   where id = p_order_id;
+end;
+$$;
+
+-- restore phase-4a storefront_place_order (10 args, no discount)
+create or replace function public.storefront_place_order(
+  p_items jsonb,
+  p_customer text,
+  p_phone text,
+  p_address text,
+  p_postal_code text,
+  p_province text default '',
+  p_city text default '',
+  p_note text default '',
+  p_idempotency_key text default null,
+  p_terms boolean default false
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_customer text := trim(coalesce(p_customer, ''));
+  v_phone text;
+  v_postal text;
+  v_province text := trim(coalesce(p_province, ''));
+  v_city text := trim(coalesce(p_city, ''));
+  v_note text := coalesce(p_note, '');
+  v_idem text := nullif(trim(coalesce(p_idempotency_key, '')), '');
+  v_lines jsonb;
+  v_items jsonb := '[]'::jsonb;
+  v_sub bigint := 0;
+  v_cogs bigint := 0;
+  v_ship_fee bigint;
+  v_net bigint;
+  v_profit bigint;
+  v_total bigint;
+  v_payout bigint;
+  v_snapp_charge bigint;
+  v_cash_charge bigint;
+  v_snapp_deposit bigint;
+  v_snapp_fee bigint;
+  v_post_fee bigint;
+  v_mult numeric;
+  v_step bigint;
+  v_order_id uuid;
+  v_code text;
+  v_expires timestamptz;
+  v_hist jsonb;
+  v_expected integer := 0;
+  v_seen integer := 0;
+  v_allow boolean := public.setting_bool('allow_negative_stock', false);
+  v_ip text;
+  v_ip_hash text;
+  v_phone_hash text;
+  v_attempts integer;
+  v_open integer;
+  v_existing record;
+  rec record;
+  pr record;
+  vr record;
+  v_qty integer;
+  v_sale bigint;
+  v_cost bigint;
+  v_brand text;
+begin
+  if not coalesce(p_terms, false) then
+    return jsonb_build_object('ok', false, 'reason', 'terms', 'message', 'پذیرش قوانین فروشگاه الزامی است');
+  end if;
+  if char_length(v_customer) = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'customer', 'message', 'نام و نام خانوادگی الزامی است');
+  end if;
+  if char_length(v_customer) > 160 then
+    return jsonb_build_object('ok', false, 'reason', 'customer', 'message', 'نام خیلی بلند است');
+  end if;
+  v_phone := right(regexp_replace(public.normalize_digits(coalesce(p_phone, '')), '[^0-9]', '', 'g'), 10);
+  if char_length(v_phone) <> 10 then
+    return jsonb_build_object('ok', false, 'reason', 'phone', 'message', 'شماره موبایل معتبر نیست');
+  end if;
+  v_postal := regexp_replace(public.normalize_digits(coalesce(p_postal_code, '')), '[^0-9]', '', 'g');
+  if char_length(v_postal) <> 10 then
+    return jsonb_build_object('ok', false, 'reason', 'postal', 'message', 'کد پستی باید دقیقاً ۱۰ رقم باشد');
+  end if;
+  if char_length(trim(coalesce(p_address, ''))) = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'address', 'message', 'آدرس الزامی است');
+  end if;
+  if v_province = '' or v_city = '' then
+    return jsonb_build_object('ok', false, 'reason', 'location', 'message', 'استان و شهر الزامی است');
+  end if;
+  if v_idem is not null then
+    select s.*, o.total as order_total into v_existing
+      from public.order_storefront s join public.orders o on o.id = s.order_id
+     where s.idempotency_key = v_idem;
+    if found then
+      return jsonb_build_object('ok', true, 'idempotent', true,
+        'public_code', v_existing.public_code, 'order_id', v_existing.order_id,
+        'total', v_existing.order_total, 'expires_at', v_existing.expires_at);
+    end if;
+  end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'items', 'message', 'سبد خرید خالی است');
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_items) as e
+     where coalesce(e->>'product_id', '')
+             !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        or coalesce(public.normalize_digits(e->>'qty'), '') !~ '^[1-9][0-9]{0,2}$'
+        or (e ? 'variant_id' and e->>'variant_id' is not null and e->>'variant_id' <> ''
+            and (e->>'variant_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'items', 'message', 'اطلاعات کالاها نامعتبر است');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'product_id', pid, 'variant_id', vid, 'qty', qty) order by ord), '[]'::jsonb)
+    into v_lines
+    from (
+      select (e->>'product_id')::uuid as pid,
+             nullif(e->>'variant_id', '')::uuid as vid,
+             sum(public.normalize_digits(e->>'qty')::integer) as qty,
+             min(ord) as ord
+        from jsonb_array_elements(p_items) with ordinality as t(e, ord)
+       group by 1, 2
+    ) t;
+
+  begin
+    v_ip := coalesce((current_setting('request.headers', true))::jsonb->>'x-forwarded-for', '');
+  exception when others then
+    v_ip := '';
+  end;
+  v_ip_hash := md5(v_ip || '|' || v_phone);
+  v_phone_hash := md5(v_phone);
+  select count(*) into v_attempts
+    from public.storefront_attempts
+   where at > now() - interval '10 minutes'
+     and (ip_hash = v_ip_hash or phone_hash = v_phone_hash);
+  if v_attempts >= 20 then
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited',
+      'message', 'تعداد تلاش‌ها زیاد است؛ چند دقیقه بعد دوباره امتحان کنید');
+  end if;
+  insert into public.storefront_attempts (ip_hash, phone_hash) values (v_ip_hash, v_phone_hash);
+  select count(*) into v_open
+    from public.orders o
+    join public.order_payments p on p.order_id = o.id
+   where o.phone = v_phone and o.status <> 'cancelled'
+     and p.status in ('unpaid', 'awaiting_review')
+     and o.created_at > now() - interval '24 hours';
+  if v_open >= 5 then
+    return jsonb_build_object('ok', false, 'reason', 'too_many_open',
+      'message', 'سفارش‌های پرداخت‌نشدهٔ زیادی دارید؛ ابتدا آن‌ها را تکمیل یا لغو کنید');
+  end if;
+
+  v_expected := jsonb_array_length(v_lines);
+  v_seen := 0;
+  for rec in
+    select (e->>'product_id')::uuid as pid,
+           nullif(e->>'variant_id', '')::uuid as vid,
+           (e->>'qty')::integer as qty
+      from jsonb_array_elements(v_lines) as e
+     for update
+  loop
+    v_seen := v_seen + 1;
+    v_qty := rec.qty;
+    select * into pr from public.products where id = rec.pid for update;
+    if not found then return jsonb_build_object('ok', false, 'reason', 'product', 'message', 'یکی از محصولات پیدا نشد'); end if;
+    if pr.archived then return jsonb_build_object('ok', false, 'reason', 'product', 'message', 'محصول «' || pr.name || '» دیگر در فروشگاه نیست'); end if;
+    if pr.manual_unavailable then return jsonb_build_object('ok', false, 'reason', 'stock', 'message', 'محصول «' || pr.name || '» موجود نیست'); end if;
+    v_brand := null;
+    if pr.brand_id is not null then select b.name into v_brand from public.brands b where b.id = pr.brand_id; end if;
+    if rec.vid is not null then
+      select * into vr from public.product_variants where id = rec.vid and product_id = pr.id for update;
+      if not found then return jsonb_build_object('ok', false, 'reason', 'variant', 'message', 'نوع انتخاب‌شده پیدا نشد'); end if;
+      if vr.archived then return jsonb_build_object('ok', false, 'reason', 'variant', 'message', 'نوع انتخاب‌شده بایگانی شده است'); end if;
+      v_sale := coalesce(vr.sale_price, pr.sale_price);
+      v_cost := coalesce(vr.purchase_price, pr.purchase_price);
+      if not v_allow and (vr.stock < v_qty or not vr.available) then
+        return jsonb_build_object('ok', false, 'reason', 'stock', 'message', 'موجودی «' || pr.name || ' / ' || vr.name || '» کافی نیست');
+      end if;
+      v_items := v_items || jsonb_build_array(jsonb_build_object(
+        'product_id', pr.id, 'variant_id', vr.id,
+        'name', pr.name, 'variant_name', vr.name,
+        'brand_id', pr.brand_id, 'brand', v_brand, 'legacy_name', false,
+        'qty', v_qty, 'sale', v_sale, 'cost', v_cost));
+    else
+      if exists (select 1 from public.product_variants where product_id = pr.id and not archived) then
+        return jsonb_build_object('ok', false, 'reason', 'variant', 'message', 'برای «' || pr.name || '» ابتدا نوع را انتخاب کنید');
+      end if;
+      v_sale := pr.sale_price;
+      v_cost := pr.purchase_price;
+      if not v_allow and (pr.stock < v_qty or not pr.available) then
+        return jsonb_build_object('ok', false, 'reason', 'stock', 'message', 'موجودی «' || pr.name || '» کافی نیست');
+      end if;
+      v_items := v_items || jsonb_build_array(jsonb_build_object(
+        'product_id', pr.id, 'variant_id', null,
+        'name', pr.name, 'variant_name', null,
+        'brand_id', pr.brand_id, 'brand', v_brand, 'legacy_name', false,
+        'qty', v_qty, 'sale', v_sale, 'cost', v_cost));
+    end if;
+    v_sub := v_sub + v_qty * v_sale;
+    v_cogs := v_cogs + v_qty * v_cost;
+  end loop;
+  if v_seen <> v_expected then
+    return jsonb_build_object('ok', false, 'reason', 'items', 'message', 'یکی از کالاها پیدا نشد');
+  end if;
+
+  v_post_fee := public.setting_int('post_fee', 190000);
+  v_mult := public.setting_num('snapp_multiplier', 1.15);
+  v_step := public.setting_int('rounding_step', 5000);
+  v_ship_fee := v_post_fee;
+  select a.o_net, a.o_total, a.o_payout, a.o_profit, a.o_snapp_charge,
+         a.o_cash_charge, a.o_snapp_deposit, a.o_snapp_fee
+    into v_net, v_total, v_payout, v_profit, v_snapp_charge, v_cash_charge, v_snapp_deposit, v_snapp_fee
+    from public.order_amounts(v_sub, v_cogs, 0, v_ship_fee, 'cash', null, null, v_mult, v_step, 'cash') as a;
+
+  v_code := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+  v_expires := now() + interval '30 minutes';
+  v_hist := jsonb_build_array(jsonb_build_object('status', 'new', 'at', now(), 'by', null, 'note', 'سفارش فروشگاه'));
+
+  insert into public.orders (
+    customer, phone, address, postal_code, items, method, shipping_method,
+    shipping_payment_method, shipping_fee, snapp_multiplier, rounding_step,
+    discount, sub, net, cogs, profit, total, payout,
+    snapp_part, snapp_charge, cash_charge, snapp_fee, snapp_deposit,
+    fee_in_snapp, status, status_history, note, last_actor)
+  values (
+    v_customer, v_phone, v_province || '، ' || v_city || '، ' || trim(p_address), v_postal,
+    v_items, 'cash', 'post', 'cash', v_ship_fee, v_mult, v_step,
+    0, v_sub, v_net, v_cogs, v_profit, v_total, v_payout,
+    0, v_snapp_charge, v_cash_charge, v_snapp_fee, v_snapp_deposit,
+    true, 'new', v_hist, left(v_note, 1000), null)
+  returning id into v_order_id;
+
+  for rec in
+    select (e->>'product_id')::uuid as pid,
+           nullif(e->>'variant_id', '')::uuid as vid,
+           (e->>'qty')::integer as qty
+      from jsonb_array_elements(v_items) as e
+  loop
+    perform public.apply_stock_delta(rec.pid, rec.vid, -rec.qty, 'sale', v_order_id, null, null);
+  end loop;
+
+  insert into public.order_storefront (order_id, public_code, source, idempotency_key, expires_at, province, city)
+  values (v_order_id, v_code, 'storefront', v_idem, v_expires, v_province, v_city);
+  insert into public.order_payments (order_id, method, status, amount)
+  values (v_order_id, 'card', 'unpaid', v_total);
+
+  return jsonb_build_object('ok', true, 'public_code', v_code, 'order_id', v_order_id,
+    'total', v_total, 'expires_at', v_expires);
+end;
+$$;
+
+grant execute on function public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean) to anon, authenticated, service_role;
+
+drop table if exists public.order_discounts;
+drop table if exists public.discount_codes;
+
+notify pgrst, 'reload schema';
+commit;

@@ -704,6 +704,15 @@
   DB.reviewReceipt = function (orderId, approve, reason) {
     return DB.rpc('admin_review_receipt', { p_order_id: orderId, p_approve: !!approve, p_reason: reason || '' });
   };
+  DB.discountCodes = function () {
+    return DB.rpc('admin_discount_codes');
+  };
+  DB.saveDiscountCode = function (payload) {
+    return DB.rpc('save_discount_code', payload || {});
+  };
+  DB.archiveDiscountCode = function (id, archived) {
+    return DB.rpc('archive_discount_code', { p_id: id, p_archived: archived !== false });
+  };
   DB.uploadProductMedia = async function (file) {
     if (!App.user) throw new Error('ابتدا وارد شوید');
     var packed = await compress(file, 1200, 1536 * 1024, 2 * 1024 * 1024);

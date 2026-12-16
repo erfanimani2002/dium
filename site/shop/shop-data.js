@@ -34,6 +34,9 @@
     catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
     search: function (params) { return rpc('storefront_search', params || {}); },
     settings: function () { return rpc('storefront_settings', {}); },
+    checkDiscount: function (code, phone, subtotal) {
+      return rpc('storefront_check_discount', { p_code: code, p_phone: phone, p_subtotal: subtotal });
+    },
     placeOrder: function (payload) { return rpc('storefront_place_order', payload || {}); },
     orderSummary: function (code, phone) { return rpc('storefront_order_summary', { p_code: code, p_phone: phone }); },
     submitReceipt: function (code, phone, kind, text, path) {

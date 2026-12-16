@@ -1,3 +1,26 @@
+## storefront phase 4b.1 / 2026-12-16 — discount codes
+
+- `migrations/008_storefront_discounts.sql` (+ `_down`): `discount_codes` (code, kind
+  percent/amount, value, min subtotal, total/per‑customer caps, window, active/archived) and
+  `order_discounts` (the per‑order reservation), `storefront_norm_code` /
+  `storefront_resolve_discount`, the public `storefront_check_discount` preview, the owner's
+  `admin_discount_codes` / `save_discount_code` / `archive_discount_code`, RLS and grants.
+  Mirrored in `setup.sql` (section 16). Applied to staging (checkout test PASS, `_down`
+  exercised) and production after a verified backup.
+- `storefront_place_order` gains `p_discount_code text default ''`; it re-resolves the code in
+  the same transaction (a bad code returns its reason and writes nothing), reserves one use
+  atomically before the order row, records it in `order_discounts` and stores `orders.discount`.
+  `cancel_order_internal` releases the reservation (cancel **and** expiry), exactly once.
+- `storefront_order_summary` now returns `discount` + `discount_code`.
+- `/checkout` (step 3) has an optional code field with a server-validated «اعمال», shows the
+  discount row and the reduced total, and re-applies a changed code before placing. The
+  `/order/success` breakdown shows the discount too.
+- Manager → تنظیمات → «کدهای تخفیف»: list (kind/uses/status), create/edit and archive/restore.
+- Tests: SQL **24/24** (the checkout suite now covers percent/amount/cap, per‑customer,
+  max‑uses, min‑subtotal, release on cancel/expiry and save/archive validation), the
+  privileges allowlist updated for the 11‑arg `storefront_place_order` and the new RPCs,
+  `run-tests` 232, every `tests/*.test.js`.
+
 ## storefront phase 4a.1 / 2026-12-16 — fix checkout phone validation
 
 - Fixed a bug that rejected every valid mobile: the checkout required exactly **10**

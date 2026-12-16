@@ -49,6 +49,9 @@
         '<p><b>وضعیت:</b> ' + esc(paymentLabel(s.payment_status)) + '</p>' +
         '<ul class="shop-success__items">' + items + '</ul>' +
         '<div class="shop-cart__row"><span>جمع کالاها</span><b>' + esc(root.ShopUI.price(s.sub)) + '</b></div>' +
+        (Number(s.discount) > 0 ? '<div class="shop-cart__row shop-cart__row--discount"><span>تخفیف' +
+          (s.discount_code ? ' (' + esc(s.discount_code) + ')' : '') + '</span><b>−' +
+          esc(root.ShopUI.price(s.discount)) + '</b></div>' : '') +
         '<div class="shop-cart__row"><span>هزینه ارسال</span><b>' + esc(root.ShopUI.price(s.shipping_fee)) + '</b></div>' +
         '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(s.total)) + '</b></div>' +
         '<div class="shop-pay-note"><p>مبلغ را به کارت زیر واریز کنید و سپس رسید را ثبت کنید:</p>' +

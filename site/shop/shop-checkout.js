@@ -3,7 +3,8 @@
 (function (root, doc) {
   'use strict';
   var host;
-  var state = { step: 1, data: {}, lines: [], settings: {}, error: '' };
+  var state = { step: 1, data: {}, lines: [], settings: {}, error: '',
+    discount: { input: '', code: '', amount: 0 }, discountMsg: '' };
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
   function readData() { try { return JSON.parse(root.sessionStorage.getItem('dium-checkout') || '{}'); } catch (e) { return {}; } }
@@ -67,11 +68,51 @@
       '</div>';
     }).join('') + '</div>';
   }
+  function discountAmount() { return Number(state.discount.amount) || 0; }
+  function grandTotal() { return subtotal() + shipping() - discountAmount(); }
+
   function summaryHtml() {
+    var disc = discountAmount();
     return '<div class="shop-cart__summary"><h2>خلاصه سفارش</h2>' +
       '<div class="shop-cart__row"><span>جمع کالاها</span><b>' + esc(root.ShopUI.price(subtotal())) + '</b></div>' +
+      (disc > 0 ? '<div class="shop-cart__row shop-cart__row--discount"><span>تخفیف' +
+        (state.discount.code ? ' (' + esc(state.discount.code) + ')' : '') + '</span><b>−' +
+        esc(root.ShopUI.price(disc)) + '</b></div>' : '') +
       '<div class="shop-cart__row"><span>هزینه ارسال (پست)</span><b>' + esc(root.ShopUI.price(shipping())) + '</b></div>' +
-      '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(subtotal() + shipping())) + '</b></div></div>';
+      '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(grandTotal())) + '</b></div></div>';
+  }
+
+  function discountHtml() {
+    return '<div class="shop-discount">' +
+      '<label class="field__label" for="co-discount">کد تخفیف (اختیاری)</label>' +
+      '<div class="shop-discount__row">' +
+        '<input class="field__input ltr" id="co-discount" dir="ltr" autocapitalize="characters" ' +
+          'value="' + esc(state.discount.input || '') + '" placeholder="مثلاً OFF10">' +
+        '<button type="button" class="btn btn--secondary" id="co-discount-apply">اعمال</button>' +
+      '</div>' +
+      (state.discountMsg ? '<p class="field__hint">' + esc(state.discountMsg) + '</p>' : '') +
+    '</div>';
+  }
+
+  /* Ask the server whether the code applies to this cart and phone. */
+  function applyDiscount(input) {
+    var code = String(input || '').trim();
+    state.discountMsg = '';
+    if (!code) { state.discount = { input: '', code: '', amount: 0 }; return Promise.resolve(true); }
+    return root.ShopDB.checkDiscount(code, state.data.phone || '', subtotal()).then(function (res) {
+      if (res && res.ok) {
+        state.discount = { input: code, code: res.code, amount: Number(res.amount) || 0 };
+        state.discountMsg = 'کد تخفیف اعمال شد.';
+        return true;
+      }
+      state.discount = { input: code, code: '', amount: 0 };
+      state.discountMsg = (res && res.message) || 'کد تخفیف نامعتبر است.';
+      return false;
+    }).catch(function () {
+      state.discount = { input: code, code: '', amount: 0 };
+      state.discountMsg = 'بررسی کد تخفیف ناموفق بود.';
+      return false;
+    });
   }
 
   function step1Html() {
@@ -113,7 +154,7 @@
 
   function step3Html() {
     return '<section class="shop-form card"><h2>۳. تأیید سفارش</h2>' +
-      itemsHtml() + summaryHtml() +
+      itemsHtml() + summaryHtml() + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت، ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-form__actions"><button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
@@ -172,24 +213,40 @@
       }
       state.step = Math.min(3, state.step + 1); render();
     });
+    var apply = $('#co-discount-apply');
+    if (apply) apply.addEventListener('click', function () {
+      apply.disabled = true;
+      applyDiscount(val('co-discount')).then(function () { render(); });
+    });
     var place = $('#co-place');
-    if (place) place.addEventListener('click', function (e) {
+    if (place) place.addEventListener('click', function () {
       if (!$('#co-terms') || !$('#co-terms').checked) { state.error = 'پذیرش قوانین الزامی است.'; render(); return; }
       state.error = '';
+      var typed = $('#co-discount') ? val('co-discount') : '';
       place.disabled = true;
       place.textContent = 'در حال ثبت…';
-      var d = state.data;
-      root.ShopDB.placeOrder({
-        p_items: valid().map(function (l) { return { product_id: l.product_id, variant_id: l.variant_id, qty: l.qty }; }),
-        p_customer: d.name, p_phone: d.phone, p_address: d.address, p_postal_code: d.postal,
-        p_province: d.province, p_city: d.city, p_note: d.note || '',
-        p_idempotency_key: idem(), p_terms: true
-      }).then(function (res) {
-        if (!res || !res.ok) { place.disabled = false; place.textContent = 'ثبت سفارش'; state.error = (res && res.message) || 'ثبت سفارش ناموفق بود.'; render(); return; }
-        try { root.sessionStorage.setItem('dium-order-phone', d.phone); root.sessionStorage.removeItem('dium-checkout-idem'); } catch (e2) {}
-        root.ShopCart.clear();
-        root.location.href = '/order/success?code=' + encodeURIComponent(res.public_code);
-      }).catch(function (err) {
+      var ready = (typed === (state.discount.input || ''))
+        ? Promise.resolve(state.discount.amount > 0)
+        : applyDiscount(typed);
+      ready.then(function (appliedOK) {
+        if (typed && !appliedOK) {
+          place.disabled = false; place.textContent = 'ثبت سفارش';
+          state.error = state.discountMsg || 'کد تخفیف نامعتبر است.'; render(); return;
+        }
+        var d = state.data;
+        return root.ShopDB.placeOrder({
+          p_items: valid().map(function (l) { return { product_id: l.product_id, variant_id: l.variant_id, qty: l.qty }; }),
+          p_customer: d.name, p_phone: d.phone, p_address: d.address, p_postal_code: d.postal,
+          p_province: d.province, p_city: d.city, p_note: d.note || '',
+          p_idempotency_key: idem(), p_terms: true,
+          p_discount_code: state.discount.amount > 0 ? state.discount.code : ''
+        }).then(function (res) {
+          if (!res || !res.ok) { place.disabled = false; place.textContent = 'ثبت سفارش'; state.error = (res && res.message) || 'ثبت سفارش ناموفق بود.'; render(); return; }
+          try { root.sessionStorage.setItem('dium-order-phone', d.phone); root.sessionStorage.removeItem('dium-checkout-idem'); } catch (e2) {}
+          root.ShopCart.clear();
+          root.location.href = '/order/success?code=' + encodeURIComponent(res.public_code);
+        });
+      }).catch(function () {
         place.disabled = false; place.textContent = 'ثبت سفارش';
         state.error = 'ثبت سفارش ناموفق بود؛ اتصال را بررسی کنید.'; render();
       });

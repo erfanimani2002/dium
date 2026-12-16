@@ -436,8 +436,12 @@ Conventions:
   (`expire_storefront_orders`). Payment is **card-to-card with a text receipt**
   (`storefront_submit_receipt` on `/order/success`, `shop-success.js`); the owner approves or
   rejects it in Manager → تنظیمات → «پرداخت فروشگاه» (`admin_pending_payments` /
-  `admin_review_receipt`). Discount codes, image receipts and the public-code tracker are
-  Phase 4b / 5. Migration `007_storefront_checkout.sql`.
+  `admin_review_receipt`). **Discount codes** (Phase 4b, `008_storefront_discounts.sql`):
+  the goods subtotal only; `storefront_check_discount` previews, `storefront_place_order`
+  takes `p_discount_code` and re-resolves it, reserving one use atomically; cancel/expiry
+  release it; the owner manages codes in Manager → تنظیمات → «کدهای تخفیف»
+  (`save_discount_code` / `archive_discount_code`). Image receipts and the public-code
+  tracker remain later phases.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.

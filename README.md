@@ -207,8 +207,12 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   payment and a **text** receipt. `storefront_place_order` is server-authoritative (prices,
   stock hold, shipping, `total`), 30-minute hold with a `dium-storefront-expiry` cron; the
   buyer submits a receipt on `/order/success`, the owner approves or rejects it in Manager →
-  تنظیمات → «پرداخت فروشگاه»; a rejected order lets the buyer resubmit. Discount codes,
-  image receipts and the public-code tracker are Phase 4b / 5.
+  تنظیمات → «پرداخت فروشگاه»; a rejected order lets the buyer resubmit.
+- Phase 4b: `migrations/008_storefront_discounts.sql` — **discount codes**. A code applies to
+  the goods subtotal (`storefront_check_discount` previews it, `storefront_place_order` takes
+  `p_discount_code` and re-resolves it server-side, reserving one use atomically). Cancel and
+  expiry release the reservation. The owner manages codes in Manager → تنظیمات →
+  «کدهای تخفیف». Image receipts and the public-code tracker remain Phase 5.
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -678,7 +682,11 @@ Notes:
    `migrations/005_storefront_product_image.sql` (PDP image fix) →
    `migrations/006_storefront_settings.sql` (public post_fee only) →
    `migrations/007_storefront_checkout.sql` (guest checkout, card-to-card payments, the
-   receipt review, the 30-minute hold + expiry cron and the private `order-receipts` bucket).
+   receipt review, the 30-minute hold + expiry cron and the private `order-receipts` bucket) →
+   `migrations/008_storefront_discounts.sql` (discount codes: `discount_codes` /
+   `order_discounts`, `storefront_check_discount`, the `p_discount_code` argument of
+   `storefront_place_order`, atomic use reservation, release on cancel/expiry, and the
+   owner's `save_discount_code` / `archive_discount_code` RPCs).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -749,7 +757,7 @@ Notes:
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, the anon surface), plus the SQL ↔ JS `brand_name_key` parity table. 24 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — and the anon surface), plus the SQL ↔ JS `brand_name_key` parity table. 24 checks. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
@@ -822,6 +830,12 @@ Notes:
     receipt; the owner sees it under «پرداخت فروشگاه» with تأیید/رد. Approve → the order
     becomes «پرداخت‌شده»; reject → the buyer may submit again; leave an order past 30 minutes
     and the expiry cron cancels it and restores the stock exactly once.
+22. Storefront discount (Phase 4b): in Manager → تنظیمات → «کدهای تخفیف» create a 10% code
+    (max uses 2, per customer 1). At `/checkout` apply it on the confirm step — the summary
+    shows the discount and the reduced total; place the order and see the same totals in
+    سفارش‌ها with the code. A second use by the same phone is refused (per‑customer), a third
+    by another phone hits the max‑uses limit; cancel an order that used the code and the code
+    becomes usable again (used count drops).
 
 ---
 

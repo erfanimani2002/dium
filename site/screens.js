@@ -2159,6 +2159,104 @@
     ]));
     paintPending();
 
+    var dcList = E('div', { class: 'stack' });
+    var dcForm = E('div', { class: 'stack' });
+    function dcKindLabel(c) {
+      return c.kind === 'percent' ? (UI.toFaDigits(c.value) + '٪') : (UI.fmtMoney(c.value) + ' تومان');
+    }
+    function toggleArchive(e, c, archived) {
+      return UI.withBusy(e.currentTarget, async function () {
+        try {
+          await DB.archiveDiscountCode(c.id, archived);
+          UI.toast(archived ? 'کد بایگانی شد' : 'کد بازگردانی شد', 'ok');
+          paintDcList();
+        } catch (err) { UI.toast(UI.errMessage(err), 'err'); }
+      });
+    }
+    function dcRow(c) {
+      var status = c.archived ? 'بایگانی‌شده' : (c.active ? 'فعال' : 'غیرفعال');
+      var uses = UI.toFaDigits(c.used_count) + (c.max_uses == null ? '' : ' / ' + UI.toFaDigits(c.max_uses));
+      return E('div', { class: 'card', style: 'padding:12px' },
+        E('div', { class: 'cluster cluster--between' },
+          E('div', { class: 'stack', style: 'gap:2px' },
+            E('strong', { class: 'ltr', text: c.code }),
+            E('span', { class: 'field__hint', text: dcKindLabel(c) + ' · استفاده: ' + uses + ' · ' + status +
+              (c.min_subtotal > 0 ? ' · حداقل ' + UI.fmtMoney(c.min_subtotal) + ' تومان' : '') })),
+          E('div', { class: 'cluster' },
+            btn('ویرایش', { cls: 'btn--quiet btn--sm', onClick: function () { openDcForm(c); } }),
+            c.archived
+              ? btn('بازگردانی', { cls: 'btn--secondary btn--sm', onClick: function (e) { return toggleArchive(e, c, false); } })
+              : btn('بایگانی', { cls: 'btn--danger-quiet btn--sm', onClick: function (e) { return toggleArchive(e, c, true); } }))));
+    }
+    function paintDcList() {
+      clear(dcList);
+      DB.discountCodes().then(function (rows) {
+        rows = rows || [];
+        if (!rows.length) { dcList.appendChild(E('p', { class: 'muted small', text: 'هنوز کد تخفیفی ساخته نشده است.' })); return; }
+        rows.forEach(function (c) { dcList.appendChild(dcRow(c)); });
+      }).catch(function (e) { dcList.appendChild(E('p', { class: 'muted small', text: UI.errMessage(e) })); });
+    }
+    function buildDcForm(c) {
+      var isNew = !c;
+      var fCode = input({ value: c ? c.code : '', placeholder: 'مثلاً OFF10', dir: 'ltr', maxlength: 32 });
+      var fKind = E('select', { class: 'field__input' },
+        E('option', { value: 'percent', selected: c ? c.kind === 'percent' : true }, 'درصدی'),
+        E('option', { value: 'amount', selected: c ? c.kind === 'amount' : false }, 'مبلغ ثابت'));
+      var fValue = input({ value: c ? String(c.value) : '', inputmode: 'numeric', dir: 'ltr' });
+      var fMin = input({ value: c ? String(c.min_subtotal || 0) : '0', inputmode: 'numeric', dir: 'ltr' });
+      var fMax = input({ value: c && c.max_uses != null ? String(c.max_uses) : '', inputmode: 'numeric', dir: 'ltr', placeholder: 'بی‌نهایت' });
+      var fPer = input({ value: c ? String(c.max_per_customer || 1) : '1', inputmode: 'numeric', dir: 'ltr' });
+      var fStart = input({ type: 'date', dir: 'ltr', value: c && c.starts_at ? String(c.starts_at).slice(0, 10) : '' });
+      var fEnd = input({ type: 'date', dir: 'ltr', value: c && c.ends_at ? String(c.ends_at).slice(0, 10) : '' });
+      var fActive = E('input', { type: 'checkbox', checked: c ? !!c.active : true });
+      var fNote = input({ value: c ? (c.note || '') : '', maxlength: 200 });
+      return E('div', { class: 'stack' },
+        E('div', { class: 'grid grid--2' }, UI.field(isNew ? 'کد جدید' : 'کد', fCode), UI.field('نوع', fKind)),
+        E('div', { class: 'grid grid--2' }, UI.field('مقدار (درصد یا تومان)', fValue), UI.field('حداقل مبلغ خرید (تومان)', fMin)),
+        E('div', { class: 'grid grid--3' }, UI.field('سقف کل استفاده', fMax), UI.field('سقف هر مشتری', fPer),
+          UI.field('فعال', E('label', { class: 'cluster' }, fActive))),
+        E('div', { class: 'grid grid--2' }, UI.field('از تاریخ', fStart), UI.field('تا تاریخ', fEnd)),
+        UI.field('یادداشت', fNote),
+        E('div', { class: 'cluster' },
+          btn(isNew ? 'ساخت کد تخفیف' : 'ذخیره تغییرات', { cls: 'btn--primary btn--sm', onClick: function (e) {
+            return UI.withBusy(e.currentTarget, async function () {
+              try {
+                var payload = {
+                  p_id: c ? c.id : null,
+                  p_code: fCode.value.trim(),
+                  p_kind: fKind.value,
+                  p_value: UI.parseInt10(fValue.value),
+                  p_min_subtotal: UI.parseInt10(fMin.value) || 0,
+                  p_max_uses: fMax.value.trim() === '' ? null : UI.parseInt10(fMax.value),
+                  p_max_per_customer: UI.parseInt10(fPer.value) || 1,
+                  p_starts_at: fStart.value ? fStart.value + 'T00:00:00' : null,
+                  p_ends_at: fEnd.value ? fEnd.value + 'T23:59:59' : null,
+                  p_active: fActive.checked,
+                  p_note: fNote.value.trim()
+                };
+                if (!(payload.p_value > 0)) throw new Error('مقدار تخفیف را وارد کنید');
+                await DB.saveDiscountCode(payload);
+                UI.toast(isNew ? 'کد تخفیف ساخته شد' : 'کد تخفیف ذخیره شد', 'ok');
+                openDcForm(null);
+                paintDcList();
+              } catch (err) { UI.toast(UI.errMessage(err), 'err'); }
+            });
+          } }),
+          (c ? btn('انصراف', { cls: 'btn--quiet btn--sm', onClick: function () { openDcForm(null); } }) : null)));
+    }
+    function openDcForm(c) {
+      clear(dcForm);
+      dcForm.appendChild(buildDcForm(c || null));
+    }
+    host.appendChild(settingsGroup('کدهای تخفیف', [
+      E('p', { class: 'field__hint', text: 'تخفیف روی مبلغ کالاها اعمال می‌شود (نه هزینه ارسال). کد فقط حروف/عدد انگلیسی، خط تیره و زیرخط.' }),
+      dcList,
+      E('div', { class: 'divider' }),
+      dcForm
+    ]));
+    paintDcList();
+    openDcForm(null);
+
     var cats = E('textarea', { class: 'field__input', rows: 2 }); cats.value = (s.expense_categories || []).join('، ');
     host.appendChild(settingsGroup('دسته‌های هزینه', [cats, E('p', { class: 'field__hint', text: 'دسته‌ها را با ویرگول جدا کنید.' }), btn('ذخیره دسته‌ها', { cls: 'btn--primary btn--sm', onClick: function (e) { return UI.withBusy(e.currentTarget, async function () { var arr = cats.value.split(/[،,]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!arr.length) throw new Error('حداقل یک دسته وارد کنید'); await DB.setSetting('expense_categories', JSON.stringify(arr)); S.settings = await DB.loadSettings(); App.settings = S.settings; UI.toast('دسته‌ها ذخیره شد', 'ok'); }); } })]));
 
