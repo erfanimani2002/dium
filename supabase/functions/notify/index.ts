@@ -17,6 +17,7 @@ import {
   channelId,
   editMessageText,
   sendMessage,
+  sendPhoto,
   TelegramError,
 } from '../_shared/telegram.ts';
 import { pushEnabled, PushError, sendPush, type Subscription } from '../_shared/push.ts';
@@ -174,29 +175,44 @@ async function handleGroup(
   }
 
   /* 1) Telegram DMs ------------------------------------------------- */
-  const dm = await buildDm(admin, order, m, base);
   const dmPeople = F.dmRecipients(m, profiles);
   const pushPeople = F.pushRecipients(m, profiles);
 
-  // partners first (a failure here still retries the whole group, as before)
-  for (const person of dmPeople) {
-    // the invoice creator is a DM recipient too, but their self-copy is
-    // sent last (best-effort) so it cannot add a retry for the others
-    if (m.actors.includes(person.user_id)) continue;
-    try {
-      await deliverDm(admin, person, dm);
-    } catch (e) {
-      problems.push(`dm ${person.role}: ${message(e)}`);
+  if (m.has('receipt_submitted') && order) {
+    // A receipt gets its own message: the content plus approve/reject buttons.
+    const receipt = await loadPendingReceipt(admin, order.id);
+    for (const person of dmPeople) {
+      if (m.actors.includes(person.user_id)) continue;
+      try {
+        await deliverReceipt(admin, person, order, receipt);
+      } catch (e) {
+        problems.push(`receipt dm ${person.role}: ${message(e)}`);
+      }
+    }
+  } else {
+    const dm = await buildDm(admin, order, m, base);
+    // partners first (a failure here still retries the whole group, as before)
+    for (const person of dmPeople) {
+      // the invoice creator is a DM recipient too, but their self-copy is
+      // sent last (best-effort) so it cannot add a retry for the others
+      if (m.actors.includes(person.user_id)) continue;
+      try {
+        await deliverDm(admin, person, dm);
+      } catch (e) {
+        problems.push(`dm ${person.role}: ${message(e)}`);
+      }
     }
   }
 
-  // pushes, unchanged (8.1: the actor is never pushed)
+  // pushes, unchanged (8.1: the actor is never pushed). Best-effort on purpose:
+  // a push failure must NOT fail the group — a group retry would re-send the
+  // DMs the recipients already received.
   if (pushEnabled()) {
     for (const person of pushPeople) {
       try {
         await deliverPush(admin, person, order, m, base);
       } catch (e) {
-        problems.push(`push ${person.role}: ${message(e)}`);
+        console.error(`push ${person.role}: ${message(e)}`);
       }
     }
   }
@@ -259,6 +275,65 @@ async function deliverDm(
   if (error) throw new Error(`telegram_chats: ${error.message}`);
   if (!data) return; // this partner never linked Telegram
   await sendMessage(Number(data.chat_id), dm.text, [{ text: 'باز کردن در اپ', url: dm.url }]);
+}
+
+/** The latest pending receipt of an order (kind + text + storage path). */
+async function loadPendingReceipt(admin: Admin, orderId: string): Promise<F.ReceiptInfo | null> {
+  const { data, error } = await admin
+    .from('order_receipts')
+    .select('kind, text_content, storage_path')
+    .eq('order_id', orderId)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error(`order_receipts: ${error.message}`);
+    return null;
+  }
+  if (!data) return null;
+  // deno-lint-ignore no-explicit-any
+  const row = data as any;
+  return { kind: row.kind, text: row.text_content ?? '', path: row.storage_path ?? '' };
+}
+
+/**
+ * The owner's receipt message: the photo (a signed URL) or the text, with
+ * «تأیید پرداخت» / «رد رسید» buttons handled by telegram-webhook.
+ */
+async function deliverReceipt(
+  admin: Admin,
+  person: Profile,
+  order: OrderRow,
+  receipt: F.ReceiptInfo | null,
+): Promise<void> {
+  const { data, error } = await admin
+    .from('telegram_chats')
+    .select('chat_id')
+    .eq('user_id', person.user_id)
+    .eq('active', true)
+    .maybeSingle();
+  if (error) throw new Error(`telegram_chats: ${error.message}`);
+  if (!data) return; // this partner never linked Telegram
+
+  const chatId = Number(data.chat_id);
+  const caption = F.buildReceiptText(order, receipt);
+  const buttons = F.receiptKeyboard(order.id).inline_keyboard[0];
+
+  if (receipt && receipt.kind === 'image' && receipt.path) {
+    const { data: signed, error: signErr } = await admin.storage
+      .from('order-receipts')
+      .createSignedUrl(receipt.path, 3600);
+    if (!signErr && signed?.signedUrl) {
+      try {
+        await sendPhoto(chatId, signed.signedUrl, caption, buttons);
+        return;
+      } catch (e) {
+        console.error(`receipt photo: ${message(e)}`);
+      }
+    }
+  }
+  await sendMessage(chatId, caption, buttons);
 }
 
 async function deliverPush(

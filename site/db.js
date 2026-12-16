@@ -740,8 +740,8 @@
 
   DB.subscribe = function (onChange) {
     if (App.channel) return App.channel;
-    var tables = ['orders', 'order_returns', 'products', 'product_variants',
-                  'stock_movements', 'expenses', 'settings'];
+    var tables = ['orders', 'order_returns', 'order_payments', 'order_receipts',
+                  'products', 'product_variants', 'stock_movements', 'expenses', 'settings'];
     var ch = App.supabase.channel('dium-realtime');
     tables.forEach(function (table) {
       ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: table },

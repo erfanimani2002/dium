@@ -217,6 +217,14 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   function type-checks the bytes, uploads to the private `order-receipts` bucket with the
   service role and records it; the Manager shows a signed URL. The public-code tracker
   remains a later phase.
+- Phase 4b (fixes): `migrations/009_storefront_receipt_bot.sql` —
+  - `review_receipt_internal(...)` lets the **Telegram bot** approve/reject a receipt; the
+    owner's receipt DM now carries the photo (a signed URL) or the text plus «تأیید پرداخت»
+    / «رد رسید» buttons, and `telegram-webhook` answers the callback (a linked member only).
+  - the manager's tables join `supabase_realtime`, so سفارشها / the receipt list update
+    live (and a review also reloads the orders list immediately).
+  - `push.ts` no longer sends a duplicate `TTL` header; a push failure is best-effort and no
+    longer fails the outbox group (which used to re-send the Telegram DM up to 5×).
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
@@ -691,7 +699,10 @@ Notes:
    `migrations/008_storefront_discounts.sql` (discount codes: `discount_codes` /
    `order_discounts`, `storefront_check_discount`, the `p_discount_code` argument of
    `storefront_place_order`, atomic use reservation, release on cancel/expiry, and the
-   owner's `save_discount_code` / `archive_discount_code` RPCs).
+   owner's `save_discount_code` / `archive_discount_code` RPCs) →
+   `migrations/009_storefront_receipt_bot.sql` (`review_receipt_internal` for the Telegram
+   buttons, `audit_write_as`, and the manager's tables joining the `supabase_realtime`
+   publication for live updates).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -756,7 +767,8 @@ Notes:
 | Where | What |
 |-------|------|
 | `tests.html` in a browser | Money examples, rounding regressions, number parsing, post-list import fixtures, mixed payment (OWNER/M1–M9, error cases, 5,000-combo sweep, parity loop, `snappDeposit`, input parsing, reports identity), the admin client section ۶ (line-list totals, typed-«حذف» rule, snapshot override) and the `pageSplit` section ۷ (T1–T10, shape parity, a seeded 500-combo sweep). |
-| `deno test supabase/functions/_shared/` | 20 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`), the storefront `receipt_submitted` DM/push and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`) and the receipt image decoder (`sniffImageType` / `decodeBase64Image`, magic bytes + the 3 MB cap). |
+| `deno test supabase/functions/_shared/` | 23 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`), the storefront `receipt_submitted` DM/push and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`) and the receipt image decoder (`sniffImageType` / `decodeBase64Image`, magic bytes + the 3 MB cap) and the receipt message/keyboard/`parseReceiptCallback`. |
+| `node tools/telegram-smoke.mjs --mock` | 18 checks: the Bot API client (send/edit/delete + missing/unchanged) and `webhook.ts` — `/start`, `/stop`, `/help`, ignore, the receipt **approve/reject buttons** (a linked member reviews, an unlinked chat is denied) and `answerCallbackQuery`. |
 | `tests/mixed_payment.sql` in the SQL Editor | OWNER/M1–M9, all error cases, all 13 old examples and a 500-combo invariant sweep against `public.order_amounts` (no login needed; ends with `ALL PASSED`). |
 | `tests/admin_edit_delete.sql` in the SQL Editor | Admin RPCs on throw-away rows (rolled back): non-admin block on all 7 RPCs, delivered-order edit (2 cases + invariants), cash → mixed OWNER numbers, unknown-key rejection, delete (audit + `order_deleted` + pending processed), restore (same id, double-restore fails), product delete count + snapshots. Ends with `ALL PASSED`. |
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
@@ -845,6 +857,11 @@ Notes:
     transfer receipt (JPG/PNG/WEBP) and submit — it compresses in the browser, uploads through
     `storefront-receipt`, and the owner sees a thumbnail under «پرداخت فروشگاه» (a signed URL;
     the bucket is private). Approve/reject as with a text receipt.
+24. Bot receipt + live status (Phase 4b fix): the owner's Telegram gets one receipt message
+    (the photo or the text) with «✅ تأیید پرداخت» / «❌ رد رسید» buttons — pressing one pays or
+    rejects the order and the buttons disappear; an unlinked chat cannot act. After a review,
+    سفارشها shows «پرداخت‌شده» without a manual refresh (realtime + an immediate reload). Each
+    shop order produces exactly one DM per event (no repeats).
 
 ---
 

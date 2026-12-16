@@ -80,7 +80,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-export type InlineButton = { text: string; url: string };
+export type InlineButton = { text: string; url?: string; callback_data?: string };
 
 export async function sendMessage(
   chatId: number | string,
@@ -95,6 +95,47 @@ export async function sendMessage(
     ...(buttons.length ? { reply_markup: { inline_keyboard: [buttons] } } : {}),
   });
   return out.result?.message_id ?? 0;
+}
+
+/** Send a photo (Telegram fetches the URL) with an optional caption + buttons. */
+export async function sendPhoto(
+  chatId: number | string,
+  photoUrl: string,
+  caption = '',
+  buttons: InlineButton[] = [],
+): Promise<number> {
+  const out = await callApi('sendPhoto', {
+    chat_id: chatId,
+    photo: photoUrl,
+    ...(caption ? { caption, parse_mode: 'HTML' } : {}),
+    ...(buttons.length ? { reply_markup: { inline_keyboard: [buttons] } } : {}),
+  });
+  return out.result?.message_id ?? 0;
+}
+
+/** Acknowledge a button press (clears the client's spinner; optional toast/alert). */
+export async function answerCallbackQuery(
+  callbackQueryId: string,
+  text?: string,
+  showAlert = false,
+): Promise<void> {
+  await callApi('answerCallbackQuery', {
+    callback_query_id: callbackQueryId,
+    ...(text ? { text } : {}),
+    ...(showAlert ? { show_alert: true } : {}),
+  });
+}
+
+/** Remove the inline keyboard once its action has been taken. */
+export async function clearInlineKeyboard(
+  chatId: number | string,
+  messageId: number,
+): Promise<void> {
+  await callApi('editMessageReplyMarkup', {
+    chat_id: chatId,
+    message_id: messageId,
+    reply_markup: { inline_keyboard: [] },
+  });
 }
 
 export type EditOutcome =

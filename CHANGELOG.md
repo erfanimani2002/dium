@@ -1,3 +1,29 @@
+## storefront phase 4b.3 / 2026-12-16 — receipt review from the bot, live manager, no DM spam
+
+- **Bug — orders didn't update after approving a receipt:** the `supabase_realtime`
+  publication had no tables, so nothing arrived live, and the review didn't reload the orders.
+  `migrations/009_storefront_receipt_bot.sql` adds the manager tables (incl. `order_payments` /
+  `order_receipts`) to the publication; the Settings review handlers also `reloadOrders()`
+  immediately, so سفارشها shows «پرداخت‌شده» without a manual refresh.
+- **Bug — Telegram spam:** `push.ts` sent `TTL` both as an option and in `headers`
+  («Duplicated headers defined [TTL]»), which failed the outbox group and **re-sent the DM up
+  to 5×** (the production outbox had rows with `attempts:5`). The duplicate header is gone and
+  a push failure is now best-effort (logged, never fails the group).
+- **Receipt in the bot + approve/reject buttons:** the owner's receipt DM now carries the photo
+  (a signed URL rendered with `sendPhoto`) or the receipt text, plus «✅ تأیید پرداخت» /
+  «❌ رد رسید». `telegram-webhook` handles `callback_query` → `review_receipt_internal`
+  (service-role, records the actor in `reviewed_by` and `audit_log`), then clears the buttons;
+  an unlinked chat is refused.
+- `format.ts` gains `buildReceiptText` / `receiptKeyboard` / `parseReceiptCallback`;
+  `telegram.ts` gains `sendPhoto` / `answerCallbackQuery` / `clearInlineKeyboard` and
+  callback-data buttons; `webhook.ts` handles callbacks. `notify` sends the receipt message and
+  treats pushes as best-effort.
+- Applied: migration 009 on staging (checkout test PASS, `_down` exercised) and production
+  (verified backup; 9 realtime tables; `review_receipt_internal` service-role only).
+  Redeployed `notify`, `telegram-webhook`, `send-invoice`, `test-notify`. SW cache `dium-v16`.
+- Tests: SQL **24/24** (adds a bot-path review assertion), Deno **23**, `telegram-smoke --mock`
+  **18** (adds the callback approve/deny cases), `run-tests` 232, every `tests/*.test.js`.
+
 ## storefront phase 4b.2 / 2026-12-16 — image receipts
 
 - New Edge Function `storefront-receipt` (`--no-verify-jwt`, CORS answered in-function):

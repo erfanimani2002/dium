@@ -52,6 +52,16 @@ const server = http.createServer((req, res) => {
       messages.delete(messageId);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, result: true }));
+    } else if (method === 'answerCallbackQuery') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, result: true }));
+    } else if (method === 'editMessageReplyMarkup') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, result: { message_id: messageId } }));
+    } else if (method === 'sendPhoto') {
+      const id = ++nextId;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, result: { message_id: id } }));
     } else {
       fail('Bad Request: method not supported by the mock');
     }
@@ -113,6 +123,8 @@ if (payload) {
   check('webhook /start links the chat', payload.linked === true && payload.linkUsed === true, JSON.stringify(payload));
   check('webhook /stop deactivates the chat', payload.stopped === true, String(payload.stopped));
   check('webhook ignores an unknown message', payload.ignoredNoThrow === true, String(payload.ignoredNoThrow));
+  check('webhook approves a receipt from a button', payload.callbackApproved === true, String(payload.callbackApproved));
+  check('webhook denies a button from an unlinked chat', payload.callbackDenied === true, String(payload.callbackDenied));
 
   const sentTexts = calls.filter((c) => c.method === 'sendMessage').map((c) => c.text);
   check('the mock Bot API received the sent message',
@@ -122,6 +134,8 @@ if (payload) {
     JSON.stringify(calls.filter((c) => c.method === 'editMessageText')));
   check('the mock Bot API received the delete',
     calls.some((c) => c.method === 'deleteMessage'), JSON.stringify(calls.map((c) => c.method)));
+  check('the mock Bot API received the callback answer',
+    calls.some((c) => c.method === 'answerCallbackQuery'), JSON.stringify(calls.map((c) => c.method)));
   check('the webhook sent the linked, stopped, help and not-linked texts',
     sentTexts.some((t) => t.includes('اتصال برقرار شد')) &&
       sentTexts.some((t) => t.includes('اعلان‌ها متوقف شد')) &&

@@ -60,7 +60,7 @@ function run(state: Record<string, Row[]>, q: Q): { data?: unknown; error: null 
   return { error: null };
 }
 
-function fakeAdmin(state: Record<string, Row[]>): Admin {
+function fakeAdmin(state: Record<string, Row[]>, rpcCalls: { name: string; args: Row }[]): Admin {
   return {
     from(table: string) {
       const q: Q = {
@@ -85,6 +85,10 @@ function fakeAdmin(state: Record<string, Row[]>): Admin {
       };
       return api;
     },
+    rpc(name: string, args: Row) {
+      rpcCalls.push({ name, args });
+      return Promise.resolve({ data: null, error: null });
+    },
   };
 }
 
@@ -106,6 +110,7 @@ try {
   results.missingDelete = (await deleteMessage(111000111, 999999)).status;
 
   // Webhook link flow against the in-memory admin
+  const rpcCalls: { name: string; args: Row }[] = [];
   const state: Record<string, Row[]> = {
     telegram_links: [{
       token: 'TOKEN-1',
@@ -115,7 +120,7 @@ try {
     }],
     telegram_chats: [],
   };
-  const admin = fakeAdmin(state);
+  const admin = fakeAdmin(state, rpcCalls);
 
   await handleUpdate(admin, { message: { chat: { id: 111000111 }, text: '/start TOKEN-1' } });
   results.linked = state.telegram_chats.some((c) => c.chat_id === 111000111 && c.active === true);
@@ -131,6 +136,32 @@ try {
   const before = Date.now();
   await handleUpdate(admin, { message: { chat: { id: 222000222 }, text: 'سلام ربات' } });
   results.ignoredNoThrow = Date.now() >= before;
+
+  // Receipt approve/reject buttons: only a linked member may act.
+  state.telegram_chats[0].active = true;
+  state.profiles = [{ user_id: 'user-a', role: 'admin' }];
+  const ORDER = '11111111-2222-3333-4444-555555555555';
+  await handleUpdate(admin, {
+    callback_query: {
+      id: 'cb-1',
+      data: `rcpt:ok:${ORDER}`,
+      message: { message_id: 500, chat: { id: 111000111 } },
+    },
+  });
+  const review = rpcCalls.find((c) => c.name === 'review_receipt_internal');
+  results.callbackApproved = !!review && review.args.p_approve === true &&
+    review.args.p_order_id === ORDER && review.args.p_actor === 'user-a';
+
+  // An unlinked chat is refused before any RPC is made.
+  const beforeDenied = rpcCalls.length;
+  await handleUpdate(admin, {
+    callback_query: {
+      id: 'cb-2',
+      data: `rcpt:no:${ORDER}`,
+      message: { message_id: 501, chat: { id: 333000333 } },
+    },
+  });
+  results.callbackDenied = rpcCalls.length === beforeDenied;
 
   console.log('SMOKE_RESULT ' + JSON.stringify(results));
 } catch (e) {

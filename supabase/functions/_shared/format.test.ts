@@ -14,6 +14,7 @@ import {
   buildEventDm,
   buildInvoice,
   buildPush,
+  buildReceiptText,
   buildTrackingMissingDm,
   channelAction,
   dmRecipients,
@@ -27,7 +28,9 @@ import {
   type Order,
   type OutboxRow,
   type Profile,
+  parseReceiptCallback,
   pushRecipients,
+  receiptKeyboard,
 } from './format.ts';
 import { MSG_HELP, MSG_LINKED, MSG_NOT_LINKED, MSG_STOPPED } from './webhook.ts';
 
@@ -325,6 +328,43 @@ Deno.test('the channel is only touched when the text changed', () => {
   const after = buildChannelText(CASH);
   assert(before !== after, 'adding the code changes the channel text');
   assertEquals(channelAction(77, before, after), 'edit', 'so the message is edited, not reposted');
+});
+
+/* ------------------------------------------------ storefront receipt (4b) -- */
+Deno.test('a receipt message carries the content, amount and status', () => {
+  const text = buildReceiptText(CASH, { kind: 'text', text: 'پیگیری ۱۲۳۴' });
+  includes(text, '🧾', 'the receipt header');
+  includes(text, CASH.customer, 'the customer');
+  includes(text, 'پیگیری ۱۲۳۴', 'the receipt text');
+  includes(text, money(CASH.total), 'the amount');
+  clean(text, 'receipt text');
+
+  const img = buildReceiptText(CASH, { kind: 'image', text: '', path: 'X/y.png' });
+  includes(img, '📷', 'an image receipt is announced');
+  excludes(img, 'X/y.png', 'the storage path is never leaked');
+
+  const bare = buildReceiptText(CASH, null);
+  includes(bare, '🧾', 'a missing receipt row still renders');
+  clean(bare, 'receipt without a row');
+});
+
+Deno.test('the receipt keyboard approves or rejects by callback data', () => {
+  const kb = receiptKeyboard(CASH.id);
+  assertEquals(kb.inline_keyboard.length, 1, 'one row of buttons');
+  assertEquals(kb.inline_keyboard[0].length, 2, 'approve + reject');
+  assertEquals(kb.inline_keyboard[0][0].callback_data, `rcpt:ok:${CASH.id}`, 'approve data');
+  assertEquals(kb.inline_keyboard[0][1].callback_data, `rcpt:no:${CASH.id}`, 'reject data');
+});
+
+Deno.test('parseReceiptCallback accepts only the exact shape', () => {
+  const ok = parseReceiptCallback(`rcpt:ok:${CASH.id}`);
+  assertEquals(ok?.approve, true, 'approve parses');
+  assertEquals(ok?.orderId, CASH.id, 'the order id round-trips');
+  assertEquals(parseReceiptCallback(`rcpt:no:${CASH.id}`)?.approve, false, 'reject parses');
+  assertEquals(parseReceiptCallback('rcpt:ok:not-a-uuid'), null, 'a non-uuid is rejected');
+  assertEquals(parseReceiptCallback('rcpt:maybe:' + CASH.id), null, 'an unknown verb is rejected');
+  assertEquals(parseReceiptCallback(''), null, 'empty data is rejected');
+  assertEquals(parseReceiptCallback(undefined), null, 'undefined data is rejected');
 });
 
 /* ---------------------------------------- no message leaks a banned token -- */

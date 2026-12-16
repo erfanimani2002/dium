@@ -393,6 +393,44 @@ export function buildEventDm(order: Order | null, m: Merged): DmMessage {
   return { kind: 'event', text: lines.join('\n') };
 }
 
+/* ----------------------------------------------- storefront receipt (4b) */
+
+export type ReceiptInfo = { kind: string; text: string; path?: string };
+
+/** The owner's receipt DM: the content, the amount and the order status. */
+export function buildReceiptText(order: Order, receipt: ReceiptInfo | null): string {
+  const lines = [`🧾 رسید سفارش ${order.customer}`];
+  if (receipt && receipt.kind === 'text' && receipt.text) {
+    lines.push(`📝 ${escapeHtml(receipt.text)}`);
+  } else if (receipt && receipt.kind === 'image') {
+    lines.push('📷 تصویر رسید');
+  }
+  lines.push(`💰 مبلغ: ${money(order.total)} تومان`);
+  lines.push(`📌 وضعیت: ${statusLabel(order.status)}`);
+  return lines.join('\n');
+}
+
+/** Inline keyboard under a receipt: approve / reject. */
+export function receiptKeyboard(orderId: string): {
+  inline_keyboard: { text: string; callback_data: string }[][];
+} {
+  return {
+    inline_keyboard: [[
+      { text: '✅ تأیید پرداخت', callback_data: `rcpt:ok:${orderId}` },
+      { text: '❌ رد رسید', callback_data: `rcpt:no:${orderId}` },
+    ]],
+  };
+}
+
+/** Parse a receipt callback button's data (`rcpt:ok:<uuid>` / `rcpt:no:<uuid>`). */
+export function parseReceiptCallback(
+  data: string | undefined | null,
+): { approve: boolean; orderId: string } | null {
+  const m = /^rcpt:(ok|no):([0-9a-fA-F-]{36})$/.exec(String(data ?? ''));
+  if (!m) return null;
+  return { approve: m[1] === 'ok', orderId: m[2] };
+}
+
 /** Daily reminder: up to 10 customers with the days since shipping. */
 export function buildTrackingMissingDm(entries: { customer: string; days: number }[]): string {
   const shown = entries.slice(0, 10);

@@ -125,6 +125,7 @@ begin
       ('service_role',  'storefront_place_order(jsonb,text,text,text,text,text,text,text,text,boolean,text)'),
       ('service_role',  'storefront_submit_receipt(text,text,text,text,text)'),
       ('service_role',  'expire_storefront_orders()'),
+      ('service_role',  'review_receipt_internal(uuid,boolean,text,uuid)'),
       ('service_role',  'track_orders(text,text)')
   ),
   actual as (

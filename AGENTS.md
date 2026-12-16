@@ -446,6 +446,9 @@ Conventions:
   `storefront_order_summary`, type-checks the bytes (`_shared/receipt-image.ts`), uploads to
   the private `order-receipts` bucket with the service role and records it via
   `storefront_submit_receipt`; the Manager reads it with a signed URL (`DB.receiptUrl`).
+  The owner can also **approve or reject a receipt from Telegram**: the receipt DM carries the
+  photo/text plus «تأیید پرداخت» / «رد رسید» buttons → `telegram-webhook` → `review_receipt_internal`
+  (migration 009); the manager tables join the `supabase_realtime` publication for live updates.
   The public-code tracker remains a later phase.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal

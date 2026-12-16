@@ -2132,6 +2132,7 @@
                     try {
                       await DB.reviewReceipt(r.order_id, true, '');
                       UI.toast('پرداخت تأیید شد', 'ok');
+                      await reloadOrders();
                       paintPending();
                     } catch (err) { UI.toast(UI.errMessage(err), 'err'); }
                   });
@@ -2143,6 +2144,7 @@
                       if (reason == null || !reason.trim()) return;
                       await DB.reviewReceipt(r.order_id, false, reason.trim());
                       UI.toast('رسید رد شد', 'ok');
+                      await reloadOrders();
                       paintPending();
                     } catch (err) { UI.toast(UI.errMessage(err), 'err'); }
                   });

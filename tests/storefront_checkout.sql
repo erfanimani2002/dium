@@ -221,4 +221,24 @@ begin
   perform public.archive_discount_code(dc, true);
   if not (select archived from public.discount_codes where id = dc) then raise exception 'archive failed'; end if;
   if public.storefront_check_discount('percent10', '09121110000', 1000000)->>'reason' <> 'not_found' then raise exception 'archived code still resolves'; end if;
+
+  -- 11) the bot review path (the service-role internal RPC) records the actor
+  o := public.storefront_place_order(
+    jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1)),
+    'خریدار بات', '09129990000', 'خیابان ب', '1234567890', 'تهران', 'تهران', '', 'idem-bot', true);
+  if not (o->>'ok')::boolean then raise exception 'bot order failed: %', o; end if;
+  oid4 := (o->>'order_id')::uuid; code4 := o->>'public_code';
+  perform public.storefront_submit_receipt(code4, '09129990000', 'text', 'رسید بات', '');
+  perform public.review_receipt_internal(oid4, true, '', '11111111-1111-1111-1111-111111111111'::uuid);
+  if (select status from public.orders where id = oid4) <> 'paid' then
+    raise exception 'bot approval did not pay the order';
+  end if;
+  if (select reviewed_by from public.order_receipts where order_id = oid4)
+       is distinct from '11111111-1111-1111-1111-111111111111'::uuid then
+    raise exception 'bot approval did not record the reviewer';
+  end if;
+  if (select actor from public.audit_log where entity_id = oid4::text and action = 'payment_approved')
+       is distinct from '11111111-1111-1111-1111-111111111111'::uuid then
+    raise exception 'bot approval did not audit the actor';
+  end if;
 end $$;

@@ -52,8 +52,8 @@ export async function sendPush(sub: Subscription, payload: PushPayload): Promise
       JSON.stringify(payload),
       {
         TTL: 86400,
+        urgency: 'normal',
         vapidDetails: { subject: cfg.subject, publicKey: cfg.publicKey, privateKey: cfg.privateKey },
-        headers: { Urgency: 'normal', TTL: '86400' },
       },
     );
   } catch (e) {
