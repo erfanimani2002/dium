@@ -1,4 +1,4 @@
-/* shop.css — storefront Liquid Glass layer. Builds on /style.css; adds only --shop-* aliases of existing tokens and keeps every rule in @layer screens. Light-only in v1 (data-theme="light"). */
+/* shop.css — storefront Liquid Glass layer on /style.css. --shop-* aliases only; rules in @layer screens; light-only. */
 
 @layer tokens {
   :root {

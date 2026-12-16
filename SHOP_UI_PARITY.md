@@ -91,6 +91,6 @@ Screenshots: `docs/screens/storefront-baseline/` (before, 22 storefront + 15 man
 `docs/screens/storefront-viewport/`, `docs/screens/storefront/`,
 `docs/screens/interactions/`, `docs/screens/kit/storefront-light.png`.
 
-Size: net storefront CSS+JS added = **59,876 bytes** (CSS +33,189 over the replaced
-`shop.css`, JS +11,374 in existing files, new `shop-icons.js` + `shop-chrome.js` +15,313).
-The new `shop.css` is 62,511 bytes gross; it replaces the 29,322-byte file.
+Size: net storefront CSS+JS added = **59,951 bytes** (CSS +33,216 over the replaced
+`shop.css`, JS +11,422 in existing files, new `shop-icons.js` + `shop-chrome.js` +15,313).
+The new `shop.css` is 62,538 bytes gross; it replaces the 29,322-byte file.

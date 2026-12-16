@@ -389,8 +389,8 @@ storefront chrome (no glass/blur/blobs/tab bar); the manager print CSS is untouc
 - Manager no-regression: 14/15 `app` screenshots are byte-identical to the baseline; the
   settings shot differs run-to-run (verified by running `app` twice — nondeterministic
   before this task).
-- Size: net storefront CSS+JS added **59,876 bytes** (under the 60 KB budget); gross new
-  assets 78.5 KB (the new `shop.css` is 62,511 bytes and replaces a 29,322-byte file).
+- Size: net storefront CSS+JS added **59,951 bytes** (under the 60 KB budget); gross new
+  assets 77,851 bytes (the new `shop.css` is 62,538 bytes and replaces a 29,322-byte file).
 
 ## Decisions / deviations
 
