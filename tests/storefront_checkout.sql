@@ -241,4 +241,26 @@ begin
        is distinct from '11111111-1111-1111-1111-111111111111'::uuid then
     raise exception 'bot approval did not audit the actor';
   end if;
+
+  -- 12) the public name+phone lookup (like track_orders)
+  o := public.storefront_place_order(
+    jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 1)),
+    'زهرا محمدی', '09121230000', 'خیابان ل', '1234567890', 'تهران', 'تهران', '', 'idem-l1', true);
+  if not (o->>'ok')::boolean then raise exception 'lookup order failed: %', o; end if;
+  code4 := o->>'public_code';
+  s := public.storefront_order_lookup('زهرا', '09121230000');
+  if not (s->>'ok')::boolean or (s->>'public_code') <> code4 then raise exception 'lookup by name failed: %', s; end if;
+  if (s->>'payment_status') <> 'unpaid' then raise exception 'lookup payment status wrong: %', s; end if;
+  if (public.storefront_order_lookup('زهرا محمدی', '09121230000')->>'public_code') <> code4 then
+    raise exception 'lookup by full name failed';
+  end if;
+  if public.storefront_order_lookup('ناشناس', '09121230000')->>'status' <> 'not_found' then
+    raise exception 'a wrong name must be not_found';
+  end if;
+  if public.storefront_order_lookup('ز', '09121230000')->>'status' <> 'invalid' then
+    raise exception 'a one-letter name must be invalid';
+  end if;
+  if public.storefront_order_lookup('زهرا', '09120000000')->>'status' <> 'not_found' then
+    raise exception 'a wrong phone must be not_found';
+  end if;
 end $$;

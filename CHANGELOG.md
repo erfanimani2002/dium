@@ -1,6 +1,23 @@
+## storefront phase 5.1 / 2026-12-16 — track by name + phone
+
+- `/order` now asks for the **name and phone** used at checkout instead of the order code.
+  `migrations/010_storefront_order_lookup.sql` (+ `_down`) adds
+  `storefront_order_lookup(p_name, p_phone)`: it normalizes the name with
+  `normalize_person_name`, applies the same name match and the same `track_attempts`
+  rate limit as the public `track_orders`, resolves the newest matching storefront order and
+  returns the storefront summary — the public_code is used internally to submit a receipt.
+- `shop/shop-order.js` is mode-aware: `/order` (name + phone) and `/order/success` (the code
+  from the checkout link + the phone from `sessionStorage`). `ShopDB.orderLookup` added.
+- Applied to staging (checkout test PASS, `_down` exercised) and production after a verified
+  backup; verified from the anon key (`not_found` / `invalid`).
+- Tests: SQL **24/24** (`tests/storefront_checkout.sql` now exercises the look-up: partial and
+  full name match, wrong name/phone → `not_found`, one-letter name → `invalid`); the privileges
+  allowlist gained the new RPC; `run-tests` 232 and every `tests/*.test.js` unchanged.
+
 ## storefront phase 5 / 2026-12-16 — public order look-up
 
-- `/order` (`site/order.html`) — the public storefront tracker: enter the 12-char order code
+- `/order` (`site/order.html`) — the public storefront tracker (changed to name + phone in 5.1):
+  enter the 12-char order code
   **and** the phone used to place the order and see the status, totals, card-to-card details
   and, while unpaid/rejected, the text/image receipt form. Backed by the existing
   `storefront_order_summary` RPC (no new SQL), so the phone is still required — a code alone is

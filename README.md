@@ -149,7 +149,7 @@ Production host: `https://dium-cosmetic.vercel.app`.
 | `/cart` | guest cart | `site/cart.html` |
 | `/wishlist` | wishlist | `site/wishlist.html` |
 | `/checkout` | guest checkout (card-to-card, text receipt) | `site/checkout.html` |
-| `/order` | public order look-up (code + phone) and status/receipt | `site/order.html` |
+| `/order` | public order look-up (name + phone) and status/receipt | `site/order.html` |
 | `/order/success` | order + payment status and receipt form (`?code=…`) | `site/order/success.html` |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
@@ -226,9 +226,11 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
     live (and a review also reloads the orders list immediately).
   - `push.ts` no longer sends a duplicate `TTL` header; a push failure is best-effort and no
     longer fails the outbox group (which used to re-send the Telegram DM up to 5×).
-- Phase 5: the public order look-up at `/order` (code + phone) reuses `storefront_order_summary`
-  and shares `site/shop/shop-order.js` with `/order/success` — it shows the status, the totals,
-  the card-to-card details and the text/image receipt form. The storefront's «پیگیری سفارش»
+- Phase 5: the public order look-up at `/order` — the customer enters the **name and phone**
+  used at checkout (no code needed); a new `storefront_order_lookup` RPC resolves the newest
+  matching storefront order with the same name rule and rate limit as the public `track_orders`
+  and returns the storefront summary (including the code, used internally to submit a receipt).
+  `/order` and `/order/success` share `site/shop/shop-order.js`. The storefront's «پیگیری سفارش»
   links now point at `/order`; `/track` stays the manager's name+phone tracker.
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
@@ -707,7 +709,9 @@ Notes:
    owner's `save_discount_code` / `archive_discount_code` RPCs) →
    `migrations/009_storefront_receipt_bot.sql` (`review_receipt_internal` for the Telegram
    buttons, `audit_write_as`, and the manager's tables joining the `supabase_realtime`
-   publication for live updates).
+   publication for live updates) →
+   `migrations/010_storefront_order_lookup.sql` (`storefront_order_lookup`: track a storefront
+   order by name + phone for `/order`).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -779,7 +783,7 @@ Notes:
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — and the anon surface), plus the SQL ↔ JS `brand_name_key` parity table. 24 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — plus the name+phone look-up (`storefront_order_lookup`) and the anon surface), plus the SQL ↔ JS `brand_name_key` parity table. 24 checks. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
@@ -867,10 +871,10 @@ Notes:
     rejects the order and the buttons disappear; an unlinked chat cannot act. After a review,
     سفارشها shows «پرداخت‌شده» without a manual refresh (realtime + an immediate reload). Each
     shop order produces exactly one DM per event (no repeats).
-25. Public order look-up (Phase 5): open `/order`, enter an order's 12-char code and the phone
-    used to place it — the status, totals and card details appear and, if it is unpaid/rejected,
-    the receipt form. The storefront's «پیگیری سفارش» (nav/footer, and `/` button) opens
-    `/order`; `/track` still works with name + phone.
+25. Public order look-up (Phase 5): open `/order`, enter the **name and phone** used at checkout
+    — the status, totals and card details appear and, if it is unpaid/rejected, the receipt form.
+    A wrong name/phone shows «سفارشی ... پیدا نشد». The storefront's «پیگیری سفارش» (nav/footer,
+    and the `/` button) opens `/order`; `/track` still works with name + phone.
 
 ---
 

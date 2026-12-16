@@ -45,6 +45,9 @@
         p_text: text || '', p_path: path || ''
       });
     },
+    orderLookup: function (name, phone) {
+      return rpc('storefront_order_lookup', { p_name: name, p_phone: phone });
+    },
     /* The image goes through the storefront-receipt Edge Function (a guest has no
        storage write). It compresses client-side first. */
     submitReceiptImage: function (code, phone, file) {

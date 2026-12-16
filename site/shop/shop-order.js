@@ -27,35 +27,65 @@
   function mount(host, opts) {
     opts = opts || {};
     var state = {
+      mode: opts.mode === 'name' ? 'name' : 'code',
       code: normalizeCode(opts.code),
+      name: opts.name || '',
       phone: opts.phone || '',
       codeDraft: opts.code || '',
+      nameDraft: opts.name || '',
       phoneDraft: opts.phone || '',
       heading: opts.heading || 'پیگیری سفارش',
       summary: null, settings: {}, error: '', timer: null
     };
 
     function renderLookup() {
-      host.innerHTML = '<section class="shop-form card"><h2>' + esc(state.heading) + '</h2>' +
-        '<p>برای دیدن وضعیت سفارش، کد سفارش و شماره موبایلی که سفارش با آن ثبت شده را وارد کنید.</p>' +
-        '<div class="field"><label class="field__label" for="or-code">کد سفارش</label>' +
-          '<input class="field__input ltr" id="or-code" dir="ltr" autocapitalize="characters" ' +
-            'value="' + esc(state.codeDraft || '') + '" placeholder="مثلاً 3F8A2C9D4E10"></div>' +
-        '<div class="field"><label class="field__label" for="or-phone">شماره موبایل</label>' +
-          '<input class="field__input ltr" id="or-phone" inputmode="numeric" dir="ltr" ' +
-            'value="' + esc(state.phoneDraft || '') + '" placeholder="۰۹۱۲۱۲۳۴۵۶۷"></div>' +
+      var heading = '<h2>' + esc(state.heading) + '</h2>';
+
+      if (state.mode === 'name') {
+        host.innerHTML = '<section class="shop-form card">' + heading +
+          '<p>برای دیدن وضعیت سفارش، نام و شماره موبایلی که سفارش با آن ثبت شده را وارد کنید.</p>' +
+          '<div class="field"><label class="field__label" for="or-name">نام و نام خانوادگی</label>' +
+            '<input class="field__input" id="or-name" maxlength="160" value="' + esc(state.nameDraft || '') + '"></div>' +
+          '<div class="field"><label class="field__label" for="or-phone">شماره موبایل</label>' +
+            '<input class="field__input ltr" id="or-phone" inputmode="numeric" dir="ltr" ' +
+              'value="' + esc(state.phoneDraft || '') + '" placeholder="۰۹۱۲۱۲۳۴۵۶۷"></div>' +
+          (state.error ? '<p class="field__error">' + esc(state.error) + '</p>' : '') +
+          '<button type="button" class="btn btn--primary btn--lg" id="or-lookup">نمایش سفارش</button>' +
+        '</section>';
+        $('#or-lookup').addEventListener('click', function () {
+          var name = $('#or-name').value.trim();
+          var phone = root.ShopI18n.phoneDigits($('#or-phone').value);
+          state.nameDraft = $('#or-name').value;
+          state.phoneDraft = $('#or-phone').value;
+          state.error = '';
+          if (name.length < 3) { state.error = 'نام و نام خانوادگی را کامل وارد کنید.'; render(); return; }
+          if (!root.ShopI18n.isValidMobile(phone)) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
+          state.name = name;
+          state.phone = phone;
+          state.summary = null;
+          load();
+        });
+        return;
+      }
+
+      // code mode: the code comes from the link, only the phone is missing
+      if (!state.code) {
+        host.innerHTML = '<div class="shop-empty shop-empty--error">کد سفارش در نشانی نیست. ' +
+          '<a class="btn btn--primary btn--sm" href="/order">پیگیری با نام و شماره</a></div>';
+        return;
+      }
+      host.innerHTML = '<section class="shop-form card">' + heading +
+        '<p>برای دیدن وضعیت سفارش، شماره موبایلی که سفارش با آن ثبت شده را وارد کنید.</p>' +
+        '<div class="field"><label class="field__label" for="su-phone">شماره موبایل</label>' +
+          '<input class="field__input ltr" id="su-phone" inputmode="numeric" dir="ltr" value="' + esc(state.phoneDraft || '') + '"></div>' +
         (state.error ? '<p class="field__error">' + esc(state.error) + '</p>' : '') +
-        '<button type="button" class="btn btn--primary btn--lg" id="or-lookup">نمایش سفارش</button></section>';
-      $('#or-lookup').addEventListener('click', function () {
-        var code = normalizeCode($('#or-code').value);
-        var phone = root.ShopI18n.phoneDigits($('#or-phone').value);
-        state.codeDraft = $('#or-code').value;
-        state.phoneDraft = $('#or-phone').value;
-        state.error = '';
-        if (code.length < 6) { state.error = 'کد سفارش معتبر نیست.'; render(); return; }
-        if (!root.ShopI18n.isValidMobile(phone)) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
-        state.code = code;
-        state.phone = phone;
+        '<button type="button" class="btn btn--primary" id="su-verify">نمایش سفارش</button></section>';
+      $('#su-verify').addEventListener('click', function () {
+        var raw = $('#su-phone').value;
+        state.phoneDraft = raw;
+        var p = root.ShopI18n.phoneDigits(raw);
+        if (!root.ShopI18n.isValidMobile(p)) { state.error = 'شماره موبایل معتبر نیست.'; render(); return; }
+        state.phone = p;
         state.summary = null;
         load();
       });
@@ -131,12 +161,25 @@
     }
 
     function load() {
-      if (!state.code || !state.phone) { render(); return; }
-      root.ShopDB.orderSummary(state.code, state.phone).then(function (s) {
-        if (s && s.ok) { state.summary = s; state.error = ''; }
-        else { state.summary = null; state.error = 'سفارشی با این کد و شماره پیدا نشد.'; }
+      var request;
+      if (state.mode === 'name') {
+        if (!state.name || !state.phone) { render(); return; }
+        request = root.ShopDB.orderLookup(state.name, state.phone).then(function (s) {
+          if (s && s.ok) { state.summary = s; state.code = s.public_code; state.error = ''; }
+          else if (s && s.status === 'rate_limited') {
+            state.summary = null; state.error = 'تعداد تلاش‌ها زیاد است؛ چند دقیقه بعد دوباره امتحان کنید.';
+          } else { state.summary = null; state.error = 'سفارشی با این نام و شماره پیدا نشد.'; }
+        });
+      } else {
+        if (!state.code || !state.phone) { render(); return; }
+        request = root.ShopDB.orderSummary(state.code, state.phone).then(function (s) {
+          if (s && s.ok) { state.summary = s; state.code = s.public_code; state.error = ''; }
+          else { state.summary = null; state.error = 'سفارشی با این کد و شماره پیدا نشد.'; }
+        });
+      }
+      request.then(function () {
         render();
-        if (s && s.ok && s.payment_status === 'awaiting_review') {
+        if (state.summary && state.summary.payment_status === 'awaiting_review') {
           clearTimeout(state.timer);
           state.timer = setTimeout(load, 15000);
         }
@@ -156,12 +199,12 @@
     };
     var successHost = $('#success-root');
     if (successHost) {
-      mount(successHost, { code: fromUrl(), phone: sessionPhone(), heading: 'سفارش شما ثبت شد' });
+      mount(successHost, { mode: 'code', code: fromUrl(), phone: sessionPhone(), heading: 'سفارش شما ثبت شد' });
       return;
     }
     var orderHost = $('#order-root');
     if (orderHost) {
-      mount(orderHost, { code: fromUrl(), phone: sessionPhone(), heading: 'پیگیری سفارش' });
+      mount(orderHost, { mode: 'name', phone: sessionPhone(), heading: 'پیگیری سفارش' });
     }
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', autoBoot);

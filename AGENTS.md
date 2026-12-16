@@ -384,7 +384,7 @@ Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: 
 | `/manager` | `site/manager.html` | the admin PWA; service-worker scope `"/manager"` |
 | `/track` | `site/track.html` | public tracker; never controlled by the service worker |
 | `/checkout` | `site/checkout.html` | guest checkout (Phase 4a), outside the service worker |
-| `/order` | `site/order.html` | public order look-up (code + phone), Phase 5 |
+| `/order` | `site/order.html` | public order look-up (name + phone), Phase 5 |
 | `/order/success` | `site/order/success.html` | order/payment status + receipt form (`?code=…`) |
 
 Conventions:
@@ -450,10 +450,12 @@ Conventions:
   The owner can also **approve or reject a receipt from Telegram**: the receipt DM carries the
   photo/text plus «تأیید پرداخت» / «رد رسید» buttons → `telegram-webhook` → `review_receipt_internal`
   (migration 009); the manager tables join the `supabase_realtime` publication for live updates.
-- Public order look-up (Phase 5): `/order` (code + phone) and `/order/success` share
-  `site/shop/shop-order.js`, which reads `storefront_order_summary`, renders the status/totals/
-  card details and submits a text or image receipt. The storefront's «پیگیری سفارش» links point
-  at `/order`; `/track` remains the manager's name+phone tracker.
+- Public order look-up (Phase 5): `/order` (name + phone) and `/order/success` (the code from
+  the checkout link) share `site/shop/shop-order.js`. `/order` calls the new
+  `storefront_order_lookup(name, phone)` RPC (migration 010; the same name rule + rate limit as
+  `track_orders`), which returns the storefront summary — including the code, used internally to
+  submit a receipt. The storefront's «پیگیری سفارش» links point at `/order`; `/track` remains the
+  manager's name+phone tracker.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
