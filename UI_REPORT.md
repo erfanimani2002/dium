@@ -295,3 +295,132 @@ node tools/ui-shots.mjs track  → consoleErrors: []
   side, ≤1200–1400 px content, master-detail on the new-order screen, data tables with
   sortable headers, and desktop-only shortcut hints.
 
+---
+
+# Appendix — Storefront UI redesign (2026-12-16)
+
+The storefront (Phases 1–7 of the shop) was redesigned as the manager's sibling: the same
+Liquid Glass materials, concentric radii, Vazirmatn type, brand palette, icon family and
+motion, but photo-first and light-only. Behaviour is frozen (see `SHOP_UI_PARITY.md`).
+
+## Phase 0 — baseline & safety net
+
+- Ran every existing suite before touching the storefront: `run-tests` **232**, SQL
+  **24/24**, `deno` **23 passed**, function-contract **OK**, contrast **96/96**,
+  brand-migration **16/16 + no-op**, Telegram mock **18/18**, upgrade **4/4**.
+- Added `tools/shop-hooks-check.mjs`: it parses the 11 `body.shop-body` shells, the scripts
+  each loads, and every id / `data-*` / class those scripts read; it fails when a read hook
+  is neither in a shell that loads the script nor created by shop JS, and when a baseline
+  static hook disappears. `tools/fixtures/shop-hooks.json` records the untouched contract
+  (11 shells, 124 script references, 232 static hooks after the redesign).
+- Extended `tools/ui-shots.mjs` with harness-only Supabase `fetch` fixtures (no mock code in
+  `site/`), clean-URL rewrites, `storefront-baseline|storefront|storefront-viewport|
+  storefront-interactions` presets and harness-only product SVGs in
+  `tools/fixtures/shop-media/`. Baselines: 22 storefront + 15 manager screenshots in
+  `docs/screens/storefront-baseline/`.
+- Wrote `SHOP_UI_PARITY.md` (feature/hook map + evidence + the print-invoice contradiction).
+
+## Phase 1 — foundation
+
+- `site/shop/shop.css` now opens with `--shop-*` aliases built from existing tokens
+  (`color-mix`, `var(--…)`); every rule lives in `@layer screens`. No existing token,
+  colour or shared rule changed.
+- New storefront components: glass header, mobile tab bar + sliding lens, drawer, sheet,
+  toast, price block, status pills, chips, quantity stepper, fields, product card, price
+  block, skeleton grid, branded empty/error states, breadcrumb, accordion, timeline, copy
+  rows, receipt preview, lightbox, offline banner. Documented in `ui-kit.html` under
+  “فروشگاه — Storefront”.
+- `site/shop/shop-icons.js` (manager stroke geometry + shop glyphs) and
+  `site/shop/shop-chrome.js` (icon hydration, tab bar/lens, badges, filter sheet, offline,
+  current nav, ambient pause) were added; inline one-off SVGs were replaced by icon slots.
+- `tools/contrast.mjs` gained storefront light pairs (prices, captions, discount badges,
+  active/inactive tabs and glass over the ambient blobs): **149/149 pass**.
+
+## Phase 2 — shell
+
+All 11 shells received the ambient layer, `glass--thin` header, `glass--thick` drawer,
+icon slots and the two new scripts. The bottom tab bar is built by `shop-chrome.js`
+(خانه · فروشگاه · برندها · سبد خرید with count · علاقه‌مندی‌ها), the active lens slides with
+a transform only, the bar is shown only under 720 px and is removed on `/checkout` and
+`/order/success`. Footer, toast host, skip link and current-page
+nav are shared. The drawer keeps its focus trap and returns focus; the filter sheet and
+mini-cart gained the same.
+
+## Phase 3 — discovery
+
+Home: large rounded hero sheet (eyebrow, h1, lede, CTA, stacked logo + pattern + blob),
+service strip (facts already stated on the site), category rail, brand logo/monogram cards,
+newest-product grid. Catalog: title block with result count, desktop sticky filter sidebar,
+mobile «فیلتر/مرتب‌سازی» glass sheet wrapping the untouched `#shop-filters`, restyled
+pagination. Product cards: solid surface, 1:1 media, glass discount badge and heart, brand
+caption, 2-line name, price block, availability pill, quiet hover lift. Brand/category/
+brands pages: page headers, logo cards, empty/error states. Skeletons stay in place.
+
+## Phase 4 — decision
+
+PDP: breadcrumb, gallery with dots/swipe/lightbox and `fetchpriority="high"`, variant
+swatches/chips, 44 px stepper with an `aria-live` count, sticky glass buy bar above the tab
+bar on phones, sticky buy box/gallery on desktop, details accordion. Mini-cart restyled as a
+glass side panel with a focus trap. Cart: line cards, sticky desktop summary, mobile bottom
+glass summary bar, discount-ready summary, branded empty state. Wishlist: same grid with
+quick add and a branded empty state.
+
+## Phase 5 — conversion
+
+Checkout: progress rail, sectioned form, desktop order summary beside the form, fixed mobile
+CTA, existing validation and submit logic untouched. Order success/look-up: status timeline
+driven only by `order_status`/`payment_status`, calm countdown from `expires_at`, card copy
+button, receipt image preview; submission path unchanged. `@media print` removes all
+storefront chrome (no glass/blur/blobs/tab bar); the manager print CSS is untouched.
+
+## Phase 6 — polish & proof
+
+- Commands (real output in the phase logs):
+  `node tools/shop-hooks-check.mjs` → ALL PASSED (11 shells, 232 static hooks);
+  `node tools/run-tests.mjs` → ALL PASSED — 232 checks;
+  `node tools/run-sql-tests.mjs` → 24/24; `deno test` → 23 passed;
+  `node tools/function-contract.mjs` → ALL PASSED; `node tools/contrast.mjs` → 149/149;
+  `node tools/test-brand-migration.mjs` → 16/16; `telegram-smoke --mock` → 18/18;
+  `upgrade-test.mjs` → 4/4.
+- Screenshots: `docs/screens/storefront-viewport/` (11 pages × 390/1280),
+  `docs/screens/storefront/` (full page), `docs/screens/interactions/` (drawer, filter
+  sheet, mini-cart, lightbox, checkout review, empty cart/wishlist, order look-up) and
+  `docs/screens/kit/storefront-light.png`; all runs `consoleErrors: []`.
+- Manager no-regression: 14/15 `app` screenshots are byte-identical to the baseline; the
+  settings shot differs run-to-run (verified by running `app` twice — nondeterministic
+  before this task).
+- Size: net storefront CSS+JS added **59,876 bytes** (under the 60 KB budget); gross new
+  assets 78.5 KB (the new `shop.css` is 62,511 bytes and replaces a 29,322-byte file).
+
+## Decisions / deviations
+
+- Kept the existing three-step checkout; the desktop summary is a sticky aside next to the
+  current step, and the mobile summary stays on the review step (rather than a new
+  single-page flow). The validation, `storefront_place_order` payload and idempotency are
+  untouched.
+- The catalog keeps the category rail and brand chips above the grid for discovery; the
+  desktop sidebar is the filter form itself.
+- The brand/category discovery rows are centered/capped on desktop rather than stretched.
+- `ui-kit.html` is a dev page; it links `site/shop/shop.css` and the storefront scripts only
+  to document the components.
+
+## UNVERIFIED
+
+- **No live Supabase** was touched. Screenshots and interactions run against harness-only
+  fixtures shaped like the real RPC results; the real RPCs were not called by the browser.
+- **No real device** (Android/iPhone) and **no Safari/Firefox**: screenshots use headless
+  Chrome/Edge via CDP. iOS safe-area behaviour and Safari's `backdrop-filter` were not
+  observed on hardware.
+- **OS-level** `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast`
+  and `forced-colors` were implemented in CSS but not toggled at the OS level; the
+  `data-glass`/`data-sim` hooks and screenshots cover the visual fallbacks.
+- **Keyboard-only walkthrough and screen reader** were not automated; focus traps, Esc and
+  focus return are implemented but were not driven end to end by an automated test.
+- **Lighthouse / axe / Web Vitals (LCP, CLS, INP)** were not run (neither is installed and
+  no dependency was added). Responsive checks are screenshot-based at 390/1280; 360/430/
+  768/1024/1536 were not separately captured in this run.
+- **Real print on a printer / real receipt image upload / real Telegram channel** were not
+  exercised (mock Telegram only; the image pipeline is untouched).
+- The **manager** screenshots are unchanged, but the settings screenshot is nondeterministic
+  run-to-run; the other 14 are byte-identical.
+

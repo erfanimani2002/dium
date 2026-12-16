@@ -413,12 +413,16 @@ Conventions:
 ### 5.2 Storefront (Phase 1–2)
 
 - Layout: `site/shop.html` (catalog) + `site/shop/shop.css`, `shop.js`, `shop-i18n.js`,
-  `shop-data.js`, `shop-cart.js`, `shop-ui.js`, `shop-catalog.js`, `shop-product.js`,
-  `shop-brand.js`; the `/product/:slug`, `/brand/:slug`, `/category/:slug` and `/brands`
-  shells (`site/product.html`, `brand.html`, `category.html`, `brands.html`) use the
-  Vercel `rewrites` in `vercel.json` (mirrored in `tools/serve-site.mjs`). It links the
-  shared `/style.css` and **never redefines a token or colour**. The storefront is
-  **light-only** (`data-theme="light"`), outside the `/manager` service worker.
+  `shop-icons.js`, `shop-chrome.js`, `shop-data.js`, `shop-cart.js`, `shop-ui.js`,
+  `shop-catalog.js`, `shop-product.js`, `shop-brand.js`; the `/product/:slug`,
+  `/brand/:slug`, `/category/:slug` and `/brands` shells (`site/product.html`,
+  `brand.html`, `category.html`, `brands.html`) use the Vercel `rewrites` in
+  `vercel.json` (mirrored in `tools/serve-site.mjs`). It links the shared `/style.css`;
+  it may **add** `--shop-*` tokens that are built from existing tokens (`var(--…)` /
+  `color-mix`), but it may **not** change the value of an existing token or colour.
+  `shop.css` keeps its component rules in `@layer screens`, so the shared layers keep
+  their precedence. The storefront is **light-only** (`data-theme="light"`), outside the
+  `/manager` service worker.
 - Config: `site/config.js` holds the public Supabase URL/anon key; `app.js` reads
   `window.DIUM_CONFIG`, and `shop-data.js` calls the RPCs with `fetch` (no supabase-js).
 - Data: anon reads **only** the `storefront_catalog/product/brands/brand/category/home`
@@ -467,6 +471,15 @@ Conventions:
   `robots.txt`. `sitemap.xml` is the `storefront-sitemap` Edge Function behind a Vercel rewrite
   (it reads only the public storefront RPCs). `shop-ui.js` (`setMeta` / `jsonLd`) sets
   title/description/canonical/OG and JSON‑LD on product/brand/category pages.
+- UI (Liquid Glass redesign): light cream/blush ground with ambient blobs; glass only on the
+  navigation/control layer (header, mobile tab bar, drawer, filter sheet, toast, sticky buy
+  bar), while product cards, forms and summaries stay on solid surfaces. `shop-icons.js` is
+  the storefront icon family (manager stroke geometry + shop glyphs) and `shop-chrome.js`
+  owns the presentational shell (icon hydration, tab bar/lens, cart badges, filter sheet,
+  offline banner). `shop.css` starts with `--shop-*` aliases and keeps every rule in
+  `@layer screens`. `tools/shop-hooks-check.mjs` enforces the hook contract and
+  `tools/ui-shots.mjs storefront-viewport|storefront|storefront-interactions` captures the
+  screenshots against harness-only RPC fixtures.
 - Safety: migrations are additive with `_down.sql`; apply them on staging first, then
   production after a backup. Never grant `SELECT` on `products`/`orders` to `anon`.
 
@@ -508,3 +521,4 @@ generate VAPID keys → deploy the frontend.
 |---|---|
 | 2026-11-27 | Initial: brand kit documented, product decisions locked, conventions set. |
 | 2026-12-15 | Brands are first-class: `public.brands`, `products.brand_id`, snapshot rules, the live migration + parity test, and the SW cache-bump rule. |
+| 2026-12-16 | Storefront Liquid Glass redesign: `--shop-*` tokens in `@layer screens`, `shop-icons.js` / `shop-chrome.js`, the hook contract checker, storefront screenshot presets and the light-only UI rules. |

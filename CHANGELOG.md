@@ -1,3 +1,43 @@
+## storefront UI redesign (unreleased) / 2026-12-16 — Liquid Glass storefront
+
+- The public storefront (all 11 shells: `/`, `/shop`, `/product/:slug`, `/brand/:slug`,
+  `/category/:slug`, `/brands`, `/cart`, `/wishlist`, `/checkout`, `/order`,
+  `/order/success`) now shares the manager's Liquid Glass language: cream/blush ground
+  with ambient blobs, a glass header, a mobile glass tab bar with a sliding lens, a glass
+  drawer, glass sheets/popovers/toasts, and solid cards/forms. Content stays on solid
+  surfaces; glass is reserved for the navigation/control layer.
+- `site/shop/shop.css` starts with `--shop-*` aliases built from the existing tokens and
+  keeps every rule in `@layer screens`; no shared token or colour changed. New storefront
+  components: price block, status pills, chips, stepper, fields, sheets, tab bar, drawer,
+  skeletons, branded empty/error states, timeline, copy rows, breadcrumb, lightbox.
+- `site/shop/shop-icons.js` is the storefront icon family (manager stroke geometry plus
+  menu/heart/home/store/receipt/share); `site/shop/shop-chrome.js` owns the presentational
+  shell (icon hydration, tab bar + active lens, cart badges, filter sheet, offline banner,
+  current-page nav, ambient pause). Inline one-off SVGs are replaced by icon slots.
+- Screens: home hero sheet + service strip + category rail + brand logo cards; catalog
+  page-title block with a desktop sticky filter sidebar and a mobile «فیلتر/مرتب‌سازی»
+  sheet wrapping the existing `#shop-filters`; product gallery (dots, swipe, lightbox),
+  variants, stepper, sticky glass buy bar, accordions; cart with line cards and a mobile
+  bottom summary bar; wishlist quick add; checkout with a progress rail, desktop order
+  summary beside the form and a fixed mobile CTA; order success with a status timeline,
+  countdown, card copy buttons and receipt preview.
+- No behavioural change: `shop-data.js`, the RPC names/arguments, money maths, filters,
+  search, checkout, discount codes, receipt upload, order look-up, SEO helpers, the
+  `dium-shop-cart`/`dium-shop-wishlist` keys and every hook stay as they were. The only JS
+  edits are presentational (markup/classes, package DOM, focus traps, copy/preview,
+  countdown, tab bar/sheet state) and are listed in `SHOP_UI_PARITY.md`.
+- Added `tools/shop-hooks-check.mjs` (+ `tools/fixtures/shop-hooks.json`): it fails if a
+  script reads an id/`data-*`/class that is neither in a shell nor created by shop JS, and
+  if a baseline static hook disappears. `tools/ui-shots.mjs` gained harness-only Supabase
+  fixtures (`storefront-*` presets) and captures 390×844 / 1280×800 baselines.
+- Tests (all executed): `run-tests` 232, SQL 24/24, `deno` 23 passed, function-contract
+  OK, contrast 149/149 (storefront pairs added), hooks OK (11 shells, 232 static hooks),
+  brand migration 16/16, Telegram mock 18/18, upgrade 4/4. Manager screenshots are
+  unchanged except the already-nondeterministic settings shot (verified run-to-run).
+- Note: the prompt lists a storefront print-to-PDF invoice; the storefront has no print
+  code (the invoice lives only in the manager). The manager print CSS is untouched and the
+  storefront `@media print` only hides its floating chrome.
+
 ## storefront phase 7 / 2026-12-16 — launch + SEO
 
 - `/` is now the real storefront home (`site/index.html`): the brand hero, categories, brands and
