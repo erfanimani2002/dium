@@ -18,9 +18,50 @@ function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       let p = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
-      if (p === '/') p = '/site/manager.html';
-      const file = path.join(ROOT, p);
-      if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+
+      /* Direct repo files first (/site/…, /ui-kit.html, /tools/…). */
+      const direct = path.join(ROOT, p);
+      let file = (p !== '/' && direct.startsWith(ROOT) && fs.existsSync(direct) && fs.statSync(direct).isFile())
+        ? direct
+        : null;
+
+      /* The deployed site root is `site/`, so root-relative storefront assets
+         (/style.css, /shop/…, /assets/…) resolve inside site/ in the harness
+         too. Direct repo files (fixtures, ui-kit) still win above. */
+      if (!file) {
+        const inSite = path.join(ROOT, 'site', p.replace(/^\//, ''));
+        if (inSite.startsWith(path.join(ROOT, 'site')) && fs.existsSync(inSite) && fs.statSync(inSite).isFile()) file = inSite;
+      }
+
+      /* Clean URLs + the storefront rewrites from vercel.json. Kept only for
+         the harness so /shop, /product/:slug and /order/success behave like
+         the deployed site; the manager/kit/track presets still use direct
+         /site/… paths. */
+      if (!file) {
+        const CLEAN = {
+          '/': 'site/index.html',
+          '/shop': 'site/shop.html',
+          '/brands': 'site/brands.html',
+          '/cart': 'site/cart.html',
+          '/wishlist': 'site/wishlist.html',
+          '/checkout': 'site/checkout.html',
+          '/order': 'site/order.html',
+          '/order/success': 'site/order/success.html',
+          '/manager': 'site/manager.html',
+          '/track': 'site/track.html'
+        };
+        let rel = CLEAN[p];
+        if (!rel && /^\/product\/[^/]+$/.test(p)) rel = 'site/product.html';
+        if (!rel && /^\/brand\/[^/]+$/.test(p)) rel = 'site/brand.html';
+        if (!rel && /^\/category\/[^/]+$/.test(p)) rel = 'site/category.html';
+        if (!rel) {
+          const clean = path.join(ROOT, 'site', p.replace(/^\//, '') + '.html');
+          if (fs.existsSync(clean) && fs.statSync(clean).isFile()) rel = path.relative(ROOT, clean).replace(/\\/g, '/');
+        }
+        if (rel) file = path.join(ROOT, rel);
+      }
+
+      if (!file || !file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404); res.end('not found'); return;
       }
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
@@ -136,6 +177,195 @@ function mockSource() {
 }
 
 
+function storefrontFixtures() {
+  const IMG = (n) => '/tools/fixtures/shop-media/' + n + '.svg';
+  const cats = [
+    { id: 'c1', name: 'مراقبت از پوست', slug: 'skincare', image: IMG('cream'), icon: null },
+    { id: 'c2', name: 'پاک‌سازی', slug: 'cleansing', image: IMG('cleanser'), icon: null },
+    { id: 'c3', name: 'آبرسانی', slug: 'hydration', image: IMG('lotion'), icon: null },
+    { id: 'c4', name: 'ماسک و درمان', slug: 'treatment', image: IMG('mask'), icon: null }
+  ];
+  const brands = [
+    { id: 'b1', name: 'دیوم', slug: 'dium', logo: '/assets/logos/dium-tache-avatar.svg', description: 'مراقبت روزانهٔ پوست' },
+    { id: 'b2', name: 'گلو', slug: 'glow', logo: null, description: 'آبرسانی و درخشش' },
+    { id: 'b3', name: 'نیلا', slug: 'nila', logo: null, description: 'پاک‌سازی ملایم' }
+  ];
+  const products = [
+    { id: 'p1', slug: 'serum-vitamin-c', name: 'سرم ویتامین C', brand: 'دیوم', price: 890000, compare_at: 1100000, available: true, image: IMG('serum'), short_description: 'سرم روشن‌کننده با ویتامین C برای درخشش روزانه.', categories: [cats[0]], discount_pct: 19 },
+    { id: 'p2', slug: 'cream-hydrating', name: 'کرم آبرسان', brand: 'گلو', price: 640000, compare_at: null, available: true, image: IMG('cream'), short_description: 'کرم سبک با آبرسانی ماندگار.', categories: [cats[2]], discount_pct: 0 },
+    { id: 'p3', slug: 'cleanser-gentle', name: 'پاک‌کنندهٔ ملایم', brand: 'نیلا', price: 420000, compare_at: 520000, available: true, image: IMG('cleanser'), short_description: 'پاک‌سازی بدون خشکی.', categories: [cats[1]], discount_pct: 19 },
+    { id: 'p4', slug: 'lotion-daily', name: 'لوسیون روزانه', brand: 'دیوم', price: 380000, compare_at: null, available: false, image: IMG('lotion'), short_description: 'لوسیون سبک برای هر روز.', categories: [cats[2]], discount_pct: 0 },
+    { id: 'p5', slug: 'oil-nourishing', name: 'روغن مغذی', brand: 'گلو', price: 760000, compare_at: 900000, available: true, image: IMG('oil'), short_description: 'تغذیهٔ عمیق پوست خشک.', categories: [cats[0]], discount_pct: 16 },
+    { id: 'p6', slug: 'mask-clay', name: 'ماسک خاک رس', brand: 'نیلا', price: 290000, compare_at: null, available: true, image: IMG('mask'), short_description: 'ماسک پاک‌کنندهٔ منافذ.', categories: [cats[3]], discount_pct: 0 },
+    { id: 'p7', slug: 'serum-niacinamide', name: 'سرم نیاسینامید', brand: 'دیوم', price: 720000, compare_at: 820000, available: true, image: IMG('serum'), short_description: 'تعادل چربی و شفافیت پوست.', categories: [cats[0]], discount_pct: 12 },
+    { id: 'p8', slug: 'cream-night', name: 'کرم شب', brand: 'گلو', price: 850000, compare_at: null, available: true, image: IMG('cream'), short_description: 'ترمیم شبانهٔ پوست.', categories: [cats[2]], discount_pct: 0 }
+  ];
+  const detail = {
+    description: 'سرمی سبک و جذب‌شونده با ویتامین C خالص؛ مناسب استفادهٔ روزانه زیر کرم ضدآفتاب.',
+    seo_title: 'سرم ویتامین C | دیوم',
+    seo_description: 'سرم روشن‌کننده با ویتامین C برای درخشش روزانهٔ پوست.',
+    details: { volume: '۳۰ میلی‌لیتر', country: 'ایران', skin_type: 'همهٔ پوست‌ها', usage: 'روزانه', ingredients: 'ویتامین C، هیالورونیک اسید', how_to_use: 'صبح‌ها چند قطره روی پوست تمیز.', warnings: 'دور از دسترس کودکان نگهداری شود.' },
+    images: [
+      { path: IMG('serum'), alt: 'سرم ویتامین C', kind: 'image' },
+      { path: IMG('cream'), alt: 'بافت سرم', kind: 'image' },
+      { path: IMG('oil'), alt: 'بسته‌بندی', kind: 'image' }
+    ],
+    variants: [
+      { id: 'v1', name: '۳۰ میلی‌لیتر', price: 890000, available: true, swatch_color: null },
+      { id: 'v2', name: '۵۰ میلی‌لیتر', price: 1290000, available: false, swatch_color: null }
+    ]
+  };
+  const details = {};
+  products.forEach((p) => {
+    details[p.slug] = p.slug === 'serum-vitamin-c'
+      ? Object.assign({}, detail)
+      : {
+          description: p.short_description,
+          seo_title: p.name + ' | دیوم',
+          seo_description: p.short_description,
+          details: {},
+          images: [{ path: p.image, alt: p.name, kind: 'image' }],
+          variants: p.slug === 'cream-hydrating' ? [
+            { id: 'w1', name: '۵۰ گرم', price: p.price, available: true, swatch_color: null },
+            { id: 'w2', name: '۱۰۰ گرم', price: p.price + 120000, available: true, swatch_color: null }
+          ] : []
+        };
+  });
+  const cart = [
+    { product_id: 'p1', variant_id: 'v1', slug: 'serum-vitamin-c', name: 'سرم ویتامین C', variant_name: '۳۰ میلی‌لیتر', price: 890000, image: IMG('serum'), qty: 1 },
+    { product_id: 'p2', variant_id: null, slug: 'cream-hydrating', name: 'کرم آبرسان', variant_name: '', price: 640000, image: IMG('cream'), qty: 2 }
+  ];
+  const wishlist = [
+    { product_id: 'p5', slug: 'oil-nourishing', name: 'روغن مغذی', price: 760000, image: IMG('oil') },
+    { product_id: 'p6', slug: 'mask-clay', name: 'ماسک خاک رس', price: 290000, image: IMG('mask') }
+  ];
+  const summary = {
+    ok: true, public_code: 'DM-8F3K2', order_status: 'new', payment_status: 'unpaid',
+    total: 1580000, sub: 1390000, discount: 0, shipping_fee: 190000, discount_code: null,
+    created_at: '2026-12-16T09:00:00Z', expires_at: '2026-12-16T09:30:00Z', review_deadline: null,
+    items: [
+      { name: 'سرم ویتامین C', brand: 'دیوم', variant_name: '۳۰ میلی‌لیتر', qty: 1, sale: 890000 },
+      { name: 'کرم آبرسان', brand: 'گلو', variant_name: '', qty: 2, sale: 320000 }
+    ]
+  };
+  const settings = { post_fee: 190000, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم' };
+  return { cats, brands, products, details, cart, wishlist, summary, settings };
+}
+
+function storefrontMockSource() {
+  const F = storefrontFixtures();
+  return `(function(){
+    var F = ${JSON.stringify(F)};
+    function A(s){ return (typeof s === 'string' && s.charAt(0) === '/') ? location.origin + s : s; }
+    function P(seed, extra){ return Object.assign({}, seed, extra || {}); }
+    var PRODUCTS = F.products.map(function(p){ var c = P(p); c.image = A(c.image); c.categories = (c.categories || []).map(function(x){ return P(x, {image: A(x.image)}); }); return c; });
+    var BRANDS = F.brands.map(function(b){ return P(b, {logo: A(b.logo)}); });
+    var CATS = F.cats.map(function(c){ return P(c, {image: A(c.image)}); });
+    var CART = F.cart.map(function(l){ return P(l, {image: A(l.image)}); });
+    var WISH = F.wishlist.map(function(l){ return P(l, {image: A(l.image)}); });
+
+    function fullProduct(p){
+      if (!p) return null;
+      var d = F.details[p.slug] || {};
+      var c = P(p, d);
+      c.image = A(c.image);
+      c.images = (c.images || []).map(function(im){ return P(im, {path: A(im.path)}); });
+      return c;
+    }
+    function key(s){ return String(s == null ? '' : s).replace(/\\s+/g, ' ').trim().toLowerCase(); }
+    function search(params){
+      params = params || {};
+      var items = PRODUCTS.slice();
+      if (params.p_query) { var q = key(params.p_query); items = items.filter(function(p){ return (key(p.name) + ' ' + key(p.brand)).indexOf(q) >= 0; }); }
+      if (params.p_brand) { items = items.filter(function(p){ return BRANDS.some(function(b){ return b.slug === params.p_brand && (b.name === p.brand || b.slug === 'dium' && p.brand === 'دیوم'); }); }); }
+      if (params.p_category) { items = items.filter(function(p){ return (p.categories || []).some(function(c){ return c.slug === params.p_category; }); }); }
+      if (params.p_min_price != null) items = items.filter(function(p){ return p.price >= params.p_min_price; });
+      if (params.p_max_price != null) items = items.filter(function(p){ return p.price <= params.p_max_price; });
+      if (params.p_available === true) items = items.filter(function(p){ return p.available; });
+      if (params.p_discounted === true) items = items.filter(function(p){ return p.compare_at > p.price; });
+      if (params.p_sort === 'price_asc') items.sort(function(a,b){ return a.price - b.price; });
+      else if (params.p_sort === 'price_desc') items.sort(function(a,b){ return b.price - a.price; });
+      else if (params.p_sort === 'best') items.sort(function(a,b){ return b.id.localeCompare(a.id); });
+      var filtered = !!(params.p_query || params.p_brand || params.p_category || params.p_min_price != null || params.p_max_price != null || params.p_available || params.p_discounted);
+      var slice = items.slice(params.p_offset || 0, (params.p_offset || 0) + (params.p_limit || 24));
+      return { total: filtered ? items.length : 30, items: slice };
+    }
+    function brandBySlug(slug){
+      var b = BRANDS.filter(function(x){ return x.slug === slug; })[0];
+      if (!b) return null;
+      var products = PRODUCTS.filter(function(p){ return p.brand === b.name || (b.slug === 'dium'); });
+      return P(b, {products: products});
+    }
+    function categoryBySlug(slug){
+      var c = CATS.filter(function(x){ return x.slug === slug; })[0];
+      if (!c) return null;
+      return P(c, {products: PRODUCTS.filter(function(p){ return (p.categories || []).some(function(k){ return k.slug === slug; }); })});
+    }
+    var RPC = {
+      storefront_home: function(){ return {categories: CATS, brands: BRANDS, products: search({p_limit: 8}).items}; },
+      storefront_catalog: function(){ var s = search({p_limit: 60}); return s.items; },
+      storefront_search: search,
+      storefront_product: function(p){ return fullProduct(PRODUCTS.filter(function(x){ return x.slug === (p && p.p_slug); })[0]); },
+      storefront_brands: function(){ return BRANDS; },
+      storefront_brand: function(p){ return brandBySlug(p && p.p_slug); },
+      storefront_category: function(p){ return categoryBySlug(p && p.p_slug); },
+      storefront_settings: function(){ return F.settings; },
+      storefront_order_summary: function(){ return F.summary; },
+      storefront_order_lookup: function(){ return F.summary; },
+      storefront_check_discount: function(){ return {ok: true, code_id: 'd1', code: 'DIUM10', kind: 'percent', value: 10, amount: 139000}; }
+    };
+    try {
+      var path = location.pathname;
+      if ((path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
+      if (path === '/wishlist' && !localStorage.getItem('dium-shop-wishlist')) localStorage.setItem('dium-shop-wishlist', JSON.stringify(WISH));
+      if (path === '/order/success') sessionStorage.setItem('dium-order-phone', '9121234567');
+    } catch (e) {}
+
+    var realFetch = window.fetch ? window.fetch.bind(window) : null;
+    window.fetch = function(url, opts){
+      try {
+        var u = String(url && url.url || url);
+        var marker = '/rest/v1/rpc/';
+        var at = u.indexOf(marker);
+        if (at >= 0) {
+          var name = u.slice(at + marker.length).split('?')[0];
+          var params = {};
+          try { params = JSON.parse((opts && opts.body) || '{}'); } catch (e2) {}
+          var fn = RPC[name];
+          var data = fn ? fn(params) : null;
+          return Promise.resolve({ ok: true, status: 200, json: function(){ return Promise.resolve(data); } });
+        }
+      } catch (e3) {}
+      return realFetch ? realFetch(url, opts) : Promise.reject(new Error('no fetch'));
+    };
+  })();`;
+}
+
+const STOREFRONT_PAGES = [
+  { key: 'home', path: '/', wait: '#home-grid .shop-card' },
+  { key: 'shop', path: '/shop', wait: '#shop-grid .shop-card' },
+  { key: 'product', path: '/product/serum-vitamin-c', wait: '#pdp-buy' },
+  { key: 'brand', path: '/brand/dium', wait: '#brand-grid .shop-card' },
+  { key: 'category', path: '/category/skincare', wait: '#category-grid .shop-card' },
+  { key: 'brands', path: '/brands', wait: '.shop-brand-card' },
+  { key: 'cart', path: '/cart', wait: '#cart-summary' },
+  { key: 'wishlist', path: '/wishlist', wait: '#wishlist-root .shop-card' },
+  { key: 'checkout', path: '/checkout', wait: '#co-step' },
+  { key: 'order', path: '/order', wait: '#or-lookup' },
+  { key: 'success', path: '/order/success?code=DM-8F3K2', wait: '#su-copy' }
+];
+function storefrontPreset(prefix) {
+  const shots = [];
+  for (const pg of STOREFRONT_PAGES) {
+    shots.push({ name: prefix + '/390-' + pg.key, path: pg.path, w: 390, h: 844, wait: pg.wait });
+    shots.push({ name: prefix + '/1280-' + pg.key, path: pg.path, w: 1280, h: 800, wait: pg.wait });
+  }
+  return shots;
+}
+
+PRESETS.storefront = storefrontPreset('storefront');
+PRESETS['storefront-baseline'] = storefrontPreset('storefront-baseline');
+
 const preset = process.argv[2] || 'kit';
 const SHOTS = PRESETS[preset];
 if (!SHOTS) { console.error('unknown preset: ' + preset); process.exit(1); }
@@ -202,6 +432,10 @@ if (preset === 'app') {
 if (preset === 'track') {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: trackMockSource() });
 }
+if (preset.startsWith('storefront')) {
+  /* Harness-only RPC fixtures — no mock code lives in site/. */
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: storefrontMockSource() });
+}
 
 const saved = [];
 for (const shot of SHOTS) {
@@ -214,6 +448,7 @@ for (const shot of SHOTS) {
   if (shot.glass) await evalJS(`document.documentElement.setAttribute('data-glass',${JSON.stringify(shot.glass)})`);
   if (shot.sim) await evalJS(`document.documentElement.setAttribute('data-sim',${JSON.stringify(shot.sim)})`);
   if (shot.eval) await evalJS(shot.eval);
+  if (shot.wait) await waitFor(`!!document.querySelector(${JSON.stringify(shot.wait)})`, 8000);
   await delay(600);
   /* full-page capture mis-positions fixed chrome (top bar/sidebar) on some
      desktop screens, so desktop shots capture the real viewport instead. */
