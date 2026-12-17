@@ -1926,14 +1926,77 @@
     function editBrandStorefront(b) {
       DB.brandStorefront(b.id).then(function (row) {
         var current = row || {};
-        UI.prompt({ title: 'نشانی برند (slug)', label: 'حروف انگلیسی کوچک، عدد و خط تیره', value: current.slug || '' }).then(function (slug) {
-          if (slug == null) return;
-          UI.prompt({ title: 'توضیح برند', label: 'توضیح کوتاه برای صفحه برند', value: current.description || '' }).then(function (desc) {
-            if (desc == null) return;
-            DB.saveBrandStorefront(b.id, { slug: slug.trim().toLowerCase(), description: desc.trim() })
-              .then(function () { UI.toast('اطلاعات فروشگاه برند ذخیره شد', 'ok'); })
-              .catch(function (e) { UI.toast(UI.errMessage(e), 'err'); });
-          });
+        var slugI = input({ value: current.slug || '', placeholder: 'charlotte-tilbury', dir: 'ltr' });
+        var descI = E('textarea', { class: 'field__input', rows: 3, placeholder: 'توضیح کوتاه برای صفحه برند' });
+        descI.value = current.description || '';
+        var logo = { file: null, remove: false, url: current.logo_path ? DB.mediaUrl(current.logo_path) : '' };
+        var logoInput = E('input', { type: 'file', accept: 'image/*', hidden: true });
+        var logoPreview = E('img', { class: 'thumb', alt: '', style: 'width:96px;height:96px;object-fit:contain;background:var(--surface-inset)' });
+        var logoPlaceholder = E('span', { class: 'thumb thumb--placeholder', style: 'width:96px;height:96px', text: (b.name || '?').trim().charAt(0) || '?' });
+        var removeLogoBtn = btn('حذف عکس', { icon: 'trash', cls: 'btn--quiet btn--sm' });
+        function paintLogo() {
+          var has = !!logo.url && !logo.remove;
+          logoPreview.style.display = has ? '' : 'none';
+          logoPlaceholder.style.display = has ? 'none' : '';
+          if (has) logoPreview.src = logo.url; else logoPreview.removeAttribute('src');
+          removeLogoBtn.hidden = !has;
+        }
+        paintLogo();
+        logoInput.addEventListener('change', function () {
+          var file = logoInput.files && logoInput.files[0];
+          if (!file) return;
+          logo.file = file; logo.remove = false; logo.url = URL.createObjectURL(file);
+          logoInput.value = '';
+          paintLogo();
+        });
+        removeLogoBtn.addEventListener('click', function () {
+          logo.file = null; logo.remove = true; logo.url = '';
+          paintLogo();
+        });
+        var body = E('div', { class: 'stack' },
+          UI.field('نشانی برند (slug)', slugI, 'حروف انگلیسی کوچک، عدد و خط تیره'),
+          UI.field('توضیح برند', descI, 'توضیح کوتاه برای صفحه برند'),
+          E('div', { class: 'field' },
+            E('label', { class: 'field__label', text: 'لوگوی برند' }),
+            E('div', { class: 'cluster', style: 'gap:12px;align-items:center' },
+              logoPreview, logoPlaceholder,
+              E('div', { class: 'stack', style: 'gap:6px' },
+                E('div', { class: 'cluster' },
+                  btn('انتخاب عکس', { icon: 'image', cls: 'btn--secondary btn--sm', onClick: function () { logoInput.click(); } }),
+                  removeLogoBtn),
+                E('span', { class: 'field__hint', text: 'ترجیحاً مربعی با پس‌زمینه شفاف یا روشن. عکس فشرده می‌شود.' }))),
+            logoInput));
+        UI.sheet({
+          title: 'صفحه فروشگاه برند',
+          body: body,
+          actions: [
+            { label: 'انصراف', value: null },
+            { label: 'ذخیره', cls: 'btn--primary', onClick: function (close, button) {
+              var slug = slugI.value.trim().toLowerCase();
+              return (async function () {
+                button.disabled = true;
+                var old = button.textContent;
+                button.textContent = 'در حال ذخیره…';
+                try {
+                  var logoPath = current.logo_path || '';
+                  if (logo.remove) logoPath = '';
+                  if (logo.file) logoPath = await DB.uploadProductMedia(logo.file);
+                  await DB.saveBrandStorefront(b.id, {
+                    slug: slug,
+                    description: descI.value.trim(),
+                    logo_path: logoPath,
+                    banner_path: current.banner_path || ''
+                  });
+                  UI.toast('اطلاعات فروشگاه برند ذخیره شد', 'ok');
+                  close(true);
+                } catch (e) {
+                  button.disabled = false;
+                  button.textContent = old;
+                  throw e;
+                }
+              })();
+            } }
+          ]
         });
       }).catch(function (e) { UI.toast(UI.errMessage(e), 'err'); });
     }
