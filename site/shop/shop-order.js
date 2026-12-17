@@ -17,6 +17,9 @@
   };
   function paymentLabel(status) { return PAY[status] || status; }
 
+  var CARD_IMAGE = '/assets/payment/bank-card.webp';
+  var CARD_IMAGE_FALLBACK_NUMBER = '6219 8619 3403 6558';
+
   function normalizeCode(v) {
     return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   }
@@ -91,12 +94,50 @@
       });
     }
 
-    function copyText(value, message) {
-      try {
-        if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
-          root.navigator.clipboard.writeText(value).then(function () { root.ShopUI.toast(message); });
-        } else { root.ShopUI.toast(value); }
-      } catch (e) { root.ShopUI.toast(value); }
+    function copyText(value, message, feedbackEl) {
+      var text = String(value == null ? '' : value);
+      function done(ok) {
+        if (!ok) {
+          root.ShopUI.toast('کپی خودکار ممکن نشد؛ شماره موردنظر را دستی بردارید.');
+          return;
+        }
+        root.ShopUI.toast(message);
+        if (!feedbackEl) return;
+        var label = feedbackEl.querySelector('.shop-bank-card__label');
+        var original = label ? (label.getAttribute('data-copy-label') || label.textContent) : '';
+        if (label) {
+          label.setAttribute('data-copy-label', original);
+          label.textContent = 'شماره کارت کپی شد';
+        }
+        feedbackEl.classList.add('is-copied');
+        clearTimeout(feedbackEl._copyTimer);
+        feedbackEl._copyTimer = setTimeout(function () {
+          feedbackEl.classList.remove('is-copied');
+          if (label) label.textContent = original;
+        }, 2000);
+      }
+      function fallback() {
+        try {
+          var ta = doc.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          ta.style.opacity = '0';
+          doc.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          try { ta.setSelectionRange(0, text.length); } catch (e2) {}
+          var ok = doc.execCommand && doc.execCommand('copy');
+          doc.body.removeChild(ta);
+          done(!!ok);
+        } catch (e) { done(false); }
+      }
+      if (root.navigator.clipboard && root.navigator.clipboard.writeText) {
+        root.navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+      } else {
+        fallback();
+      }
     }
 
     function timelineHtml(s) {
@@ -144,6 +185,7 @@
       var s = state.summary;
       var canSubmit = s.payment_status === 'unpaid' || s.payment_status === 'rejected';
       var card = state.settings;
+      var cardNumber = String(card.card_number || CARD_IMAGE_FALLBACK_NUMBER || '').trim();
       var tone = s.payment_status === 'confirmed' ? 'shop-pill--ok'
         : (s.payment_status === 'awaiting_review' ? 'shop-pill--warn'
         : (s.payment_status === 'rejected' || s.payment_status === 'expired' ? 'shop-pill--out' : 'shop-pill--info'));
@@ -169,11 +211,15 @@
           '<div class="shop-cart__row"><span>هزینه ارسال</span><b>' + esc(root.ShopUI.price(s.shipping_fee)) + '</b></div>' +
           '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(s.total)) + '</b></div>' +
           '<div class="shop-pay-note"><p>مبلغ را به کارت زیر واریز کنید و سپس رسید را ثبت کنید:</p>' +
-            (card.bank_name ? '<p><b>' + esc(card.bank_name) + '</b>' + (card.card_holder ? ' — ' + esc(card.card_holder) : '') + '</p>' : '') +
-            (card.card_number
-              ? '<div class="shop-copy-row"><span><b>شماره کارت:</b> <span class="ltr">' + esc(card.card_number) + '</span></span>' +
-                '<button type="button" class="btn btn--secondary btn--sm" id="su-copy-card">' + root.ShopIcons.svg('copy') + ' کپی شماره کارت</button></div>'
-              : '<p class="field__hint">اطلاعات کارت هنوز ثبت نشده است.</p>') +
+            (card.bank_name ? '<p><b>' + esc(card.bank_name) + '</b></p>' : '') +
+            '<button type="button" class="shop-bank-card" id="su-copy-card" ' +
+              'aria-label="کپی شماره کارت ' + esc(cardNumber) + '">' +
+              '<img class="shop-bank-card__img" src="' + CARD_IMAGE + '" ' +
+                'alt="تصویر کارت بانکی' + (card.card_holder ? ' به نام ' + esc(card.card_holder) : '') +
+                ' — شماره کارت ' + esc(cardNumber) + '" width="1586" height="992" loading="lazy" decoding="async" draggable="false">' +
+              '<span class="shop-bank-card__hint">' + root.ShopIcons.svg('copy') +
+                ' <span class="shop-bank-card__label">برای کپی شماره کارت، روی تصویر بزنید</span></span>' +
+            '</button>' +
           '</div>' +
           (canSubmit
             ? '<div class="field"><label class="field__label" for="su-receipt">متن رسید (شماره پیگیری / ۴ رقم آخر کارت)</label>' +
@@ -195,7 +241,14 @@
       var copy = $('#su-copy');
       if (copy) copy.addEventListener('click', function () { copyText(s.public_code, 'کد کپی شد'); });
       var copyCard = $('#su-copy-card');
-      if (copyCard) copyCard.addEventListener('click', function () { copyText(card.card_number, 'شماره کارت کپی شد'); });
+      if (copyCard) {
+        copyCard.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          copyText(cardNumber, 'شماره کارت کپی شد', copyCard);
+        });
+        var cardImg = copyCard.querySelector('.shop-bank-card__img');
+        if (cardImg) cardImg.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
+      }
       var fileInput = $('#su-receipt-file');
       if (fileInput) fileInput.addEventListener('change', function () {
         var f = fileInput.files && fileInput.files[0];

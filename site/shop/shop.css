@@ -1405,6 +1405,56 @@
   }
   .shop-pay-note p { margin: 0; }
   .shop-card-info { font-variant-numeric: tabular-nums; }
+  .shop-bank-card {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 460px;
+    margin: var(--s-2) auto 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-card);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  .shop-bank-card:active { transform: scale(.985); }
+  .shop-bank-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .shop-bank-card__img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: var(--r-card);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    box-shadow: 0 6px 18px rgba(51, 37, 27, .18);
+  }
+  .shop-bank-card__hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-block-start: var(--s-2);
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--shop-surface-inset);
+    color: var(--text-muted);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+  .shop-bank-card__hint svg { inline-size: 15px; block-size: 15px; flex: none; }
+  .shop-bank-card.is-copied .shop-bank-card__hint {
+    border-color: var(--success);
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+    color: var(--success-text);
+  }
   .shop-terms { align-items: flex-start; }
   .shop-discount { display: grid; gap: var(--s-2); margin-block: var(--s-4); }
   .shop-discount__row { display: flex; gap: var(--s-2); align-items: stretch; }

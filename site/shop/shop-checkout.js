@@ -53,7 +53,7 @@
   function shipping() { return Number(state.settings.post_fee) || 0; }
 
   function stepsHtml() {
-    return '<ol class="shop-steps">' + ['اطلاعات', 'پرداخت', 'تأیید'].map(function (s, i) {
+    return '<ol class="shop-steps">' + ['اطلاعات', 'بررسی و تأیید'].map(function (s, i) {
       var n = i + 1;
       return '<li class="shop-step' + (state.step === n ? ' is-active' : '') + (state.step > n ? ' is-done' : '') + '">' + esc(s) + '</li>';
     }).join('') + '</ol>';
@@ -141,25 +141,11 @@
   }
 
   function step2Html() {
-    var s = state.settings;
-    var card = s.card_number ? ('<p class="shop-card-info"><b>شماره کارت:</b> <span class="ltr">' + esc(s.card_number) + '</span></p>') : '<p class="field__hint">اطلاعات کارت هنوز توسط فروشگاه ثبت نشده است.</p>';
-    return '<section class="shop-form card"><h2>۲. ارسال و پرداخت</h2>' +
+    return '<section class="shop-form card"><h2>۲. بررسی و تأیید سفارش</h2>' +
       '<p>روش ارسال: <b>پست</b> — هزینه ' + esc(root.ShopUI.price(shipping())) + '</p>' +
-      '<div class="shop-pay-note">' +
-        '<p>پرداخت به‌صورت <b>کارت به کارت</b> است. مبلغ را به کارت زیر واریز کنید و سپس رسید را ثبت کنید.</p>' +
-        (s.bank_name ? '<p><b>' + esc(s.bank_name) + '</b>' + (s.card_holder ? ' — ' + esc(s.card_holder) : '') + '</p>' : '') +
-        card +
-      '</div>' +
-      '<div class="shop-form__actions"><button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
-      '<button type="button" class="btn btn--primary btn--lg" id="co-next">مرحله بعد</button></div>' +
-    '</section>';
-  }
-
-  function step3Html() {
-    return '<section class="shop-form card"><h2>۳. تأیید سفارش</h2>' +
       itemsHtml() + summaryHtml() + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
-      '<p class="field__hint">پس از ثبت، ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
+      '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-form__actions"><button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
       '<button type="button" class="btn btn--primary btn--lg" id="co-place">ثبت سفارش</button></div>' +
     '</section>';
@@ -177,7 +163,7 @@
       '<div class="shop-checkout-layout"><div id="co-step"></div>' +
         '<aside class="shop-checkout-aside" aria-label="خلاصه سفارش">' + summaryHtml() + '</aside></div>';
     var box = $('#co-step');
-    box.innerHTML = state.step === 1 ? step1Html() : (state.step === 2 ? step2Html() : step3Html());
+    box.innerHTML = state.step === 1 ? step1Html() : step2Html();
     wire();
   }
 
@@ -215,7 +201,7 @@
         state.data = d;
         saveData();
       }
-      state.step = Math.min(3, state.step + 1); render();
+      state.step = Math.min(2, state.step + 1); render();
     });
     var apply = $('#co-discount-apply');
     if (apply) apply.addEventListener('click', function () {
