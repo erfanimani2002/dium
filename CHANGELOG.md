@@ -1,3 +1,14 @@
+## storefront category fix (unreleased) / 2026-12-17 — saving a product with no primary category
+
+- Fixed `public.set_product_categories`: the insert built `is_primary` with
+  `(x = p_primary)`, which is `NULL` when no «دسته اصلی» is chosen, so every save of
+  a product that had categories but no primary failed with
+  `null value in column "is_primary" ... violates not-null constraint`. The comparison
+  is now null-safe (`coalesce(x = p_primary, false)`).
+- `migrations/011_fix_set_product_categories_primary.sql` (+ `_down`) ships the fix for
+  live databases; `setup.sql` (section 13) carries the corrected body for fresh installs,
+  and `tests/storefront_admin.sql` now asserts a null-primary save succeeds.
+
 ## storefront UI redesign (unreleased) / 2026-12-16 — Liquid Glass storefront
 
 - The public storefront (all 11 shells: `/`, `/shop`, `/product/:slug`, `/brand/:slug`,

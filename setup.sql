@@ -3628,7 +3628,7 @@ begin
   delete from public.product_categories where product_id = p_product_id;
   if coalesce(array_length(v_ids, 1), 0) > 0 then
     insert into public.product_categories (product_id, category_id, is_primary)
-    select p_product_id, x, (x = p_primary) from unnest(v_ids) as x;
+    select p_product_id, x, coalesce(x = p_primary, false) from unnest(v_ids) as x;
   end if;
   perform public.audit_write('product_categories', p_product_id::text, 'set', null,
     jsonb_build_object('ids', to_jsonb(v_ids), 'primary', p_primary));

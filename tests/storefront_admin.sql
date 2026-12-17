@@ -27,6 +27,20 @@ begin
 
   c := public.save_category(null, 'مراقبت', 'skin-admin', '', '', 1, true, '', '');
   perform public.set_product_categories(p, array[c], c);
+  if (select count(*) from public.product_categories where product_id = p and is_primary) <> 1 then
+    raise exception 'primary category flag not set';
+  end if;
+
+  -- regression: saving with NO primary (p_primary is null) must not raise
+  -- 'null value in column "is_primary" ... violates not-null constraint'
+  perform public.set_product_categories(p, array[c], null);
+  if exists (select 1 from public.product_categories where product_id = p and is_primary) then
+    raise exception 'a null primary left an is_primary row';
+  end if;
+  if (select count(*) from public.product_categories where product_id = p) <> 1 then
+    raise exception 'category assignment lost with a null primary';
+  end if;
+  perform public.set_product_categories(p, array[c], c);
 
   -- the public detail now carries the admin data
   o := public.storefront_product('cream-admin');
