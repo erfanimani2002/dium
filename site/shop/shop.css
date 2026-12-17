@@ -73,9 +73,12 @@
     z-index: var(--z-content);
     animation: shop-fade var(--dur) var(--ease);
   }
+  /* Opacity only: a transform here would make .shop-main a containing block for
+     position:fixed descendants (the checkout action bar, the PDP buy bar), which
+     iOS/Safari then scrolls with the page instead of pinning to the viewport. */
   @keyframes shop-fade {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   .shop-container {
     inline-size: min(var(--shop-max), 100%);
@@ -468,7 +471,11 @@
   /* footer */
   .shop-footer {
     position: relative;
-    z-index: var(--z-content);
+    /* Below .shop-main (which is --z-content): the footer must never paint over
+       the page's own fixed/sticky UI — e.g. the checkout «مرحله بعد» bar, the
+       PDP buy bar or the cart summary. Same level as the ambient layer and later
+       in the DOM, so it still covers the ambient blobs. */
+    z-index: 0;
     margin-block-start: var(--s-14);
     border-block-start: 1px solid var(--line);
     background: var(--surface);
@@ -1386,7 +1393,7 @@
       border: 1px solid var(--line);
       box-shadow: var(--shadow-pop);
     }
-    body[data-shop-page="checkout"] .shop-form { padding-block-end: 96px; }
+    body[data-shop-page="checkout"] .shop-form { padding-block-end: calc(96px + env(safe-area-inset-bottom)); }
   }
   .shop-pay-note {
     display: grid;

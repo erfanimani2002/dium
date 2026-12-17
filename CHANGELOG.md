@@ -1,3 +1,19 @@
+## storefront checkout stacking fix (unreleased) / 2026-12-17 — bottom bars painted under the footer
+
+- Fixed a stacking-context bug on the storefront: `.shop-main` and `.shop-footer`
+  both used `--z-content` (1), so the later footer painted over the whole `main`
+  subtree — including its `position: fixed` UI (the phone checkout «مرحله بعد» bar,
+  the PDP buy bar, the cart summary). The footer now stacks at `0` (below `main`,
+  above the ambient layer by DOM order).
+- Removed the `transform` from the `shop-fade` keyframe so `.shop-main` is never a
+  containing block for `position: fixed` descendants (iOS/Safari would otherwise
+  scroll the fixed bar with the page).
+- The checkout form's bottom clearance now includes `env(safe-area-inset-bottom)`,
+  matching the fixed action bar's safe-area offset on notched iPhones.
+- Added `tests/storefront-stacking.test.js` (static guard for the stacking contract,
+  the transform-free fade, the fixed safe-area checkout bar and the hidden tab bar on
+  `/checkout`) and bumped the SW cache to `dium-v18`.
+
 ## storefront category fix (unreleased) / 2026-12-17 — saving a product with no primary category
 
 - Fixed `public.set_product_categories`: the insert built `is_primary` with
