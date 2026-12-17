@@ -4,7 +4,7 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 
 do $$
 declare
-  b uuid; p uuid; p_hidden uuid; p_arch uuid; v uuid; c uuid;
+  b uuid; p uuid; p_hidden uuid; p_arch uuid; v uuid; c uuid; b2 uuid; p2 uuid;
   o jsonb; n int; v_err text;
 begin
   insert into public.brands (name, name_key) values ('برند تست', 'برندتست') returning id into b;
@@ -102,6 +102,29 @@ begin
   o := public.storefront_settings();
   if o is null or (o->>'post_fee') !~ '^[0-9]+$' then
     raise exception 'storefront_settings post_fee invalid: %', o;
+  end if;
+
+  -- a brand added in the manager (no brand_storefront row) still appears,
+  -- with a derived slug and working brand page/search filter ---------------
+  insert into public.brands (name, name_key) values ('Auto Brand', 'autobrand') returning id into b2;
+  insert into public.products (name, brand_id, sale_price, stock, available)
+    values ('محصول خودکار', b2, 200000, 5, true) returning id into p2;
+  insert into public.product_storefront (product_id, slug, storefront_visible)
+    values (p2, 'auto-product', true);
+  o := public.storefront_brands();
+  if jsonb_array_length(o) <> 2 then
+    raise exception 'brands without a storefront row must be listed: %', o;
+  end if;
+  if not exists (select 1 from jsonb_array_elements(o) e where e->>'slug' = 'auto-brand') then
+    raise exception 'derived brand slug missing: %', o;
+  end if;
+  o := public.storefront_brand('auto-brand');
+  if o is null or (o->>'name') <> 'Auto Brand' then
+    raise exception 'derived brand page failed: %', o;
+  end if;
+  o := public.storefront_search(null, 'auto-brand', null, null, null, null, null, 'newest', 24, 0);
+  if (o->>'total')::int <> 1 then
+    raise exception 'derived brand filter failed: %', o->>'total';
   end if;
 
   -- an archived brand hides its products ------------------------------------

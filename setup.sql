@@ -3170,6 +3170,40 @@ create unique index if not exists brand_storefront_slug_key
   on public.brand_storefront (lower(slug)) where slug is not null;
 alter table public.brand_storefront enable row level security;
 
+create or replace function public.brand_auto_slug(p_id uuid, p_name text)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_base text; v_key text;
+begin
+  v_base := left(regexp_replace(regexp_replace(lower(btrim(coalesce(p_name, ''))),
+    '[^a-z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g'), 60);
+  if v_base = '' then
+    return 'brand-' || substr(replace(p_id::text, '-', ''), 1, 8);
+  end if;
+  select name_key into v_key from public.brands where id = p_id;
+  if exists (select 1 from public.brand_storefront s
+              where s.brand_id <> p_id
+                and lower(btrim(coalesce(s.slug, ''))) = v_base)
+     or exists (select 1 from public.brands b
+                 where b.id <> p_id and not b.archived
+                   and left(regexp_replace(regexp_replace(lower(btrim(coalesce(b.name, ''))),
+                     '[^a-z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g'), 60) = v_base
+                   and (coalesce(b.name_key, '') < coalesce(v_key, '')
+                        or (coalesce(b.name_key, '') = coalesce(v_key, '') and b.id < p_id))) then
+    return v_base || '-' || substr(replace(p_id::text, '-', ''), 1, 6);
+  end if;
+  return v_base;
+end;
+$$;
+
+create or replace function public.brand_effective_slug(p_id uuid, p_name text, p_slug text)
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce(nullif(lower(btrim(coalesce(p_slug, ''))), ''),
+                  public.brand_auto_slug(p_id, p_name));
+$$;
+
+revoke all on function public.brand_auto_slug(uuid, text) from public, anon, authenticated, service_role;
+revoke all on function public.brand_effective_slug(uuid, text, text) from public, anon, authenticated, service_role;
+
 -- ------------------------------------- 6. variant swatches (nullable columns)
 alter table public.product_variants add column if not exists swatch_color text;
 alter table public.product_variants add column if not exists swatch_image_path text;
@@ -3287,21 +3321,23 @@ $$;
 create or replace function public.storefront_brands()
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-           'id', b.id, 'name', b.name, 'slug', bs.slug,
-           'logo', bs.logo_path, 'description', bs.description)
+           'id', b.id, 'name', b.name,
+           'slug', public.brand_effective_slug(b.id, b.name, bs.slug),
+           'logo', coalesce(bs.logo_path, ''), 'description', coalesce(bs.description, ''))
            order by b.name), '[]'::jsonb)
     from public.brands b
-    join public.brand_storefront bs on bs.brand_id = b.id
+    left join public.brand_storefront bs on bs.brand_id = b.id
    where not b.archived
-     and bs.slug is not null
      and exists (select 1 from public.storefront_visible_products v where v.brand_id = b.id);
 $$;
 
 create or replace function public.storefront_brand(p_slug text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'id', b.id, 'name', b.name, 'slug', bs.slug,
-    'logo', bs.logo_path, 'banner', bs.banner_path, 'description', bs.description,
+    'id', b.id, 'name', b.name,
+    'slug', public.brand_effective_slug(b.id, b.name, bs.slug),
+    'logo', coalesce(bs.logo_path, ''), 'banner', coalesce(bs.banner_path, ''),
+    'description', coalesce(bs.description, ''),
     'products', (select coalesce(jsonb_agg(jsonb_build_object(
                     'id', v.id, 'slug', v.slug, 'name', v.name, 'brand', v.brand,
                     'price', v.price, 'compare_at', v.compare_at_price,
@@ -3310,8 +3346,8 @@ returns jsonb language sql stable security definer set search_path = public as $
                     order by v.sort_order, v.created_at desc), '[]'::jsonb)
                    from public.storefront_visible_products v where v.brand_id = b.id))
     from public.brands b
-    join public.brand_storefront bs on bs.brand_id = b.id
-   where lower(bs.slug) = lower(trim(coalesce(p_slug, '')))
+    left join public.brand_storefront bs on bs.brand_id = b.id
+   where lower(public.brand_effective_slug(b.id, b.name, bs.slug)) = lower(trim(coalesce(p_slug, '')))
      and not b.archived
    limit 1;
 $$;
@@ -3691,8 +3727,10 @@ create or replace function public.storefront_search(
                and (i->>'product_id')::uuid = v.id) as sales_qty
       from public.storefront_visible_products v
      where (p_brand is null or p_brand = '' or exists (
-              select 1 from public.brand_storefront bs
-               where bs.brand_id = v.brand_id and lower(bs.slug) = lower(p_brand)))
+              select 1 from public.brands b
+              left join public.brand_storefront bs on bs.brand_id = b.id
+               where b.id = v.brand_id
+                 and lower(public.brand_effective_slug(b.id, b.name, bs.slug)) = lower(btrim(p_brand))))
        and (p_category is null or p_category = '' or exists (
               select 1 from public.product_categories pc
                 join public.categories c on c.id = pc.category_id
