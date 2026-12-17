@@ -41,6 +41,7 @@
               '</div>' +
               '<button type="button" class="btn btn--primary btn--lg grow" id="pdp-add">افزودن به سبد</button>' +
             '</div>' +
+            '<span class="shop-pdp__stock" id="pdp-stock-note" aria-live="polite"></span>' +
             '<span class="sr-only" id="pdp-qty-live" aria-live="polite"></span>' +
             '<div class="shop-pdp__actions">' +
               '<button type="button" class="btn btn--quiet btn--sm" id="pdp-share">' + root.ShopIcons.svg('share') + ' اشتراک‌گذاری</button>' +
@@ -67,6 +68,23 @@
 
     function variantPrice() { return selected ? selected.price : p.price; }
     function available() { return selected ? selected.available : p.available; }
+    function stockOf() {
+      var s = selected ? selected.stock : p.stock;
+      if (s === null || s === undefined || s === '') return null;
+      var n = Number(s);
+      return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+    }
+    function maxQty() {
+      var s = stockOf();
+      return s === null ? 99 : Math.max(1, Math.min(99, s));
+    }
+    function paintQty() {
+      var plus = $('#pdp-plus'), minus = $('#pdp-minus'), note = $('#pdp-stock-note');
+      var m = maxQty(), s = stockOf();
+      if (plus) plus.disabled = !available() || qty >= m;
+      if (minus) minus.disabled = qty <= 1;
+      if (note) note.textContent = available() && s !== null ? ('موجودی: ' + root.ShopI18n.faNum(s) + ' عدد') : '';
+    }
     function paintPrice() {
       var price = variantPrice();
       var compare = p.compare_at && p.compare_at > price
@@ -79,20 +97,26 @@
       var add = $('#pdp-add'), sadd = $('#pdp-sticky-add');
       if (add) add.disabled = !available();
       if (sadd) sadd.disabled = !available();
+      paintQty();
     }
 
-    root.ShopUI.variants(p, $('#pdp-variants'), function (v) { selected = v; paintPrice(); });
+    root.ShopUI.variants(p, $('#pdp-variants'), function (v) {
+      selected = v;
+      if (qty > maxQty()) setQty(maxQty());
+      paintPrice();
+    });
     paintPrice();
 
     function readQty() {
       var n = Number(root.ShopI18n.toEnDigits(qtyInput.value));
-      return Math.max(1, Math.min(99, isFinite(n) && n > 0 ? Math.floor(n) : 1));
+      return Math.max(1, Math.min(maxQty(), isFinite(n) && n > 0 ? Math.floor(n) : 1));
     }
     function setQty(n) {
-      qty = Math.max(1, Math.min(99, Math.floor(n) || 1));
+      qty = Math.max(1, Math.min(maxQty(), Math.floor(n) || 1));
       qtyInput.value = root.ShopI18n.faNum(qty);
       var live = $('#pdp-qty-live');
       if (live) live.textContent = 'تعداد: ' + root.ShopI18n.faNum(qty);
+      paintQty();
     }
     setQty(1);
     $('#pdp-minus').addEventListener('click', function () { setQty(qty - 1); });
@@ -102,6 +126,17 @@
     function add() {
       if ((p.variants || []).length && !selected) { root.ShopUI.toast('ابتدا نوع محصول را انتخاب کنید.'); return; }
       if (!available()) { root.ShopUI.toast('این محصول موجود نیست.'); return; }
+      var stock = stockOf(), max = maxQty(), requested = readQty();
+      var existing = root.ShopCart.read().filter(function (x) {
+        return x.product_id === p.id && (x.variant_id || null) === (selected ? selected.id : null);
+      })[0];
+      var have = existing ? (Number(existing.qty) || 0) : 0;
+      if (stock !== null && have >= max) {
+        root.ShopUI.toast('حداکثر موجودی در سبد خرید است.');
+        return;
+      }
+      var qtyToAdd = requested;
+      if (stock !== null && have + qtyToAdd > max) qtyToAdd = Math.max(1, max - have);
       root.ShopCart.add({
         product_id: p.id,
         variant_id: selected ? selected.id : null,
@@ -110,9 +145,10 @@
         variant_name: selected ? selected.name : '',
         price: variantPrice(),
         image: p.image,
-        qty: readQty()
+        qty: qtyToAdd,
+        max: max
       });
-      root.ShopUI.toast('به سبد خرید اضافه شد.');
+      root.ShopUI.toast(qtyToAdd < requested ? 'تعداد به موجودی محدود شد.' : 'به سبد خرید اضافه شد.');
     }
     $('#pdp-add').addEventListener('click', add);
     $('#pdp-sticky-add').addEventListener('click', add);

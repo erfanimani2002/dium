@@ -10,12 +10,23 @@
     return '<header class="shop-page-head shop-page-head--catalog"><div><h1>سبد خرید</h1></div></header>';
   }
 
+  function stockLimit(l) {
+    var s = l && l._stock;
+    if (s === null || s === undefined || s === '') return null;
+    var n = Number(s);
+    return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+  }
+
   function lineHtml(l, i) {
     var bad = !!l._invalid || l._available === false;
+    var max = stockLimit(l);
+    var atMax = max !== null && max > 0 && (Number(l.qty) || 0) >= max;
     var img = l.image ? '<img src="' + esc(root.ShopDB.photoUrl(l.image)) + '" alt="" width="88" height="88">' : '';
     var notes = '';
     if (l._invalid) notes += '<span class="shop-cart__note shop-cart__note--bad">' + esc(l._invalid) + '</span>';
     else if (l._available === false) notes += '<span class="shop-cart__note shop-cart__note--bad">این محصول موجود نیست</span>';
+    if (l._clamped) notes += '<span class="shop-cart__note">تعداد به موجودی محدود شد.</span>';
+    if (atMax) notes += '<span class="shop-cart__note">حداکثر موجودی: ' + esc(root.ShopUI.fa(max)) + ' عدد</span>';
     if (l._changed) notes += '<span class="shop-cart__note">قیمت به‌روزرسانی شد.</span>';
     return '<div class="shop-cart__line' + (bad ? ' is-bad' : '') + '" data-line="' + i + '">' + img +
       '<div class="shop-cart__body">' +
@@ -26,7 +37,7 @@
       '<div class="shop-cart__qty">' +
         '<button type="button" data-cart-minus="' + i + '" aria-label="کمتر">−</button>' +
         '<span>' + root.ShopUI.fa(l.qty) + '</span>' +
-        '<button type="button" data-cart-plus="' + i + '" aria-label="بیشتر">+</button>' +
+        '<button type="button" data-cart-plus="' + i + '" aria-label="بیشتر"' + (atMax ? ' disabled' : '') + '>+</button>' +
       '</div>' +
       '<div class="shop-cart__line-total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
       '<button type="button" class="shop-cart__remove" data-cart-remove="' + i + '" aria-label="حذف">×</button>' +
@@ -88,7 +99,14 @@
     Array.prototype.forEach.call(host.querySelectorAll('[data-cart-plus]'), function (b) {
       b.addEventListener('click', function () {
         var l = current[Number(b.getAttribute('data-cart-plus'))];
-        if (l) root.ShopCart.setQty(l.product_id, l.variant_id, l.qty + 1);
+        if (l) {
+          var max = stockLimit(l);
+          if (max !== null && (Number(l.qty) || 0) >= max) {
+            root.ShopUI.toast('بیشتر از موجودی قابل انتخاب نیست.');
+            return;
+          }
+          root.ShopCart.setQty(l.product_id, l.variant_id, l.qty + 1, max);
+        }
         load();
       });
     });
@@ -113,18 +131,33 @@
       var out = [], changed = false;
       results.forEach(function (r) {
         var l = r.l, p = r.p;
-        if (!p) { l._invalid = 'محصول دیگر در فروشگاه نیست'; out.push(l); return; }
+        l._invalid = null;
+        l._changed = false;
+        l._clamped = false;
+        if (!p) { l._invalid = 'محصول دیگر در فروشگاه نیست'; l._stock = null; out.push(l); return; }
         var v = null;
         if (l.variant_id) {
           v = (p.variants || []).filter(function (x) { return x.id === l.variant_id; })[0];
         }
-        if (l.variant_id && !v) { l._invalid = 'نوع انتخاب‌شده حذف شده است'; out.push(l); return; }
+        if (l.variant_id && !v) { l._invalid = 'نوع انتخاب‌شده حذف شده است'; l._stock = null; out.push(l); return; }
         var price = v ? v.price : p.price;
         if (Number(price) !== Number(l.price)) { l.price = price; l._changed = true; changed = true; }
         l.name = p.name;
         l.image = p.image;
         l.slug = p.slug;
         l._available = v ? v.available : p.available;
+        var stockRaw = v ? v.stock : p.stock;
+        if (stockRaw === null || stockRaw === undefined || stockRaw === '') {
+          l._stock = null;
+        } else {
+          var stockNum = Number(stockRaw);
+          l._stock = isFinite(stockNum) ? Math.max(0, Math.floor(stockNum)) : null;
+        }
+        if (l._stock !== null && l._stock > 0 && (Number(l.qty) || 0) > l._stock) {
+          l.qty = l._stock;
+          l._clamped = true;
+          changed = true;
+        }
         out.push(l);
       });
       if (changed) {

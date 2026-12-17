@@ -1025,8 +1025,9 @@
   .shop-pdp__price { display: flex; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
   .shop-pdp__price b { font-size: var(--fs-title); font-variant-numeric: tabular-nums; }
   .shop-pdp__short { margin: 0; color: var(--text-muted); line-height: var(--lh-body); }
-  .shop-pdp__buy { display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; }
-  .shop-pdp__actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+ .shop-pdp__buy { display: flex; gap: var(--s-3); align-items: center; flex-wrap: wrap; }
+ .shop-pdp__stock { font-size: var(--fs-caption); color: var(--text-muted); }
+ .shop-pdp__actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .shop-pdp__desc { border-block-start: 1px solid var(--line); padding-block-start: var(--s-4); color: var(--text-muted); line-height: var(--lh-body); }
 
   .shop-gallery { display: grid; gap: var(--s-3); }
@@ -1269,6 +1270,7 @@
   .shop-cart__note--bad { color: var(--danger-text); }
   .shop-cart__qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface); }
   .shop-cart__qty button { inline-size: 44px; block-size: 44px; border: 0; background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
+  .shop-cart__qty button:disabled { opacity: .4; cursor: not-allowed; }
   .shop-cart__qty span { min-inline-size: 26px; text-align: center; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
   .shop-cart__line-total { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .shop-cart__remove { inline-size: 40px; block-size: 40px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--danger-text); font-size: 20px; cursor: pointer; }

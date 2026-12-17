@@ -3252,7 +3252,8 @@ create or replace function public.storefront_product(p_slug text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'id', v.id, 'slug', v.slug, 'name', v.name, 'brand', v.brand,
-    'price', v.price, 'compare_at', v.compare_at_price, 'available', v.available,
+    'price', v.price, 'compare_at', v.compare_at_price,
+    'available', v.available, 'stock', p.stock,
     'image', v.image,
     'short_description', v.short_description, 'categories', v.categories,
     'description', s.description,
@@ -3270,13 +3271,14 @@ returns jsonb language sql stable security definer set search_path = public as $
     'variants', (select coalesce(jsonb_agg(jsonb_build_object(
                         'id', pv.id, 'name', pv.name,
                         'price', coalesce(pv.sale_price, v.price),
-                        'available', pv.available,
+                        'available', pv.available, 'stock', pv.stock,
                         'swatch_color', pv.swatch_color,
                         'swatch_image', pv.swatch_image_path)
                         order by pv.sort_order, pv.name), '[]'::jsonb)
                   from public.product_variants pv
                  where pv.product_id = v.id and not pv.archived))
   from public.storefront_visible_products v
+  join public.products p on p.id = v.id
   join public.product_storefront s on s.product_id = v.id
   where lower(v.slug) = lower(trim(coalesce(p_slug, '')))
   limit 1;

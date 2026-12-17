@@ -52,7 +52,12 @@
       var list = read();
       var existing = list.filter(function (l) { return same(l, line.product_id, line.variant_id); })[0];
       var qty = Math.max(1, Math.floor(Number(line.qty) || 1));
-      if (existing) existing.qty = Math.min(99, (Number(existing.qty) || 0) + qty);
+      var cap = 99;
+      if (line.max !== undefined && line.max !== null) {
+        var m = Number(line.max);
+        if (isFinite(m) && m >= 0) cap = Math.max(1, Math.min(99, Math.floor(m)));
+      }
+      if (existing) existing.qty = Math.min(cap, (Number(existing.qty) || 0) + qty);
       else list.push({
         product_id: line.product_id,
         variant_id: line.variant_id || null,
@@ -61,7 +66,7 @@
         variant_name: line.variant_name || '',
         price: Number(line.price) || 0,
         image: line.image || '',
-        qty: Math.min(99, qty)
+        qty: Math.min(cap, qty)
       });
       write(list);
       try {
@@ -71,9 +76,14 @@
       } catch (e) { /* CustomEvent unavailable */ }
       return read();
     },
-    setQty: function (productId, variantId, qty) {
+    setQty: function (productId, variantId, qty, max) {
       var list = read();
-      var n = Math.max(1, Math.min(99, Math.floor(Number(qty) || 1)));
+      var cap = 99;
+      if (max !== undefined && max !== null) {
+        var m = Number(max);
+        if (isFinite(m) && m >= 0) cap = Math.max(1, Math.min(99, Math.floor(m)));
+      }
+      var n = Math.max(1, Math.min(cap, Math.floor(Number(qty) || 1)));
       list.forEach(function (l) { if (same(l, productId, variantId)) l.qty = n; });
       write(list);
     },

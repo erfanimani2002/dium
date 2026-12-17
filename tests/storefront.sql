@@ -66,8 +66,10 @@ begin
   if jsonb_array_length(o->'variants') <> 1 then
     raise exception 'variants wrong: %', jsonb_array_length(o->'variants');
   end if;
-  if o->'variants'->0 ? 'stock' or o ? 'cost' or o ? 'purchase_price'
-     or o ? 'profit' or o ? 'cogs' then
+  if (o->>'stock')::int <> 10 or (o->'variants'->0->>'stock')::int <> 10 then
+    raise exception 'detail stock wrong: % / %', o->>'stock', o->'variants'->0->>'stock';
+  end if;
+  if o ? 'cost' or o ? 'purchase_price' or o ? 'profit' or o ? 'cogs' then
     raise exception 'detail leaks a private field';
   end if;
   if (o->'details'->>'volume') <> '۵۰ میلی‌لیتر' then

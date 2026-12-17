@@ -42,7 +42,16 @@
         if (l.variant_id && !v) { item._invalid = 'نوع انتخاب‌شده حذف شده است'; return item; }
         item.name = p.name; item.image = p.image; item.price = v ? v.price : p.price;
         item._available = v ? v.available : p.available;
+        var stockRaw = v ? v.stock : p.stock;
+        var stock = null;
+        if (stockRaw !== null && stockRaw !== undefined && stockRaw !== '') {
+          var sn = Number(stockRaw);
+          if (isFinite(sn)) stock = Math.max(0, Math.floor(sn));
+        }
         if (!item._available) item._invalid = 'موجود نیست';
+        else if (stock !== null && (Number(item.qty) || 0) > stock) {
+          item._invalid = 'موجودی کافی نیست (حداکثر ' + root.ShopI18n.faNum(stock) + ' عدد)';
+        }
         return item;
       });
       return state.lines;
@@ -215,6 +224,9 @@
     });
     var place = $('#co-place');
     if (place) place.addEventListener('click', function () {
+      if (state.lines.some(function (l) { return !!l._invalid; })) {
+        state.error = 'برخی اقلام سبد قابل سفارش نیستند؛ به سبد خرید برگردید.'; render(); return;
+      }
       if (!$('#co-terms') || !$('#co-terms').checked) { state.error = 'پذیرش قوانین الزامی است.'; render(); return; }
       state.error = '';
       var typed = $('#co-discount') ? val('co-discount') : '';

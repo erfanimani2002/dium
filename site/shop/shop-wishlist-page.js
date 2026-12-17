@@ -56,7 +56,7 @@
       if (!p.available) { root.ShopUI.toast('این محصول موجود نیست'); return; }
       root.ShopCart.add({
         product_id: p.id, variant_id: null, slug: p.slug, name: p.name,
-        variant_name: '', price: p.price, image: p.image, qty: 1
+        variant_name: '', price: p.price, image: p.image, qty: 1, max: p.stock
       });
       root.ShopWishlist.remove(id);
       render();
