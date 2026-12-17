@@ -118,6 +118,10 @@
     });
   }
 
+  function errorHtml() {
+    return state.error ? '<p class="shop-form__error field__error" role="alert">' + esc(state.error) + '</p>' : '';
+  }
+
   function step1Html() {
     var d = state.data;
     var provinces = (root.ShopLocations && root.ShopLocations.provinces) || [];
@@ -136,7 +140,8 @@
         '<div class="field"><label class="field__label" for="co-postal">کد پستی</label><input class="field__input ltr" id="co-postal" inputmode="numeric" dir="ltr" maxlength="10" value="' + esc(d.postal || '') + '"></div>' +
         '<div class="field"><label class="field__label" for="co-note">یادداشت (اختیاری)</label><input class="field__input" id="co-note" maxlength="1000" value="' + esc(d.note || '') + '"></div>' +
       '</div>' +
-      '<div class="shop-form__actions"><button type="button" class="btn btn--primary btn--lg" id="co-next">مرحله بعد</button></div>' +
+      '<div class="shop-form__actions">' + errorHtml() +
+        '<button type="button" class="btn btn--primary btn--lg" id="co-next">مرحله بعد</button></div>' +
     '</section>';
   }
 
@@ -146,8 +151,9 @@
       itemsHtml() + summaryHtml() + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
-      '<div class="shop-form__actions"><button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
-      '<button type="button" class="btn btn--primary btn--lg" id="co-place">ثبت سفارش</button></div>' +
+      '<div class="shop-form__actions">' + errorHtml() +
+        '<button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
+        '<button type="button" class="btn btn--primary btn--lg" id="co-place">ثبت سفارش</button></div>' +
     '</section>';
   }
 
@@ -159,7 +165,6 @@
     var invalid = state.lines.filter(function (l) { return l._invalid; });
     host.innerHTML = pageHead() + stepsHtml() +
       (invalid.length ? '<div class="shop-empty shop-empty--error">برخی اقلام سبد دیگر موجود یا قابل سفارش نیستند. <a class="btn btn--secondary btn--sm" href="/cart">بازگشت به سبد</a></div>' : '') +
-      (state.error ? '<div class="shop-empty shop-empty--error">' + esc(state.error) + '</div>' : '') +
       '<div class="shop-checkout-layout"><div id="co-step"></div>' +
         '<aside class="shop-checkout-aside" aria-label="خلاصه سفارش">' + summaryHtml() + '</aside></div>';
     var box = $('#co-step');

@@ -1379,6 +1379,7 @@
   .shop-page-title { margin: 0; font-size: var(--fs-title); font-weight: 800; line-height: var(--lh-head); color: var(--heading); }
   .shop-form__actions { display: flex; gap: var(--s-3); justify-content: flex-end; flex-wrap: wrap; }
   .shop-form__actions .btn { flex: 1 1 auto; }
+  .shop-form__error { flex: 1 1 100%; margin: 0; text-align: center; font-size: var(--fs-small); font-weight: 600; }
   @media (max-width: 899px) {
     body[data-shop-page="checkout"] .shop-form__actions {
       position: fixed;
