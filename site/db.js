@@ -124,7 +124,9 @@
       expense_categories: DEFAULTS.expense_categories.slice(),
       storefront_bank_name: '',
       storefront_card_number: '',
-      storefront_card_holder: ''
+      storefront_card_holder: '',
+      storefront_hero_desktop: '',
+      storefront_hero_mobile: ''
     };
     (res.data || []).forEach(function (row) {
       var v = row.value;
@@ -141,7 +143,9 @@
           var arr = JSON.parse(v);
           if (Array.isArray(arr)) s.expense_categories = arr.map(String);
         } catch (e) { /* keep defaults */ }
-      } else if (row.key === 'storefront_bank_name' || row.key === 'storefront_card_number' || row.key === 'storefront_card_holder') {
+      } else if (row.key === 'storefront_bank_name' || row.key === 'storefront_card_number' ||
+                 row.key === 'storefront_card_holder' || row.key === 'storefront_hero_desktop' ||
+                 row.key === 'storefront_hero_mobile') {
         s[row.key] = String(v || '');
       }
     });
@@ -677,9 +681,12 @@
     return DB.rpc('reorder_product_media', { p_product_id: productId, p_ids: ids || [] });
   };
   DB.saveCategory = function (data) {
+    /* Omitting image_path keeps the stored one (RPC coalesce); passing ''
+       explicitly clears it. */
+    var hasImage = Object.prototype.hasOwnProperty.call(data, 'image_path');
     return DB.rpc('save_category', {
       p_id: data.id || null, p_name: data.name, p_slug: data.slug,
-      p_image_path: data.image_path || '', p_icon: data.icon || '',
+      p_image_path: hasImage ? (data.image_path || '') : null, p_icon: data.icon || '',
       p_sort: Number(data.sort_order) || 0, p_active: data.active !== false,
       p_seo_title: data.seo_title || '', p_seo_description: data.seo_description || ''
     });

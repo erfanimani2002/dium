@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>دیوم | مراقبت از پوست</title>
-  <meta name="description" content="فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.">
+  <title>دیوم | فروشگاه آنلاین لوازم آرایشی</title>
+  <meta name="description" content="فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.">
+  <meta name="keywords" content="لوازم آرایشی, خرید لوازم آرایشی, فروشگاه لوازم آرایشی, آرایشی, دیوم">
   <link rel="canonical" href="https://dium-cosmetic.vercel.app/">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#FCF7D9">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="دیوم">
   <meta property="og:locale" content="fa_IR">
-  <meta property="og:title" content="دیوم | مراقبت از پوست">
-  <meta property="og:description" content="فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.">
+  <meta property="og:title" content="دیوم | فروشگاه آنلاین لوازم آرایشی">
+  <meta property="og:description" content="فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.">
   <meta property="og:url" content="https://dium-cosmetic.vercel.app/">
   <meta property="og:image" content="https://dium-cosmetic.vercel.app/assets/logos/dium-tache-avatar.png">
   <meta property="og:image:type" content="image/png">
@@ -20,8 +21,8 @@
   <meta property="og:image:height" content="1080">
   <meta property="og:image:alt" content="دیوم">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="دیوم | مراقبت از پوست">
-  <meta name="twitter:description" content="فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.">
+  <meta name="twitter:title" content="دیوم | فروشگاه آنلاین لوازم آرایشی">
+  <meta name="twitter:description" content="فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.">
   <meta name="twitter:image" content="https://dium-cosmetic.vercel.app/assets/logos/dium-tache-avatar.png">
   <link rel="icon" href="/assets/logos/dium-tache-icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
@@ -108,33 +109,28 @@
 </aside>
 
 <main class="shop-main shop-container" id="shop-main">
-  <section class="shop-hero" aria-labelledby="shop-hero-title">
-    <div class="shop-hero__copy">
-      <span class="shop-eyebrow">DIUM · SKINCARE</span>
-      <h1 class="shop-hero__title" id="shop-hero-title" data-i18n="heroTitle">مراقبت از پوست، با ظرافت</h1>
-      <p class="shop-hero__lede" data-i18n="heroLede">محصولات مراقبتی دیوم؛ انتخابی نرم و ساده برای هر روز.</p>
-      <div class="cluster">
-        <a class="btn btn--primary btn--lg" href="/shop" data-i18n="heroCta">دیدن محصولات</a>
-        <a class="btn btn--quiet btn--lg" href="/brands">برندها</a>
-      </div>
-    </div>
-    <div class="shop-hero__art" aria-hidden="true">
-      <img src="/assets/logos/dium-tache-stacked.svg" alt="" width="280" height="112">
+  <section class="shop-hero is-fallback" id="shop-hero" aria-label="دیوم">
+    <picture class="shop-hero__picture">
+      <source id="shop-hero-mobile-src" media="(max-width: 767px)" srcset="/assets/logos/dium-tache-stacked.svg">
+      <img class="shop-hero__img" id="shop-hero-img" src="/assets/logos/dium-tache-stacked.svg" alt="" width="280" height="112" fetchpriority="high">
+    </picture>
+    <div class="shop-hero__actions">
+      <a class="btn btn--primary btn--lg" href="/shop" data-i18n="heroCta">شروع خرید</a>
     </div>
   </section>
 
-  <section class="shop-services" aria-label="خدمات فروشگاه">
-    <a class="shop-service" href="/shop">
-      <span class="shop-service__icon icon-slot" data-shop-icon="truck" aria-hidden="true"></span>
-      <span><b>ارسال پستی</b><small>ارسال سفارش با پست</small></span>
+  <section class="shop-services" aria-label="دسترسی سریع">
+    <a class="shop-service" href="/brands">
+      <span class="shop-service__icon icon-slot" data-shop-icon="tag" aria-hidden="true"></span>
+      <span><b>برندها</b><small>همهٔ برندها</small></span>
     </a>
-    <a class="shop-service" href="/shop">
-      <span class="shop-service__icon icon-slot" data-shop-icon="wallet" aria-hidden="true"></span>
-      <span><b>پرداخت کارت‌به‌کارت</b><small>واریز به کارت فروشگاه</small></span>
+    <a class="shop-service" href="/shop#shop-categories">
+      <span class="shop-service__icon icon-slot" data-shop-icon="grid" aria-hidden="true"></span>
+      <span><b>دسته‌بندی‌ها</b><small>خرید بر اساس دسته</small></span>
     </a>
-    <a class="shop-service" href="/order">
+    <a class="shop-service" href="/track">
       <span class="shop-service__icon icon-slot" data-shop-icon="receipt" aria-hidden="true"></span>
-      <span><b>پیگیری سفارش</b><small>با نام و شماره موبایل</small></span>
+      <span><b>پیگیری سفارش</b><small>وضعیت سفارش</small></span>
     </a>
   </section>
 
@@ -171,7 +167,7 @@
   <div class="shop-container shop-footer__grid">
     <div class="shop-footer__col shop-footer__brand">
       <img src="/assets/logos/dium-tache-stacked.svg" alt="دیوم" width="170" height="68">
-      <p data-i18n="heroLede">محصولات مراقبتی دیوم؛ انتخابی نرم و ساده برای هر روز.</p>
+      <p data-i18n="heroLede">لوازم آرایشی دیوم؛ انتخابی ساده برای هر روز.</p>
     </div>
     <div class="shop-footer__col">
       <h2>فروشگاه</h2>
@@ -193,7 +189,7 @@
     </div>
   </div>
   <div class="shop-container shop-footer__bottom">
-    <span data-i18n="footerNote">دیوم — مراقبت از پوست</span>
+    <span data-i18n="footerNote">دیوم — لوازم آرایشی</span>
     <span><span data-i18n="rights">همهٔ حقوق محفوظ است.</span> · <span id="shop-year"></span></span>
   </div>
 </footer>

@@ -1,3 +1,39 @@
+## storefront redesign (unreleased) / 2026-12-19 — hero, rails, quick add, header, cosmetics copy
+
+- **Hero**: removed all hero headings/copy; the banner is a single CTA «شروع خرید» over
+  an admin-managed image. `storefront_hero_desktop` / `storefront_hero_mobile` settings
+  (product-media paths) drive a `<picture>` with a mobile source; when unset the branded
+  Dium paper fallback with the logo is shown. Manager → تنظیمات → «تصویر هیرو فروشگاه»
+  uploads/clears each image.
+- **Quick navigation**: the three service tiles are now direct links — برندها → `/brands`,
+  دسته‌بندی‌ها → `/shop#shop-categories`, پیگیری سفارش → `/track`.
+- **Categories & brands**: compact product-style cards in one horizontal snap rail
+  (`touch-action: pan-x pan-y`, no page overflow); category cards fall back to the first
+  visible product photo when the category has no uploaded image. Manager → تنظیمات →
+  «دسته‌بندی‌های فروشگاه» uploads/clears a category image; editing a category keeps it.
+- **Product cards**: a compact add-to-cart button styled like the wishlist button adds the
+  line, shows a check state + toast, updates the cart badge and opens the mini-cart;
+  disabled for unavailable products. Wishlist behavior is unchanged.
+- **Headers**: desktop (≥ 900 px) puts the logo on the right, a full-width search between
+  logo and the left wishlist/cart actions, all vertically centred; mobile gets a compact
+  two-row header (48 px menu, centred logo, actions, full-width search) on all 11 shells.
+- **Cosmetics-only copy**: meta titles/descriptions, hero/slogans, footer, brand and
+  category pages, shop strings and manager invoice copy describe Dium as an online
+  cosmetics/makeup retailer («لوازم آرایشی · COSMETICS»); no skincare/personal-care
+  language remains in shipped storefront text.
+- **Backend**: `migrations/014_storefront_hero_category_media.sql` (+ `_down.sql`,
+  mirrored into `setup.sql`) validates the hero settings, exposes `hero_desktop` /
+  `hero_mobile` from `storefront_settings()`, and adds the product-photo fallback plus
+  `image_kind` (`media` / `product`) to `storefront_home()` / `storefront_category()`.
+- `tests/storefront.sql` / `tests/storefront_admin.sql` cover the hero settings, fallback
+  and category-image preservation. Service worker cache bumped to `dium-v23`.
+- Tests (all executed): `run-tests` 232, SQL 24/24, `deno test supabase/functions/_shared/`
+  23 passed, every `tests/*.test.js`, hooks OK (11 shells, 236 static hooks), CDP QA across
+  390/1280 viewports (hero fallback + configured desktop/mobile images, rails scroll, no
+  horizontal page overflow, card add-to-cart/mini-cart/toast, wishlist, disabled add,
+  category/brand/track pages, manager hero/category editors), regenerated storefront
+  screenshots.
+
 ## storefront checkout stacking fix (unreleased) / 2026-12-17 — bottom bars painted under the footer
 
 - Fixed a stacking-context bug on the storefront: `.shop-main` and `.shop-footer`

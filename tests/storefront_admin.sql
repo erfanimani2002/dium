@@ -26,6 +26,17 @@ begin
   perform public.add_product_media(p, 'x/2.webp', 'image', 'عکس ۲', 1);
 
   c := public.save_category(null, 'مراقبت', 'skin-admin', '', '', 1, true, '', '');
+  -- updating without p_image_path (null) keeps the stored category image;
+  -- an explicit '' clears it.
+  perform public.save_category(c, 'مراقبت', 'skin-admin', 'cat/image.webp');
+  perform public.save_category(c, 'مراقبت', 'skin-admin', null);
+  if (select image_path from public.categories where id = c) <> 'cat/image.webp' then
+    raise exception 'save_category cleared image_path on null update';
+  end if;
+  perform public.save_category(c, 'مراقبت', 'skin-admin', '');
+  if (select image_path from public.categories where id = c) <> '' then
+    raise exception 'save_category did not clear image_path on empty string';
+  end if;
   perform public.set_product_categories(p, array[c], c);
   if (select count(*) from public.product_categories where product_id = p and is_primary) <> 1 then
     raise exception 'primary category flag not set';

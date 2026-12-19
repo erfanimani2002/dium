@@ -95,13 +95,48 @@ begin
   if o is null or jsonb_array_length(o->'products') <> 1 then
     raise exception 'category page wrong: %', o;
   end if;
+  -- no category image -> fall back to the first visible product photo
+  if (o->>'image') <> 'x/photo.webp' or (o->>'image_kind') <> 'product' then
+    raise exception 'category fallback image wrong: %', o;
+  end if;
+  -- an uploaded category image wins and is served from product-media
+  update public.categories set image_path = 'cat/upload.webp' where id = c;
+  o := public.storefront_category('skin');
+  if (o->>'image') <> 'cat/upload.webp' or (o->>'image_kind') <> 'media' then
+    raise exception 'category own image wrong: %', o;
+  end if;
+  update public.categories set image_path = '' where id = c;
   o := public.storefront_home();
   if jsonb_array_length(o->'categories') <> 1 or jsonb_array_length(o->'products') <> 1 then
     raise exception 'home wrong: %', o;
   end if;
+  if (o->'categories'->0->>'image') <> 'x/photo.webp'
+     or (o->'categories'->0->>'image_kind') <> 'product' then
+    raise exception 'home category fallback image wrong: %', o->'categories'->0;
+  end if;
   o := public.storefront_settings();
   if o is null or (o->>'post_fee') !~ '^[0-9]+$' then
     raise exception 'storefront_settings post_fee invalid: %', o;
+  end if;
+
+  -- hero images: validated paths, exposed publicly and easy to clear
+  perform public.set_setting('storefront_hero_desktop', 'u/hero-d.webp');
+  perform public.set_setting('storefront_hero_mobile', 'u/hero-m.webp');
+  o := public.storefront_settings();
+  if (o->>'hero_desktop') <> 'u/hero-d.webp' or (o->>'hero_mobile') <> 'u/hero-m.webp' then
+    raise exception 'hero image settings wrong: %', o;
+  end if;
+  begin
+    perform public.set_setting('storefront_hero_desktop', '../escape.webp');
+    raise exception 'bad hero path accepted';
+  exception when others then
+    v_err := sqlerrm;
+    if v_err like '%bad hero path%' then raise; end if;
+    if v_err not like '%نامعتبر%' then raise exception 'unexpected hero path error: %', v_err; end if;
+  end;
+  perform public.set_setting('storefront_hero_desktop', '');
+  if (public.storefront_settings()->>'hero_desktop') <> '' then
+    raise exception 'clearing hero image setting failed';
   end if;
 
   -- a brand added in the manager (no brand_storefront row) still appears,

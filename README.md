@@ -247,9 +247,23 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   description, canonical, Open Graph tags and JSON‑LD (`shop-ui.js` `setMeta` / `jsonLd`).
 - Apply migrations on **staging first**, then production after a backup. Rollbacks are the
   matching `_down.sql` files.
+- Phase 8 (redesign): the home hero is a single «شروع خرید» CTA over an admin-managed
+  desktop/mobile image (`storefront_hero_desktop` / `storefront_hero_mobile` in Manager →
+  تنظیمات → «تصویر هیرو فروشگاه»; unset shows the branded logo fallback). The three quick
+  links open `/brands`, `/shop#shop-categories` and `/track`. Categories and brands are
+  compact horizontal rails on the home and catalog pages; a category with no uploaded
+  image falls back to the first visible product photo (`image_kind` = `product` vs
+  `media`). Product cards carry a compact add-to-cart button beside the wishlist button
+  (check state, toast, mini-cart). Desktop header: logo right, full-width search centre,
+  wishlist/cart left; mobile header: compact two-row layout with a larger menu button.
+  All storefront copy positions Dium as an online cosmetics/makeup retailer. Backed by
+  `migrations/014_storefront_hero_category_media.sql` (+ `_down.sql`, mirrored in
+  `setup.sql`).
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
-  compare-at price, gallery, categories); Settings → «دسته‌بندی‌های فروشگاه»; the brand
-  screen → «صفحه فروشگاه» (slug/description). `storefront_visible` defaults to **false**.
+  compare-at price, gallery, categories); Settings → «تصویر هیرو فروشگاه» (desktop/mobile
+  hero images), «دسته‌بندی‌های فروشگاه» (name, slug, thumbnail — falls back to a product
+  photo) and «پرداخت فروشگاه»; the brand screen → «صفحه فروشگاه» (slug/description).
+  `storefront_visible` defaults to **false**.
 
 ---
 
@@ -724,7 +738,12 @@ Notes:
    buttons, `audit_write_as`, and the manager's tables joining the `supabase_realtime`
    publication for live updates) →
    `migrations/010_storefront_order_lookup.sql` (`storefront_order_lookup`: track a storefront
-   order by name + phone for `/order`).
+   order by name + phone for `/order`) →
+   `migrations/011_fix_set_product_categories_primary.sql` →
+   `migrations/012_storefront_product_stock.sql` →
+   `migrations/013_storefront_brand_slugs.sql` →
+   `migrations/014_storefront_hero_category_media.sql` (hero desktop/mobile settings,
+   category product-photo fallback + `image_kind`).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the

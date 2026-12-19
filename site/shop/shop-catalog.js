@@ -94,11 +94,7 @@
     var cats = $('#shop-categories');
     if (cats) {
       cats.innerHTML = state.facets.categories.length
-        ? state.facets.categories.map(function (c) {
-            return '<a class="shop-cat" href="/category/' + encodeURIComponent(c.slug) + '">' +
-              (c.image ? '<img src="' + ShopUI.esc(ShopDB.mediaUrl(c.image)) + '" alt="" width="120" height="120" loading="lazy">' : '') +
-              '<span>' + ShopUI.esc(c.name) + '</span></a>';
-          }).join('')
+        ? state.facets.categories.map(function (c) { return ShopUI.categoryCard(c); }).join('')
         : '<div class="shop-empty">دسته‌بندی‌ای ثبت نشده است.</div>';
     }
     var brands = $('#shop-brands');

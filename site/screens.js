@@ -1397,7 +1397,7 @@
       '<div class="invoice" dir="rtl">' +
         '<header class="invoice__head">' +
           '<img src="/assets/logos/dium-tache-horizontal.svg" alt="دیوم" width="150" height="40">' +
-          '<div class="invoice__title"><h1>فاکتور فروش</h1><span>دیوم — مراقبت از پوست</span></div>' +
+          '<div class="invoice__title"><h1>فاکتور فروش</h1><span>دیوم — لوازم آرایشی</span></div>' +
         '</header>' +
         '<section class="invoice__meta">' +
           '<div><span>شماره سفارش</span><b class="ltr">' + UI.esc(String(o.id || '').slice(0, 8).toUpperCase()) + '</b></div>' +
@@ -1423,7 +1423,7 @@
           '<div><span>روش پرداخت</span><b>' + UI.esc(UI.methodLabel(o.method)) + ' · ' + UI.esc(UI.shippingPaymentLabel(o.shipping_payment_method)) + '</b></div>' +
           (o.tracking ? '<div><span>کد رهگیری پست</span><b class="ltr">' + UI.esc(o.tracking) + '</b></div>' : '') +
         '</section>' +
-        '<footer class="invoice__foot">دیوم — مراقبت از پوست</footer>' +
+        '<footer class="invoice__foot">دیوم — لوازم آرایشی</footer>' +
       '</div>';
 
     var root = document.getElementById('print-root');
@@ -2169,24 +2169,62 @@
     ]));
 
     var catList = E('div', { class: 'stack' });
+    function saveCategoryImage(c, imagePath) {
+      return DB.saveCategory({
+        id: c.id, name: c.name, slug: c.slug, image_path: imagePath,
+        icon: c.icon, sort_order: c.sort_order, active: c.active,
+        seo_title: c.seo_title, seo_description: c.seo_description
+      });
+    }
     function paintCatList() {
       clear(catList);
       DB.categories().then(function (list) {
         list = list || [];
         if (!list.length) { catList.appendChild(E('p', { class: 'muted small', text: 'دسته‌ای ثبت نشده است.' })); return; }
         list.forEach(function (c) {
+          var catImage = c.image_path || '';
+          var thumbImg = E('img', { class: 'thumb', alt: '', loading: 'lazy', style: 'width:48px;height:48px;object-fit:cover' });
+          var thumbPh = E('span', { class: 'thumb thumb--placeholder', style: 'width:48px;height:48px', text: (c.name || '?').trim().charAt(0) || '?' });
+          if (catImage) { thumbImg.src = DB.mediaUrl(catImage); thumbPh.style.display = 'none'; }
+          else { thumbImg.style.display = 'none'; }
+          var file = E('input', { type: 'file', accept: 'image/*', hidden: true });
+          var uploadBtn = btn(catImage ? 'تغییر تصویر' : 'افزودن تصویر', { icon: 'image', cls: 'btn--quiet btn--sm' });
+          uploadBtn.addEventListener('click', function () { file.click(); });
+          var clearBtn = btn('حذف تصویر', { icon: 'trash', cls: 'btn--quiet btn--sm' });
+          clearBtn.hidden = !catImage;
+          clearBtn.addEventListener('click', function (e) {
+            return UI.withBusy(e.currentTarget, async function () {
+              await saveCategoryImage(c, '');
+              UI.toast('تصویر دسته حذف شد', 'ok');
+              paintCatList();
+            }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
+          });
+          file.addEventListener('change', function () {
+            var f = file.files && file.files[0];
+            if (!f) return;
+            return UI.withBusy(uploadBtn, async function () {
+              var path = await DB.uploadProductMedia(f);
+              await saveCategoryImage(c, path);
+              UI.toast('تصویر دسته ذخیره شد', 'ok');
+              paintCatList();
+            }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); })
+              .then(function () { file.value = ''; });
+          });
           catList.appendChild(E('div', { class: 'cluster cluster--between', style: 'gap:8px;align-items:center' },
-            E('div', { class: 'stack', style: 'gap:2px' },
-              E('strong', { text: c.name }),
-              E('span', { class: 'field__hint', text: (c.slug || '') + (c.active ? '' : ' · غیرفعال') })),
+            E('div', { class: 'cluster', style: 'gap:10px;align-items:center;min-width:0' },
+              thumbImg, thumbPh,
+              E('div', { class: 'stack', style: 'gap:2px;min-width:0' },
+                E('strong', { text: c.name }),
+                E('span', { class: 'field__hint', text: (c.slug || '') + (c.active ? '' : ' · غیرفعال') }))),
             E('div', { class: 'cluster' },
+              uploadBtn, clearBtn,
               btn('ویرایش', { cls: 'btn--quiet btn--sm', onClick: function (e) {
                 return UI.withBusy(e.currentTarget, async function () {
                   var nm = await UI.prompt({ title: 'ویرایش دسته', label: 'نام دسته', value: c.name });
                   if (nm == null || !nm.trim()) return;
                   var sl = await UI.prompt({ title: 'نشانی دسته (slug)', label: 'حروف انگلیسی کوچک، عدد و خط تیره', value: c.slug });
                   if (sl == null || !sl.trim()) return;
-                  await DB.saveCategory({ id: c.id, name: nm.trim(), slug: sl.trim().toLowerCase(), sort_order: c.sort_order, active: c.active, seo_title: c.seo_title, seo_description: c.seo_description });
+                  await DB.saveCategory({ id: c.id, name: nm.trim(), slug: sl.trim().toLowerCase(), image_path: c.image_path || '', sort_order: c.sort_order, active: c.active, seo_title: c.seo_title, seo_description: c.seo_description });
                   UI.toast('دسته ذخیره شد', 'ok');
                   paintCatList();
                 });
@@ -2203,12 +2241,13 @@
                   UI.toast('دسته حذف شد', 'ok');
                   paintCatList();
                 });
-              } }))));
+              } }),
+              file)));
         });
       }).catch(function (e) { catList.appendChild(E('p', { class: 'muted small', text: UI.errMessage(e) })); });
     }
     host.appendChild(settingsGroup('دسته‌بندی‌های فروشگاه', [
-      E('p', { class: 'field__hint', text: 'دسته‌ها در صفحه فروشگاه و در فرم محصول نمایش داده می‌شوند.' }),
+      E('p', { class: 'field__hint', text: 'دسته‌ها در صفحه فروشگاه و در فرم محصول نمایش داده می‌شوند. اگر تصویری برای دسته ثبت نشود، تصویر اولین محصول همان دسته نمایش داده می‌شود.' }),
       btn('افزودن دسته', { cls: 'btn--primary btn--sm', icon: 'plus', onClick: function (e) {
         return UI.withBusy(e.currentTarget, async function () {
           var nm = await UI.prompt({ title: 'دسته جدید', label: 'نام دسته' });
@@ -2224,6 +2263,73 @@
       catList
     ]));
     paintCatList();
+
+    function heroEditor(label, initialPath, hint) {
+      var initial = initialPath || '';
+      var state = { file: null, remove: false, url: initial ? DB.mediaUrl(initial) : '' };
+      var preview = E('img', { class: 'thumb', alt: '', style: 'width:140px;height:88px;object-fit:cover' });
+      var placeholder = E('span', { class: 'thumb thumb--placeholder', style: 'width:140px;height:88px', text: 'بدون تصویر' });
+      var fileInput = E('input', { type: 'file', accept: 'image/*', hidden: true });
+      var chooseBtn = btn('انتخاب تصویر', { icon: 'image', cls: 'btn--secondary btn--sm', onClick: function () { fileInput.click(); } });
+      var clearBtn = btn('حذف تصویر', { icon: 'trash', cls: 'btn--quiet btn--sm' });
+      function paint() {
+        var has = !!state.url && !state.remove;
+        preview.style.display = has ? '' : 'none';
+        placeholder.style.display = has ? 'none' : '';
+        if (has) preview.src = state.url; else preview.removeAttribute('src');
+        clearBtn.hidden = !has;
+      }
+      paint();
+      fileInput.addEventListener('change', function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        state.file = file; state.remove = false; state.url = URL.createObjectURL(file);
+        fileInput.value = '';
+        paint();
+      });
+      clearBtn.addEventListener('click', function () {
+        state.file = null; state.remove = true; state.url = '';
+        paint();
+      });
+      var el = E('div', { class: 'field' },
+        E('label', { class: 'field__label', text: label }),
+        E('div', { class: 'cluster', style: 'gap:12px;align-items:center' },
+          preview, placeholder,
+          E('div', { class: 'stack', style: 'gap:6px' },
+            E('div', { class: 'cluster' }, chooseBtn, clearBtn),
+            E('span', { class: 'field__hint', text: hint })),
+          fileInput));
+      el.resolve = async function () {
+        if (state.file) return await DB.uploadProductMedia(state.file);
+        if (state.remove) return '';
+        return initial;
+      };
+      el.commit = function (path) {
+        initial = path || '';
+        state = { file: null, remove: false, url: initial ? DB.mediaUrl(initial) : '' };
+        paint();
+      };
+      return el;
+    }
+    var heroDesktop = heroEditor('تصویر هیرو — دسکتاپ', s.storefront_hero_desktop, 'تصویر افقی برای نمایشگرهای بزرگ؛ پیشنهاد ۱۲:۵. عکس فشرده می‌شود.');
+    var heroMobile = heroEditor('تصویر هیرو — موبایل', s.storefront_hero_mobile, 'تصویر عمودی برای موبایل؛ پیشنهاد ۴:۵. عکس فشرده می‌شود.');
+    host.appendChild(settingsGroup('تصویر هیرو فروشگاه', [
+      E('p', { class: 'field__hint', text: 'تصویر صفحه اصلی به صورت جداگانه برای دسکتاپ و موبایل بارگذاری می‌شود. اگر تصویری انتخاب نشود، لوگوی دیوم نمایش داده می‌شود.' }),
+      heroDesktop,
+      heroMobile,
+      btn('ذخیره تصاویر هیرو', { cls: 'btn--primary btn--sm', onClick: function (e) {
+        return UI.withBusy(e.currentTarget, async function () {
+          var d = await heroDesktop.resolve();
+          var m = await heroMobile.resolve();
+          await DB.setSetting('storefront_hero_desktop', d);
+          await DB.setSetting('storefront_hero_mobile', m);
+          heroDesktop.commit(d);
+          heroMobile.commit(m);
+          S.settings = await DB.loadSettings(); App.settings = S.settings;
+          UI.toast('تصاویر هیرو ذخیره شد', 'ok');
+        }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
+      } })
+    ]));
 
     var cardBank = input({ value: s.storefront_bank_name || '', placeholder: 'نام بانک' });
     var cardNumber = input({ value: s.storefront_card_number || '', placeholder: '6037 …' });

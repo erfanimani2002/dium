@@ -462,6 +462,13 @@ Conventions:
   `track_orders`), which returns the storefront summary — including the code, used internally to
   submit a receipt. The storefront's «پیگیری سفارش» links point at `/order`; `/track` remains the
   manager's name+phone tracker.
+- Redesign (Phase 8, migration 014): home hero is a single CTA over admin-managed
+  `storefront_hero_desktop` / `storefront_hero_mobile` media paths (`storefront_settings()`
+  `hero_desktop`/`hero_mobile`; logo fallback when unset); quick nav links `/brands`,
+  `/shop#shop-categories`, `/track`; category/brand horizontal rails with category image
+  fallback to the first visible product photo (`image_kind` `media`/`product`); compact
+  card add-to-cart beside wishlist; desktop header logo-right/search-centre/actions-left,
+  compact two-row mobile header; all storefront copy is cosmetics/makeup only.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.

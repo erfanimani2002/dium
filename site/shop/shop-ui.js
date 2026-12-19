@@ -51,6 +51,13 @@
         ' aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false">' +
         icon('heart') +
       '</button>' +
+      '<button type="button" class="shop-card__add" data-add-cart="' + esc(item.id) + '"' +
+        ' data-add-slug="' + esc(item.slug || '') + '" data-add-name="' + esc(item.name) + '"' +
+        ' data-add-price="' + esc(item.price) + '" data-add-image="' + esc(item.image || '') + '"' +
+        (item.available === false ? ' disabled aria-disabled="true"' : '') +
+        ' aria-label="افزودن به سبد خرید">' +
+        icon('cart') +
+      '</button>' +
     '</div>';
   }
 
@@ -75,12 +82,35 @@
     ).join('');
   }
 
+  function categoryImage(c) {
+    if (!c || !c.image) return '';
+    return c.image_kind === 'product' ? photo({ image: c.image }) : media(c.image);
+  }
+
+  function categoryCard(c) {
+    var src = categoryImage(c);
+    var name = (c && c.name) || '';
+    var img = src
+      ? '<img src="' + esc(src) + '" alt="" width="320" height="320" loading="lazy">'
+      : '<span class="shop-cat__placeholder" aria-hidden="true">' + icon('grid') + '</span>';
+    return '<a class="shop-cat" href="/category/' + encodeURIComponent((c && c.slug) || '') + '">' +
+      '<span class="shop-cat__media">' + img + '</span>' +
+      '<span class="shop-cat__body">' +
+        '<span class="shop-cat__name">' + esc(name) + '</span>' +
+        '<span class="shop-cat__more">مشاهده' + icon('chevron-start') + '</span>' +
+      '</span></a>';
+  }
+
   function brandChip(b) {
     var logo = b && b.logo
-      ? '<img class="shop-brand-chip__logo" src="' + esc(media(b.logo)) + '" alt="" width="40" height="40" loading="lazy">'
+      ? '<img class="shop-brand-chip__logo" src="' + esc(media(b.logo)) + '" alt="" width="80" height="80" loading="lazy">'
       : '<span class="shop-brand-chip__mark" aria-hidden="true">' + esc(String((b && b.name) || '?').trim().charAt(0)) + '</span>';
     return '<a class="shop-brand-chip" href="/brand/' + encodeURIComponent((b && b.slug) || '') + '">' +
-      logo + '<span>' + esc((b && b.name) || '') + '</span></a>';
+      '<span class="shop-brand-chip__media">' + logo + '</span>' +
+      '<span class="shop-brand-chip__body">' +
+        '<span class="shop-brand-chip__name">' + esc((b && b.name) || '') + '</span>' +
+        '<span class="shop-brand-chip__more">مشاهده' + icon('chevron-start') + '</span>' +
+      '</span></a>';
   }
 
   function gallery(product, host) {
@@ -308,9 +338,42 @@
     } else { toast(url); }
   }
 
+  /* Compact add-to-cart buttons on product cards. Delegated so every grid
+     (home, catalog, brand, category, similar, wishlist) gets the same feedback. */
+  function wireCardAdd() {
+    doc.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-add-cart]') : null;
+      if (!btn || btn.disabled || !root.ShopCart) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var id = btn.getAttribute('data-add-cart');
+      if (!id) return;
+      root.ShopCart.add({
+        product_id: id,
+        variant_id: null,
+        slug: btn.getAttribute('data-add-slug') || '',
+        name: btn.getAttribute('data-add-name') || '',
+        price: Number(btn.getAttribute('data-add-price')) || 0,
+        image: btn.getAttribute('data-add-image') || '',
+        qty: 1
+      });
+      if (!btn.__shopAddHtml) btn.__shopAddHtml = btn.innerHTML;
+      btn.classList.add('is-added');
+      btn.innerHTML = icon('check');
+      clearTimeout(btn.__shopAddTimer);
+      btn.__shopAddTimer = setTimeout(function () {
+        btn.classList.remove('is-added');
+        btn.innerHTML = btn.__shopAddHtml;
+      }, 1300);
+      toast('به سبد خرید اضافه شد');
+    });
+  }
+  if (doc && doc.addEventListener) wireCardAdd();
+
   root.ShopUI = {
     esc: esc, price: price, fa: fa, discountPct: discountPct,
-    card: card, grid: grid, empty: empty, error: error, skeleton: skeleton, brandChip: brandChip,
+    card: card, grid: grid, empty: empty, error: error, skeleton: skeleton,
+    categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip,
     gallery: gallery, variants: variants, details: details, toast: toast, share: share,
     setMeta: setMeta, jsonLd: jsonLd
   };

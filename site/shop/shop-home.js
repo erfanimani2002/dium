@@ -9,12 +9,26 @@
     var host = $('#home-categories');
     if (!host) return;
     host.innerHTML = cats && cats.length
-      ? cats.map(function (c) {
-          return '<a class="shop-cat" href="/category/' + encodeURIComponent(c.slug) + '">' +
-            (c.image ? '<img src="' + esc(root.ShopDB.mediaUrl(c.image)) + '" alt="" width="120" height="120" loading="lazy">' : '') +
-            '<span>' + esc(c.name) + '</span></a>';
-        }).join('')
+      ? cats.map(function (c) { return root.ShopUI.categoryCard(c); }).join('')
       : '<div class="shop-empty">دسته‌بندی‌ای ثبت نشده است.</div>';
+  }
+
+  function applyHero(settings) {
+    var hero = $('#shop-hero');
+    if (!hero || !settings) return;
+    var desktop = String(settings.hero_desktop || '').trim();
+    var mobile = String(settings.hero_mobile || '').trim();
+    if (!desktop && !mobile) return;
+    var huge = $('#shop-hero-img');
+    var source = $('#shop-hero-mobile-src');
+    var desktopUrl = root.ShopDB.mediaUrl(desktop || mobile);
+    var mobileUrl = root.ShopDB.mediaUrl(mobile || desktop);
+    if (source) source.srcset = mobileUrl;
+    if (huge) {
+      huge.src = desktopUrl;
+      huge.removeAttribute('srcset');
+    }
+    hero.classList.remove('is-fallback');
   }
 
   function renderBrands(brands) {
@@ -35,8 +49,8 @@
 
     var origin = root.location.origin;
     root.ShopUI.setMeta({
-      title: 'دیوم | مراقبت از پوست',
-      description: 'فروشگاه آنلاین دیوم؛ محصولات مراقبت از پوست، خرید آسان با ارسال پستی و پرداخت کارت‌به‌کارت.',
+      title: 'دیوم | فروشگاه آنلاین لوازم آرایشی',
+      description: 'فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.',
       canonical: origin + '/',
       image: origin + '/assets/logos/dium-tache-avatar.png'
     });
@@ -57,6 +71,8 @@
       renderCategories((home && home.categories) || []);
       renderBrands((home && home.brands) || []);
     }).catch(function (e) { console.error(e); });
+
+    root.ShopDB.settings().then(applyHero).catch(function (e) { console.error(e); });
 
     root.ShopDB.search({ p_sort: 'newest', p_limit: 8 }).then(function (r) {
       renderProducts((r && r.items) || []);

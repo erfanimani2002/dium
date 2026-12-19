@@ -181,44 +181,44 @@ function mockSource() {
 function storefrontFixtures() {
   const IMG = (n) => '/tools/fixtures/shop-media/' + n + '.svg';
   const cats = [
-    { id: 'c1', name: 'مراقبت از پوست', slug: 'skincare', image: IMG('cream'), icon: null },
-    { id: 'c2', name: 'پاک‌سازی', slug: 'cleansing', image: IMG('cleanser'), icon: null },
-    { id: 'c3', name: 'آبرسانی', slug: 'hydration', image: IMG('lotion'), icon: null },
-    { id: 'c4', name: 'ماسک و درمان', slug: 'treatment', image: IMG('mask'), icon: null }
+    { id: 'c1', name: 'آرایش چشم', slug: 'eye-makeup', image: IMG('cream'), image_kind: 'media', icon: null },
+    { id: 'c2', name: 'رژ و لب', slug: 'lip', image: IMG('cleanser'), image_kind: 'media', icon: null },
+    { id: 'c3', name: 'کرم و پودر', slug: 'face-makeup', image: IMG('lotion'), image_kind: 'media', icon: null },
+    { id: 'c4', name: 'رایحه و عطر', slug: 'fragrance', image: IMG('mask'), image_kind: 'media', icon: null }
   ];
   const brands = [
-    { id: 'b1', name: 'دیوم', slug: 'dium', logo: '/assets/logos/dium-tache-avatar.svg', description: 'مراقبت روزانهٔ پوست' },
-    { id: 'b2', name: 'گلو', slug: 'glow', logo: null, description: 'آبرسانی و درخشش' },
-    { id: 'b3', name: 'نیلا', slug: 'nila', logo: null, description: 'پاک‌سازی ملایم' }
+    { id: 'b1', name: 'دیوم', slug: 'dium', logo: '/assets/logos/dium-tache-avatar.svg', description: 'لوازم آرایشی برای هر روز' },
+    { id: 'b2', name: 'گلو', slug: 'glow', logo: null, description: 'درخشش و رنگ برای هر سلیقه' },
+    { id: 'b3', name: 'نیلا', slug: 'nila', logo: null, description: 'رنگ‌های ملایم و ماندگار' }
   ];
   const products = [
-    { id: 'p1', slug: 'serum-vitamin-c', name: 'سرم ویتامین C', brand: 'دیوم', price: 890000, compare_at: 1100000, available: true, image: IMG('serum'), short_description: 'سرم روشن‌کننده با ویتامین C برای درخشش روزانه.', categories: [cats[0]], discount_pct: 19 },
-    { id: 'p2', slug: 'cream-hydrating', name: 'کرم آبرسان', brand: 'گلو', price: 640000, compare_at: null, available: true, image: IMG('cream'), short_description: 'کرم سبک با آبرسانی ماندگار.', categories: [cats[2]], discount_pct: 0 },
-    { id: 'p3', slug: 'cleanser-gentle', name: 'پاک‌کنندهٔ ملایم', brand: 'نیلا', price: 420000, compare_at: 520000, available: true, image: IMG('cleanser'), short_description: 'پاک‌سازی بدون خشکی.', categories: [cats[1]], discount_pct: 19 },
-    { id: 'p4', slug: 'lotion-daily', name: 'لوسیون روزانه', brand: 'دیوم', price: 380000, compare_at: null, available: false, image: IMG('lotion'), short_description: 'لوسیون سبک برای هر روز.', categories: [cats[2]], discount_pct: 0 },
-    { id: 'p5', slug: 'oil-nourishing', name: 'روغن مغذی', brand: 'گلو', price: 760000, compare_at: 900000, available: true, image: IMG('oil'), short_description: 'تغذیهٔ عمیق پوست خشک.', categories: [cats[0]], discount_pct: 16 },
-    { id: 'p6', slug: 'mask-clay', name: 'ماسک خاک رس', brand: 'نیلا', price: 290000, compare_at: null, available: true, image: IMG('mask'), short_description: 'ماسک پاک‌کنندهٔ منافذ.', categories: [cats[3]], discount_pct: 0 },
-    { id: 'p7', slug: 'serum-niacinamide', name: 'سرم نیاسینامید', brand: 'دیوم', price: 720000, compare_at: 820000, available: true, image: IMG('serum'), short_description: 'تعادل چربی و شفافیت پوست.', categories: [cats[0]], discount_pct: 12 },
-    { id: 'p8', slug: 'cream-night', name: 'کرم شب', brand: 'گلو', price: 850000, compare_at: null, available: true, image: IMG('cream'), short_description: 'ترمیم شبانهٔ پوست.', categories: [cats[2]], discount_pct: 0 }
+    { id: 'p1', slug: 'lipstick-matte', name: 'رژ لب مات', brand: 'دیوم', price: 890000, compare_at: 1100000, available: true, image: IMG('serum'), short_description: 'رژ لب مات با پوشش کامل برای هر روز.', categories: [cats[1]], discount_pct: 19 },
+    { id: 'p2', slug: 'foundation-light', name: 'کرم پودر سبک', brand: 'گلو', price: 640000, compare_at: null, available: true, image: IMG('cream'), short_description: 'کرم پودر سبک با پوشش یکدست.', categories: [cats[2]], discount_pct: 0 },
+    { id: 'p3', slug: 'eyeliner-pencil', name: 'خط چشم مدادی', brand: 'نیلا', price: 420000, compare_at: 520000, available: true, image: IMG('cleanser'), short_description: 'خط چشم مدادی با کشیدن روان.', categories: [cats[0]], discount_pct: 19 },
+    { id: 'p4', slug: 'eyeshadow-palette', name: 'پالت سایهٔ چشم', brand: 'دیوم', price: 380000, compare_at: null, available: false, image: IMG('lotion'), short_description: 'پالت سایهٔ چشم با رنگ‌های روزمره.', categories: [cats[0]], discount_pct: 0 },
+    { id: 'p5', slug: 'floral-perfume', name: 'عطر گلی روزانه', brand: 'گلو', price: 760000, compare_at: 900000, available: true, image: IMG('oil'), short_description: 'رایحهٔ گلی و ملایم برای هر روز.', categories: [cats[3]], discount_pct: 16 },
+    { id: 'p6', slug: 'night-cologne', name: 'ادکلن شب', brand: 'نیلا', price: 290000, compare_at: null, available: true, image: IMG('mask'), short_description: 'رایحهٔ گرم و ماندگار برای شب.', categories: [cats[3]], discount_pct: 0 },
+    { id: 'p7', slug: 'volumizing-mascara', name: 'ریمل حجم‌دهنده', brand: 'دیوم', price: 720000, compare_at: 820000, available: true, image: IMG('serum'), short_description: 'ریمل حجم‌دهنده با فرمول ضدلک.', categories: [cats[0]], discount_pct: 12 },
+    { id: 'p8', slug: 'compact-powder', name: 'پودر فشرده', brand: 'گلو', price: 850000, compare_at: null, available: true, image: IMG('cream'), short_description: 'پودر فشرده برای جلوهٔ مات.', categories: [cats[2]], discount_pct: 0 }
   ];
   const detail = {
-    description: 'سرمی سبک و جذب‌شونده با ویتامین C خالص؛ مناسب استفادهٔ روزانه زیر کرم ضدآفتاب.',
-    seo_title: 'سرم ویتامین C | دیوم',
-    seo_description: 'سرم روشن‌کننده با ویتامین C برای درخشش روزانهٔ پوست.',
-    details: { volume: '۳۰ میلی‌لیتر', country: 'ایران', skin_type: 'همهٔ پوست‌ها', usage: 'روزانه', ingredients: 'ویتامین C، هیالورونیک اسید', how_to_use: 'صبح‌ها چند قطره روی پوست تمیز.', warnings: 'دور از دسترس کودکان نگهداری شود.' },
+    description: 'رژ لب مات با بافت سبک و پوشش کامل؛ مناسب استفادهٔ روزانه.',
+    seo_title: 'رژ لب مات | دیوم',
+    seo_description: 'رژ لب مات با پوشش کامل و ماندگاری مناسب برای استفادهٔ روزانه.',
+    details: { volume: '۳٫۵ گرم', country: 'ایران', skin_type: 'همهٔ پوست‌ها', usage: 'روزانه', ingredients: 'روغن جوجوبا، ویتامین E', how_to_use: 'روی لب‌ها بزنید.', warnings: 'دور از دسترس کودکان نگهداری شود.' },
     images: [
-      { path: IMG('serum'), alt: 'سرم ویتامین C', kind: 'image' },
-      { path: IMG('cream'), alt: 'بافت سرم', kind: 'image' },
+      { path: IMG('serum'), alt: 'رژ لب مات', kind: 'image' },
+      { path: IMG('cream'), alt: 'بافت رژ لب', kind: 'image' },
       { path: IMG('oil'), alt: 'بسته‌بندی', kind: 'image' }
     ],
     variants: [
-      { id: 'v1', name: '۳۰ میلی‌لیتر', price: 890000, available: true, swatch_color: null },
-      { id: 'v2', name: '۵۰ میلی‌لیتر', price: 1290000, available: false, swatch_color: null }
+      { id: 'v1', name: '۳٫۵ گرم', price: 890000, available: true, swatch_color: null },
+      { id: 'v2', name: '۵ گرم', price: 1290000, available: false, swatch_color: null }
     ]
   };
   const details = {};
   products.forEach((p) => {
-    details[p.slug] = p.slug === 'serum-vitamin-c'
+    details[p.slug] = p.slug === 'lipstick-matte'
       ? Object.assign({}, detail)
       : {
           description: p.short_description,
@@ -226,30 +226,30 @@ function storefrontFixtures() {
           seo_description: p.short_description,
           details: {},
           images: [{ path: p.image, alt: p.name, kind: 'image' }],
-          variants: p.slug === 'cream-hydrating' ? [
-            { id: 'w1', name: '۵۰ گرم', price: p.price, available: true, swatch_color: null },
-            { id: 'w2', name: '۱۰۰ گرم', price: p.price + 120000, available: true, swatch_color: null }
+          variants: p.slug === 'foundation-light' ? [
+            { id: 'w1', name: '۳۰ میلی‌لیتر', price: p.price, available: true, swatch_color: null },
+            { id: 'w2', name: '۵۰ میلی‌لیتر', price: p.price + 120000, available: true, swatch_color: null }
           ] : []
         };
   });
   const cart = [
-    { product_id: 'p1', variant_id: 'v1', slug: 'serum-vitamin-c', name: 'سرم ویتامین C', variant_name: '۳۰ میلی‌لیتر', price: 890000, image: IMG('serum'), qty: 1 },
-    { product_id: 'p2', variant_id: null, slug: 'cream-hydrating', name: 'کرم آبرسان', variant_name: '', price: 640000, image: IMG('cream'), qty: 2 }
+    { product_id: 'p1', variant_id: 'v1', slug: 'lipstick-matte', name: 'رژ لب مات', variant_name: '۳٫۵ گرم', price: 890000, image: IMG('serum'), qty: 1 },
+    { product_id: 'p2', variant_id: null, slug: 'foundation-light', name: 'کرم پودر سبک', variant_name: '', price: 640000, image: IMG('cream'), qty: 2 }
   ];
   const wishlist = [
-    { product_id: 'p5', slug: 'oil-nourishing', name: 'روغن مغذی', price: 760000, image: IMG('oil') },
-    { product_id: 'p6', slug: 'mask-clay', name: 'ماسک خاک رس', price: 290000, image: IMG('mask') }
+    { product_id: 'p5', slug: 'floral-perfume', name: 'عطر گلی روزانه', price: 760000, image: IMG('oil') },
+    { product_id: 'p6', slug: 'night-cologne', name: 'ادکلن شب', price: 290000, image: IMG('mask') }
   ];
   const summary = {
     ok: true, public_code: 'DM-8F3K2', order_status: 'new', payment_status: 'unpaid',
     total: 1580000, sub: 1390000, discount: 0, shipping_fee: 190000, discount_code: null,
     created_at: '2026-12-16T09:00:00Z', expires_at: '2026-12-16T09:30:00Z', review_deadline: null,
     items: [
-      { name: 'سرم ویتامین C', brand: 'دیوم', variant_name: '۳۰ میلی‌لیتر', qty: 1, sale: 890000 },
-      { name: 'کرم آبرسان', brand: 'گلو', variant_name: '', qty: 2, sale: 320000 }
+      { name: 'رژ لب مات', brand: 'دیوم', variant_name: '۳٫۵ گرم', qty: 1, sale: 890000 },
+      { name: 'کرم پودر سبک', brand: 'گلو', variant_name: '', qty: 2, sale: 320000 }
     ]
   };
-  const settings = { post_fee: 190000, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم' };
+  const settings = { post_fee: 190000, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم', hero_desktop: '', hero_mobile: '' };
   return { cats, brands, products, details, cart, wishlist, summary, settings };
 }
 
@@ -349,9 +349,9 @@ function storefrontMockSource() {
 const STOREFRONT_PAGES = [
   { key: 'home', path: '/', wait: '#home-grid .shop-card' },
   { key: 'shop', path: '/shop', wait: '#shop-grid .shop-card' },
-  { key: 'product', path: '/product/serum-vitamin-c', wait: '#pdp-buy' },
+  { key: 'product', path: '/product/lipstick-matte', wait: '#pdp-buy' },
   { key: 'brand', path: '/brand/dium', wait: '#brand-grid .shop-card' },
-  { key: 'category', path: '/category/skincare', wait: '#category-grid .shop-card' },
+  { key: 'category', path: '/category/eye-makeup', wait: '#category-grid .shop-card' },
   { key: 'brands', path: '/brands', wait: '.shop-brand-card' },
   { key: 'cart', path: '/cart', wait: '#cart-summary' },
   { key: 'wishlist', path: '/wishlist', wait: '#wishlist-root .shop-card' },
@@ -375,11 +375,11 @@ const CLICK_WHEN = (id, then) => `(function f(){var el=document.getElementById($
 PRESETS['storefront-interactions'] = [
   { name: 'interactions/390-drawer', path: '/shop', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-menu-btn'), wait: '#shop-drawer:not([hidden])' },
   { name: 'interactions/390-filter-sheet', path: '/shop', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-filter-open'), wait: '#shop-filter-sheet:not([hidden])' },
-  { name: 'interactions/390-mini-cart', path: '/product/serum-vitamin-c', w: 390, h: 844, viewportOnly: true,
+  { name: 'interactions/390-mini-cart', path: '/product/lipstick-matte', w: 390, h: 844, viewportOnly: true,
     eval: "(function f(){var v=document.querySelector('.shop-variant:not(.is-disabled)');var b=document.getElementById('pdp-add');if(!v||!b){setTimeout(f,100);return;}v.click();b.click();})()",
     wait: '#shop-mini:not([hidden])',
     probe: "(()=>{var m=document.getElementById('shop-mini');var p=document.querySelector('.shop-mini');var s=document.querySelector('.shop-mini__scrim');var r=e=>{var x=e.getBoundingClientRect();return [Math.round(x.x),Math.round(x.y),Math.round(x.width),Math.round(x.height)]};return {exists:!!m,hidden:m?m.hidden:null,scrim:s?getComputedStyle(s).display:null,rect:p?r(p):null,display:p?getComputedStyle(p).display:null,bg:p?getComputedStyle(p).backgroundColor:null,count:window.ShopCart?ShopCart.count():-1};})()" },
-  { name: 'interactions/390-lightbox', path: '/product/serum-vitamin-c', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-gallery-main'), wait: '.shop-lightbox' },
+  { name: 'interactions/390-lightbox', path: '/product/lipstick-matte', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-gallery-main'), wait: '.shop-lightbox' },
   {
     name: 'interactions/390-checkout-review', path: '/checkout', w: 390, h: 844, viewportOnly: true,
     eval: "(function f(){var n=document.getElementById('co-name');if(!n){setTimeout(f,100);return;}" +
