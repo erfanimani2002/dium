@@ -121,14 +121,25 @@
 </aside>
 
 <main class="shop-main shop-container" id="shop-main">
-  <section class="shop-hero is-fallback" id="shop-hero" aria-label="دیوم">
-    <picture class="shop-hero__picture">
-      <source id="shop-hero-mobile-src" media="(max-width: 767px)" srcset="/assets/logos/dium-tache-stacked.svg">
-      <img class="shop-hero__img" id="shop-hero-img" src="/assets/logos/dium-tache-stacked.svg" alt="" width="280" height="112" fetchpriority="high">
-    </picture>
-    <div class="shop-hero__actions">
-      <a class="btn btn--primary btn--lg" href="/shop" data-i18n="heroCta">شروع خرید</a>
+  <section class="shop-hero is-fallback" id="shop-hero" role="region" aria-roledescription="carousel" aria-label="دیوم">
+    <div class="shop-hero__slides" id="shop-hero-slides">
+      <div class="shop-hero__slide is-active" data-hero-slide role="group" aria-roledescription="slide" aria-label="اسلاید ۱">
+        <picture class="shop-hero__picture">
+          <source id="shop-hero-mobile-src" media="(max-width: 767px)" srcset="/assets/logos/dium-tache-stacked.svg">
+          <img class="shop-hero__img" id="shop-hero-img" src="/assets/logos/dium-tache-stacked.svg" alt="" width="280" height="112" fetchpriority="high" decoding="async">
+        </picture>
+        <div class="shop-hero__actions">
+          <a class="btn btn--primary btn--lg shop-hero__cta" href="/shop" data-i18n="heroCta">شروع خرید</a>
+        </div>
+      </div>
     </div>
+    <button class="shop-hero__nav shop-hero__nav--prev" id="shop-hero-prev" type="button" aria-label="اسلاید قبلی" hidden>
+      <span class="icon-slot" data-shop-icon="chevron-start" aria-hidden="true"></span>
+    </button>
+    <button class="shop-hero__nav shop-hero__nav--next" id="shop-hero-next" type="button" aria-label="اسلاید بعدی" hidden>
+      <span class="icon-slot" data-shop-icon="chevron-end" aria-hidden="true"></span>
+    </button>
+    <div class="shop-hero__dots" id="shop-hero-dots" role="group" aria-label="انتخاب اسلاید" hidden></div>
   </section>
 
   <section class="shop-services" aria-label="دسترسی سریع">

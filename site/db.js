@@ -126,13 +126,17 @@
       storefront_card_number: '',
       storefront_card_holder: '',
       storefront_hero_desktop: '',
-      storefront_hero_mobile: ''
+      storefront_hero_mobile: '',
+      storefront_hero_interval: 5
     };
     (res.data || []).forEach(function (row) {
       var v = row.value;
       if (row.key === 'post_fee' || row.key === 'rounding_step' || row.key === 'low_stock_threshold') {
         var n = Number(v);
         if (isFinite(n) && n >= 0) s[row.key] = Math.floor(n);
+      } else if (row.key === 'storefront_hero_interval') {
+        var hi = Number(v);
+        if (v !== '' && isFinite(hi) && hi >= 0 && hi <= 60) s.storefront_hero_interval = Math.floor(hi);
       } else if (row.key === 'snapp_multiplier') {
         var m = Number(v);
         if (isFinite(m) && m > 0) s.snapp_multiplier = m;
@@ -696,6 +700,21 @@
   };
   DB.deleteCategory = function (id) {
     return DB.rpc('delete_category', { p_id: id });
+  };
+  DB.heroSlides = function () {
+    return DB.rpc('admin_hero_slides');
+  };
+  DB.saveHeroSlide = function (payload) {
+    return DB.rpc('save_hero_slide', payload || {});
+  };
+  DB.deleteHeroSlide = function (id) {
+    return DB.rpc('delete_hero_slide', { p_id: id });
+  };
+  DB.setHeroSlideEnabled = function (id, enabled) {
+    return DB.rpc('set_hero_slide_enabled', { p_id: id, p_enabled: !!enabled });
+  };
+  DB.reorderHeroSlides = function (ids) {
+    return DB.rpc('reorder_hero_slides', { p_ids: ids || [] });
   };
   DB.setProductCategories = function (productId, ids, primary) {
     return DB.rpc('set_product_categories', {

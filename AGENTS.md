@@ -489,6 +489,20 @@ Conventions:
   stage and action bar. The hook contract (`.shop-card__add` generated in `shop-ui.js`) is
   checked by `tools/shop-hooks-check.mjs`; `tests/storefront-product-card.test.js` covers
   markup, escaping, wishlist mode, grid/skeleton and delegated add feedback.
+- Hero slider (Phase 11, migration 015): `public.storefront_hero_slides` holds ordered
+  slides (`desktop_path`, `mobile_path`, `cta_label`, `cta_href`, `enabled`,
+  `sort_order`); only `authenticated` members read it and all writes go through the
+  admin RPCs (`admin_hero_slides`, `save_hero_slide`, `delete_hero_slide`,
+  `set_hero_slide_enabled`, `reorder_hero_slides`). `storefront_home()` returns
+  `hero_slides` (enabled, non-empty, ordered) + `hero_interval` (setting
+  `storefront_hero_interval`, 0–60 s, default 5, 0 = no autoplay); legacy
+  `storefront_hero_desktop` / `hero_mobile` settings remain stored and feed the
+  pre-slider fallback. `#shop-hero` keeps the logo fallback markup and is enhanced by
+  `site/shop/shop-home.js` (`ShopHome.mount`): arrows, dots, RTL keyboard arrows, touch
+  swipe, hover/focus/touch/hidden pause, reduced-motion off, single-slide no controls,
+  active-slide-only tab/AT exposure, first slide eager/high priority and deferred
+  later slides. Manager → تنظیمات → «اسلایدهای هیرو فروشگاه» manages slides + interval.
+  `tests/storefront-hero-slider.test.js` and `tests/storefront_hero.sql` guard it.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -550,3 +564,4 @@ generate VAPID keys → deploy the frontend.
 | 2026-12-15 | Brands are first-class: `public.brands`, `products.brand_id`, snapshot rules, the live migration + parity test, and the SW cache-bump rule. |
 | 2026-12-16 | Storefront Liquid Glass redesign: `--shop-*` tokens in `@layer screens`, `shop-icons.js` / `shop-chrome.js`, the hook contract checker, storefront screenshot presets and the light-only UI rules. |
 | 2026-12-19 | Storefront Phases 9–10: drawer categories section (lazy, memoized `home()`, current-category state, retry), product card rebuilt from scratch (square stage, solid wishlist, full-width add CTA, wishlist reuse), new tests and SW cache `dium-v24`. |
+| 2026-12-19 | Storefront Phase 11: hero slider (`storefront_hero_slides`, admin RPCs + settings manager, autoplay interval, `ShopHome.mount` arrows/dots/swipe/keyboard/autoplay/reduced-motion, lazy later slides, legacy hero carry-over), new SQL/Node tests, SW cache `dium-v25`. |

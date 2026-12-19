@@ -302,8 +302,12 @@ function storefrontMockSource() {
       if (!c) return null;
       return P(c, {products: PRODUCTS.filter(function(p){ return (p.categories || []).some(function(k){ return k.slug === slug; }); })});
     }
+    var HERO_SLIDES = [
+      { id: 'h1', desktop: A('/tools/fixtures/shop-media/serum.svg'), mobile: A('/tools/fixtures/shop-media/serum.svg'), cta_label: 'شروع خرید', cta_href: '/shop' },
+      { id: 'h2', desktop: A('/tools/fixtures/shop-media/oil.svg'), mobile: A('/tools/fixtures/shop-media/oil.svg'), cta_label: 'دیدن برندها', cta_href: '/brands' }
+    ];
     var RPC = {
-      storefront_home: function(){ return {categories: CATS, brands: BRANDS, products: search({p_limit: 8}).items}; },
+      storefront_home: function(){ return {categories: CATS, brands: BRANDS, products: search({p_limit: 8}).items, hero_interval: 5, hero_slides: HERO_SLIDES}; },
       storefront_catalog: function(){ var s = search({p_limit: 60}); return s.items; },
       storefront_search: search,
       storefront_product: function(p){ return fullProduct(PRODUCTS.filter(function(x){ return x.slug === (p && p.p_slug); })[0]); },

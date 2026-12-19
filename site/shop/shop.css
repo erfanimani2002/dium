@@ -642,7 +642,7 @@
     font-size: var(--fs-caption);
   }
 
-  /* hero — image banner with one CTA (no text block) */
+  /* hero — image slider with one CTA per slide (no text block) */
   .shop-hero {
     position: relative;
     display: block;
@@ -661,6 +661,7 @@
     aspect-ratio: 4 / 5;
     min-height: 360px;
     max-height: 72svh;
+    touch-action: pan-y;
   }
   .shop-hero::before {
     content: "";
@@ -676,10 +677,32 @@
     display: none;
   }
   .shop-hero.is-fallback::before { display: block; }
-  .shop-hero__picture {
+  .shop-hero__slides {
     position: absolute;
     inset: 0;
     z-index: 1;
+  }
+  .shop-hero__slide {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(1.015);
+    transition: opacity 520ms var(--ease), transform 520ms var(--ease), visibility 520ms var(--ease);
+  }
+  .shop-hero__slide.is-active {
+    z-index: 2;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+  .shop-hero__picture {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
     display: block;
     inline-size: 100%;
     block-size: 100%;
@@ -702,19 +725,84 @@
   .shop-hero__actions {
     position: absolute;
     inset-inline: 0;
-    inset-block-end: clamp(18px, 6vw, 36px);
+    inset-block-end: clamp(52px, 9vw, 70px);
     z-index: 2;
     display: flex;
     justify-content: center;
     padding-inline: var(--s-4);
     pointer-events: none;
   }
+  .shop-hero.is-fallback .shop-hero__actions,
+  .shop-hero.is-single .shop-hero__actions { inset-block-end: clamp(18px, 6vw, 36px); }
   .shop-hero__actions .btn {
     pointer-events: auto;
     min-height: 52px;
     padding-inline: var(--s-8);
     box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--cocoa-deep) 55%, transparent);
   }
+  .shop-hero__nav {
+    position: absolute;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    color: var(--text);
+    cursor: pointer;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .shop-hero__nav--prev { inset-inline-start: var(--s-3); }
+  .shop-hero__nav--next { inset-inline-end: var(--s-3); }
+  .shop-hero__nav:hover, .shop-hero__nav:focus-visible {
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  }
+  .shop-hero__nav svg { inline-size: 20px; block-size: 20px; }
+  .shop-hero__nav[hidden], .shop-hero__dots[hidden] { display: none; }
+  .shop-hero__dots {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: max(4px, env(safe-area-inset-bottom));
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    pointer-events: none;
+  }
+  .shop-hero__dot {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .shop-hero__dot-mark {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--cocoa-deep) 42%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--cream-hi) 55%, transparent);
+    transition: inline-size 220ms var(--ease), background 220ms var(--ease);
+  }
+  .shop-hero__dot.is-active .shop-hero__dot-mark {
+    inline-size: 22px;
+    background: var(--cream-hi);
+    box-shadow: 0 1px 6px color-mix(in srgb, var(--cocoa-deep) 45%, transparent);
+  }
+  .shop-hero__dot:focus-visible, .shop-hero__nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .shop-eyebrow {
     display: inline-block;
     color: var(--cocoa);
@@ -1862,8 +1950,12 @@
       min-height: 420px;
       max-height: 620px;
     }
-    .shop-hero__actions { inset-block-end: clamp(24px, 4vw, 48px); }
+    .shop-hero__actions { inset-block-end: clamp(58px, 5vw, 74px); }
+    .shop-hero.is-fallback .shop-hero__actions,
+    .shop-hero.is-single .shop-hero__actions { inset-block-end: clamp(24px, 4vw, 48px); }
     .shop-hero__actions .btn { min-height: 56px; padding-inline: var(--s-10); }
+    .shop-hero__nav--prev { inset-inline-start: var(--s-4); }
+    .shop-hero__nav--next { inset-inline-end: var(--s-4); }
   }
   @media (min-width: 900px) {
     .shop-header__top {
@@ -1894,10 +1986,12 @@
   @media (prefers-reduced-motion: reduce) {
     .shop-main, .shop-tabbar__lens, .shop-drawer, .shop-sheet, .shop-sheet-scrim,
     .shop-icon-btn, .shop-card, .shop-card__photo img, .shop-card__wish, .shop-card__add, .shop-skip, .shop-brand-card,
-    .shop-cat, .shop-brand-chip, .shop-service, .shop-drawer__cat, .shop-drawer__cats-retry {
+    .shop-cat, .shop-brand-chip, .shop-service, .shop-drawer__cat, .shop-drawer__cats-retry,
+    .shop-hero__slide, .shop-hero__nav, .shop-hero__dot-mark {
       animation: none !important;
       transition: none !important;
     }
+    .shop-hero__slide { transform: none; }
     .shop-card:hover { transform: none; }
     .shop-card:hover .shop-card__photo img { transform: none; }
     .shop-cat:hover .shop-cat__media img { transform: none; }
@@ -1932,13 +2026,20 @@
       color: CanvasText;
       box-shadow: none;
     }
+    .shop-hero__nav, .shop-hero__dot-mark {
+      border: 1px solid CanvasText;
+      background: Canvas;
+      color: CanvasText;
+      box-shadow: none;
+    }
     .shop-card__placeholder::before, .shop-empty::before, .shop-hero::before { display: none; }
   }
 
   /* print: no glass, no floating chrome, no blobs — a clean document */
   @media print {
     .shop-header, .shop-tabbar, .shop-footer, .shop-scrim, .shop-drawer, #shop-mini,
-    .shop-notice, .shop-sticky-buy, .shop-sheet, .shop-sheet-scrim, .app-ambient { display: none !important; }
+    .shop-notice, .shop-sticky-buy, .shop-sheet, .shop-sheet-scrim, .app-ambient,
+    .shop-hero__nav, .shop-hero__dots { display: none !important; }
     .shop-body { padding: 0; background: #fff; }
     .shop-card, .shop-form, .shop-cart__summary, .shop-page-head, .shop-empty {
       box-shadow: none !important;

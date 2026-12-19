@@ -1,3 +1,52 @@
+## storefront Phase 11 (unreleased) / 2026-12-19 — hero slider
+
+- **Hero slider**: the home hero (`#shop-hero`) is now a fully functional carousel.
+  Each slide carries its own desktop and mobile image (a `<picture>` with a mobile
+  `<source>` at ≤ 767 px), its own «شروع خرید» button label and internal/`https` link,
+  and an enabled flag. `site/shop/shop-home.js` (`ShopHome.mount`) renders the slides,
+  previous/next arrows, pagination dots, keyboard arrows (RTL-aware), touch swipe
+  (horizontal intent only, vertical scrolling preserved), wraps around at both ends,
+  and autoplays at the configured interval. Autoplay pauses on hover, keyboard focus
+  inside the hero, touch, and hidden tabs, and is disabled under
+  `prefers-reduced-motion`. A single slide hides arrows/dots and never autoplays;
+  with no enabled slides the branded logo fallback remains. Slides use a subtle
+  opacity/scale transition, and only the active slide is exposed to screen readers
+  and tab order (`inert`/`aria-hidden`/`tabindex="-1"` on the rest).
+- **Image loading**: the first slide is eager with `fetchpriority="high"`; later
+  slides start as `data-src` / `data-srcset` and are hydrated when shown or after
+  the first image finishes loading (or a 2.5 s fallback delay), so they do not
+  compete with the hero LCP.
+- **Manager** (تنظیمات → «اسلایدهای هیرو فروشگاه»): add, edit, delete, enable/disable
+  and reorder («بالا» / «پایین») slides with desktop/mobile thumbnails, button label
+  and link, plus the autoplay interval in seconds (0–60, 0 = off). Uploads reuse the
+  existing `product-media` bucket and compression helper; the legacy single hero
+  editors are removed from the UI.
+- **Backend** (`migrations/015_storefront_hero_slides.sql` + `_down.sql`, mirrored in
+  `setup.sql` section 19): new `public.storefront_hero_slides` table with RLS and
+  no anon access; admin-only RPCs `admin_hero_slides()`, `save_hero_slide(...)`,
+  `delete_hero_slide(uuid)`, `set_hero_slide_enabled(uuid, boolean)`,
+  `reorder_hero_slides(uuid[])` granted only to `authenticated`; the
+  `storefront_hero_interval` setting (validated 0–60, default 5); `storefront_home()`
+  now returns `hero_slides` (enabled, ordered, non-empty) and `hero_interval`. An
+  existing `storefront_hero_desktop` / `storefront_hero_mobile` pair is carried into
+  a first slide when the table is empty; the legacy settings stay stored so the
+  down migration restores the old hero.
+- **Tests**: `tests/storefront_hero.sql` (anon refusal, defaults, validation, public
+  filtering, reorder, delete, interval validation, non-member refusal) and
+  `tests/privileges.sql` (five new authenticated signatures); `tests/storefront-hero-slider.test.js`
+  (114 checks: markup/CSS/admin wiring, `safeHref`, normalization, escaping, interval
+  clamping, arrows, dots, swipe, keyboard, pause rules, reduced motion, single-slide
+  and fallback behaviour). `tools/ui-shots.mjs` home fixture serves three slides.
+  Service worker cache bumped to `dium-v25`.
+- Verified (executed): `run-tests` 232, `run-sql-tests` 25/25, `deno test supabase/functions/_shared/`
+  23 passed, `test-brand-migration` 16/16 + fresh-schema no-op, `telegram-smoke --mock` 18/18,
+  `contrast` 149/149, every `tests/*.test.js` (incl. the new 114-check hero suite),
+  `shop-hooks-check` (11 shells, 124 script references, 254 static hooks, ALL PASSED),
+  CDP QA of the slider at 320/360/390/430/600/768/1280 (arrows, dots, swipe, keyboard,
+  autoplay, reduced motion, fallback, single slide, legacy fallback) and the manager
+  slide manager at 390/1280 with no console errors or page overflow; regenerated
+  `docs/screens/storefront-viewport/390-home.png` and `1280-home.png`.
+
 ## storefront phases 9–10 (unreleased) / 2026-12-19 — drawer categories + product card redesign
 
 - **Drawer categories (Phase 9)**: all 11 storefront shells now carry a dedicated

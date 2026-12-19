@@ -2311,25 +2311,152 @@
       };
       return el;
     }
-    var heroDesktop = heroEditor('تصویر هیرو — دسکتاپ', s.storefront_hero_desktop, 'تصویر افقی برای نمایشگرهای بزرگ؛ پیشنهاد ۱۲:۵. عکس فشرده می‌شود.');
-    var heroMobile = heroEditor('تصویر هیرو — موبایل', s.storefront_hero_mobile, 'تصویر عمودی برای موبایل؛ پیشنهاد ۴:۵. عکس فشرده می‌شود.');
-    host.appendChild(settingsGroup('تصویر هیرو فروشگاه', [
-      E('p', { class: 'field__hint', text: 'تصویر صفحه اصلی به صورت جداگانه برای دسکتاپ و موبایل بارگذاری می‌شود. اگر تصویری انتخاب نشود، لوگوی دیوم نمایش داده می‌شود.' }),
-      heroDesktop,
-      heroMobile,
-      btn('ذخیره تصاویر هیرو', { cls: 'btn--primary btn--sm', onClick: function (e) {
-        return UI.withBusy(e.currentTarget, async function () {
-          var d = await heroDesktop.resolve();
-          var m = await heroMobile.resolve();
-          await DB.setSetting('storefront_hero_desktop', d);
-          await DB.setSetting('storefront_hero_mobile', m);
-          heroDesktop.commit(d);
-          heroMobile.commit(m);
-          S.settings = await DB.loadSettings(); App.settings = S.settings;
-          UI.toast('تصاویر هیرو ذخیره شد', 'ok');
-        }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
-      } })
+
+    /* ---- hero slider slides (Phase 11) ---- */
+    var heroList = E('div', { class: 'stack' });
+    var heroRows = [];
+    var heroInterval = input({
+      type: 'text', inputmode: 'numeric', dir: 'ltr',
+      class: 'field__input ltr', style: 'max-width:120px',
+      value: String(s.storefront_hero_interval != null ? s.storefront_hero_interval : 5)
+    });
+    function heroThumb(url, w, h) {
+      return E('img', {
+        class: 'thumb', src: url, alt: '', loading: 'lazy',
+        style: 'width:' + w + 'px;height:' + h + 'px;object-fit:cover;flex:none'
+      });
+    }
+    function heroBtn(label, opts) {
+      var b = btn(label, opts);
+      b.style.minHeight = '44px';
+      b.style.paddingInline = '12px';
+      b.style.fontSize = 'var(--fs-small)';
+      return b;
+    }
+    function openHeroForm(slide) {
+      var isNew = !slide;
+      var desktop = heroEditor('تصویر اسلاید — دسکتاپ', slide ? slide.desktop : '', 'تصویر افقی برای نمایشگرهای بزرگ؛ پیشنهاد ۱۲:۵. عکس فشرده می‌شود.');
+      var mobile = heroEditor('تصویر اسلاید — موبایل', slide ? slide.mobile : '', 'تصویر عمودی برای موبایل؛ پیشنهاد ۴:۵. اگر خالی بماند تصویر دسکتاپ نمایش داده می‌شود.');
+      var labelI = input({
+        value: slide ? (slide.cta_label || '') : 'شروع خرید',
+        placeholder: 'شروع خرید', maxlength: 40
+      });
+      var hrefI = input({
+        class: 'field__input ltr', dir: 'ltr',
+        value: slide ? (slide.cta_href || '/shop') : '/shop',
+        placeholder: '/shop', maxlength: 500
+      });
+      var enabledI = E('input', { type: 'checkbox', checked: slide ? !!slide.enabled : true });
+      UI.sheet({
+        title: isNew ? 'افزودن اسلاید هیرو' : 'ویرایش اسلاید هیرو',
+        body: E('div', { class: 'stack' },
+          desktop,
+          mobile,
+          UI.field('متن دکمه', labelI, 'اگر خالی بماند «شروع خرید» نمایش داده می‌شود.'),
+          UI.field('نشانی دکمه', hrefI, 'مسیر داخلی مثل /shop یا نشانی کامل https://… .'),
+          E('label', { class: 'cluster' }, enabledI, E('span', { text: 'نمایش این اسلاید در فروشگاه' }))),
+        actions: [
+          { label: 'انصراف', value: null },
+          { label: 'ذخیره', cls: 'btn--primary', onClick: function (close, b) {
+            return UI.withBusy(b, async function () {
+              var d = await desktop.resolve();
+              var m = await mobile.resolve();
+              if (!d && !m) throw new Error('حداقل یک تصویر انتخاب کنید');
+              await DB.saveHeroSlide({
+                p_id: slide ? slide.id : null,
+                p_desktop: d,
+                p_mobile: m,
+                p_cta_label: labelI.value.trim(),
+                p_cta_href: hrefI.value.trim(),
+                p_enabled: enabledI.checked
+              });
+              UI.toast(isNew ? 'اسلاید اضافه شد' : 'اسلاید ذخیره شد', 'ok');
+              close(true);
+              paintHeroList();
+            });
+          } }
+        ]
+      });
+    }
+    function moveHeroSlide(e, idx, delta) {
+      return UI.withBusy(e.currentTarget, async function () {
+        var j = idx + delta;
+        if (j < 0 || j >= heroRows.length) return;
+        var ids = heroRows.map(function (x) { return x.id; });
+        var tmp = ids[idx]; ids[idx] = ids[j]; ids[j] = tmp;
+        await DB.reorderHeroSlides(ids);
+        paintHeroList();
+      }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
+    }
+    function heroRow(sl, idx, total) {
+      var label = sl.cta_label || 'شروع خرید';
+      var preview = E('div', { class: 'cluster', style: 'gap:6px;flex:none' },
+        sl.desktop ? heroThumb(DB.mediaUrl(sl.desktop), 96, 60) : null,
+        sl.mobile ? heroThumb(DB.mediaUrl(sl.mobile), 44, 56) : null);
+      return E('div', { class: 'card', style: 'padding:12px' },
+        E('div', { class: 'cluster cluster--between', style: 'gap:10px' },
+          E('div', { class: 'cluster', style: 'gap:10px;align-items:center;min-width:0' },
+            preview,
+            E('div', { class: 'stack', style: 'gap:2px;min-width:0' },
+              E('strong', { text: fa(idx + 1) + '. ' + label + (sl.enabled ? '' : ' · غیرفعال') }),
+              E('span', { class: 'field__hint ltr', dir: 'ltr', text: sl.cta_href || '/shop' }),
+              E('span', { class: 'field__hint', text: (sl.desktop ? 'دسکتاپ' : 'بدون دسکتاپ') + ' · ' + (sl.mobile ? 'موبایل' : 'بدون موبایل') }))),
+          E('div', { class: 'cluster' },
+            heroBtn('بالا', { cls: 'btn--quiet', disabled: idx === 0, onClick: function (e) { return moveHeroSlide(e, idx, -1); } }),
+            heroBtn('پایین', { cls: 'btn--quiet', disabled: idx === total - 1, onClick: function (e) { return moveHeroSlide(e, idx, 1); } }),
+            heroBtn('ویرایش', { cls: 'btn--quiet', onClick: function () { openHeroForm(sl); } }),
+            heroBtn(sl.enabled ? 'غیرفعال' : 'فعال', { cls: 'btn--quiet', onClick: function (e) {
+              return UI.withBusy(e.currentTarget, async function () {
+                await DB.setHeroSlideEnabled(sl.id, !sl.enabled);
+                UI.toast(sl.enabled ? 'اسلاید غیرفعال شد' : 'اسلاید فعال شد', 'ok');
+                paintHeroList();
+              }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
+            } }),
+            heroBtn('حذف', { cls: 'btn--danger-quiet', onClick: function () {
+              UI.confirm('اسلاید «' + label + '» حذف شود؟', { title: 'حذف اسلاید', danger: true, okLabel: 'حذف' }).then(function (yes) {
+                if (!yes) return;
+                DB.deleteHeroSlide(sl.id).then(function () {
+                  UI.toast('اسلاید حذف شد', 'ok');
+                  paintHeroList();
+                }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
+              });
+            } }))));
+    }
+    function paintHeroList() {
+      clear(heroList);
+      DB.heroSlides().then(function (rows) {
+        clear(heroList);
+        heroRows = rows || [];
+        if (!heroRows.length) {
+          heroList.appendChild(E('p', { class: 'muted small', text: 'هنوز اسلایدی ثبت نشده است؛ تا زمانی که اسلایدی اضافه نشود لوگوی دیوم نمایش داده می‌شود.' }));
+          return;
+        }
+        heroRows.forEach(function (sl, idx) { heroList.appendChild(heroRow(sl, idx, heroRows.length)); });
+      }).catch(function (e) {
+        clear(heroList);
+        heroList.appendChild(E('p', { class: 'muted small', text: UI.errMessage(e) }));
+      });
+    }
+    host.appendChild(settingsGroup('اسلایدهای هیرو فروشگاه', [
+      E('p', { class: 'field__hint', text: 'اسلایدهای صفحه اصلی را اضافه، ویرایش، جابه‌جا یا فعال/غیرفعال کنید. هر اسلاید تصویر دسکتاپ و موبایل و دکمه مخصوص خودش را دارد؛ اگر هیچ اسلاید فعالی نباشد لوگوی دیوم نمایش داده می‌شود.' }),
+      E('div', { class: 'cluster', style: 'align-items:flex-end' },
+        UI.field('فاصله چرخش خودکار (ثانیه)', heroInterval, 'عدد ۰ تا ۶۰؛ ۰ یعنی چرخش خودکار خاموش است.'),
+        heroBtn('ذخیره فاصله چرخش', { cls: 'btn--primary', onClick: function (e) {
+          return UI.withBusy(e.currentTarget, async function () {
+            var val = UI.parseInt10(heroInterval.value);
+            if (val == null || val < 0 || val > 60) throw new Error('فاصله چرخش باید عددی بین ۰ تا ۶۰ باشد');
+            await DB.setSetting('storefront_hero_interval', String(val));
+            S.settings = await DB.loadSettings(); App.settings = S.settings;
+            UI.toast('فاصله چرخش ذخیره شد', 'ok');
+          }).catch(function (err) { UI.toast(UI.errMessage(err), 'err'); });
+        } })),
+      E('div', { class: 'divider' }),
+      E('div', { class: 'cluster cluster--between' },
+        E('strong', { text: 'اسلایدها' }),
+        heroBtn('افزودن اسلاید', { cls: 'btn--primary', icon: 'plus', onClick: function () { openHeroForm(null); } })),
+      heroList
     ]));
+    paintHeroList();
 
     var cardBank = input({ value: s.storefront_bank_name || '', placeholder: 'نام بانک' });
     var cardNumber = input({ value: s.storefront_card_number || '', placeholder: '6037 …' });
