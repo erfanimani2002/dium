@@ -1,3 +1,35 @@
+## storefront phases 9–10 (unreleased) / 2026-12-19 — drawer categories + product card redesign
+
+- **Drawer categories (Phase 9)**: all 11 storefront shells now carry a dedicated
+  «دسته‌بندی‌ها» section inside the mobile hamburger drawer, between the drawer head and the
+  main nav. The section head has the title and «همهٔ محصولات» → `/shop#shop-categories`; the
+  rows show each active category's thumbnail (grid icon fallback), name and chevron, link to
+  `/category/<slug>`, and mark the current category with `aria-current="page"`. `shop.js`
+  loads the list lazily on first drawer open from `ShopDB.home()` (now memoized in
+  `shop-data.js`, with cache cleared on failure) and renders loading, empty and error+retry
+  states. Rows are 48 px, the drawer scrolls internally at 320 px, focus still moves to the
+  close button and returns to the menu button on Escape/scrim close.
+- **Product card redesign (Phase 10)**: rebuilt `ShopUI.card()` from scratch — an `<article
+  class="shop-card">` with a square editorial `.shop-card__stage` (photo or logo placeholder,
+  cocoa `.shop-card__discount` pill, solid 44 px `.shop-card__wish`), a compact body
+  (`.shop-card__meta` brand + availability pill, two-line `<h3>` name link, `.shop-card__pricing`
+  with tabular price + strikethrough compare), and a full-width 44 px `.shop-card__add` CTA
+  with cart icon + label that briefly switches to a check + «اضافه شد» on add (disabled and
+  `is-out` for unavailable products). Skeleton cards mirror the new structure. `/wishlist`
+  now reuses the same card (`opts.wishlist`) instead of maintaining duplicate markup; the PDP
+  compare price keeps the shared `.shop-price__was` style. Reduced-motion, hover, contrast,
+  forced-colors and print rules were updated for the new classes.
+- **Tests**: `tests/storefront-drawer-categories.test.js` (72 checks, static shells + drawer
+  behaviour), `tests/storefront-product-card.test.js` (53 checks, markup, wishlist mode,
+  skeleton/grid, delegated add feedback). `ui-kit.html` card examples updated. Service worker
+  cache bumped to `dium-v24`.
+- Verified (executed): `shop-hooks-check` (11 shells, 124 script references, 247 static hooks,
+  ALL PASSED), `run-tests` 232, `run-sql-tests` 24/24, `deno test supabase/functions/_shared/`
+  23 passed, every `tests/*.test.js`, contrast checks, CDP QA across 320/360/390/430/600/768
+  (drawer + cards) and 1280 (cards) with no console errors or horizontal overflow (drawer
+  categories links/thumbnails/active/error/retry/empty/Escape/scrim; card add/wishlist/remove/
+  disabled/price-compare/PDP), regenerated storefront screenshots.
+
 ## storefront redesign (unreleased) / 2026-12-19 — hero, rails, quick add, header, cosmetics copy
 
 - **Hero**: removed all hero headings/copy; the banner is a single CTA «شروع خرید» over

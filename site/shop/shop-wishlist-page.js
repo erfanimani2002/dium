@@ -3,7 +3,6 @@
   'use strict';
   var host;
   function $(s, c) { return (c || doc).querySelector(s); }
-  function esc(s) { return root.ShopUI.esc(s); }
   function pageHead() {
     return '<header class="shop-page-head shop-page-head--catalog"><div><h1>علاقه‌مندی‌ها</h1></div></header>';
   }
@@ -16,21 +15,7 @@
       return;
     }
     host.innerHTML = pageHead() + '<div class="shop-grid">' + list.map(function (it) {
-      return '<div class="shop-card">' +
-        '<a class="shop-card__link" href="/product/' + encodeURIComponent(it.slug) + '">' +
-          '<span class="shop-card__media">' +
-            (it.image ? '<img src="' + esc(root.ShopDB.photoUrl(it.image)) + '" alt="" loading="lazy" width="400" height="400">' : '') +
-          '</span>' +
-          '<span class="shop-card__body">' +
-            '<span class="shop-card__name">' + esc(it.name) + '</span>' +
-            '<span class="shop-card__price"><b>' + esc(root.ShopUI.price(it.price)) + '</b></span>' +
-          '</span>' +
-        '</a>' +
-        '<div class="shop-card__foot">' +
-          '<button type="button" class="btn btn--secondary btn--sm" data-wish-add="' + esc(it.product_id) + '">افزودن به سبد</button>' +
-          '<button type="button" class="btn btn--quiet btn--sm" data-wish-remove="' + esc(it.product_id) + '">حذف</button>' +
-        '</div>' +
-      '</div>';
+      return root.ShopUI.card(it, { wishlist: true });
     }).join('') + '</div>';
 
     Array.prototype.forEach.call(host.querySelectorAll('[data-wish-remove]'), function (b) {

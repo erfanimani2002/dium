@@ -259,6 +259,20 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   All storefront copy positions Dium as an online cosmetics/makeup retailer. Backed by
   `migrations/014_storefront_hero_category_media.sql` (+ `_down.sql`, mirrored in
   `setup.sql`).
+- Phase 9 (drawer categories): the mobile hamburger drawer has a dedicated «دسته‌بندی‌ها»
+  section above the main nav — a row per active category with its thumbnail (or grid
+  fallback) linking to `/category/<slug>`, the current category highlighted, and «همهٔ
+  محصولات» → `/shop#shop-categories`. It loads lazily on first open through the memoized
+  `storefront_home` call, with loading, empty and error+retry states. All 11 shells share
+  the same markup; the footer, Escape and scrim close paths still return focus to the menu
+  button.
+- Phase 10 (product card redesign): `ShopUI.card()` was rebuilt from scratch — a square
+  editorial media stage with a cocoa discount badge and a solid 44 px wishlist button, a
+  tight info block (brand + availability, two-line title, prominent price with compare
+  price), and a full-width 44 px add-to-cart CTA that flashes a check + «اضافه شد» and
+  opens the mini-cart. Unavailable products dim the image and show a disabled «ناموجود»
+  button. `/wishlist` reuses the same card with its remove/add actions, and skeletons match
+  the new structure.
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
   compare-at price, gallery, categories); Settings → «تصویر هیرو فروشگاه» (desktop/mobile
   hero images), «دسته‌بندی‌های فروشگاه» (name, slug, thumbnail — falls back to a product
@@ -822,7 +836,9 @@ Notes:
 | `node tests/shop-cart.test.js` | 18 checks: guest cart merge/quantity/subtotal/remove/replace + wishlist toggle/remove (localStorage stubs). |
 | `node tests/shop-phone.test.js` | 22 checks: the checkout's mobile normalizer (`phoneDigits`/`isValidMobile`) — local `09…`, national `9…`, `+98`, `0098`, Persian/Arabic digits, spaces/dashes; rejects landlines, short and non‑mobile input. |
 | `node tests/storefront-stacking.test.js` | Static guard for the storefront stacking contract: `.shop-footer` stacks below `.shop-main` (so fixed/sticky bars are never painted under it), the main fade uses no `transform`, and the phone checkout bar is fixed with safe-area padding (tab bar hidden on `/checkout`). |
-| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 11 shells, 124 script references, 232 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
+| `node tests/storefront-drawer-categories.test.js` | 72 checks: every storefront shell carries the drawer categories section/header/all link/loading note; `shop.js` renders `/category/<slug>` rows with thumbnails or grid fallback, escapes names, marks only the current category, fetches once on first open, and keeps cached content on re-open. |
+| `node tests/storefront-product-card.test.js` | 53 checks: the rebuilt card markup (stage/photo/placeholder, discount badge, wishlist hooks, stock pill, price/compare, enabled/disabled add CTA), escaping, wishlist mode (`data-wish-remove` / `data-wish-add`), grid/skeleton output and delegated add feedback (check icon, «اضافه شد», toast, restore timer, disabled ignore). |
+| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 11 shells, 124 script references, 247 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
 | `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs and glass over the ambient blobs): 149 checks, 0 fail. |
 | `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up. |
 
@@ -923,6 +939,14 @@ Notes:
     sticky buy bar and branded empty states render; the manager pages are pixel-identical.
     Keyboard: Tab reaches every control (44 px), Esc closes the drawer/sheets/lightbox and focus
     returns to the trigger. Print one order page (Ctrl+P): no glass, blobs or tab bar in the output.
+29. Drawer categories (Phase 9): on a phone width open the menu — the «دسته‌بندی‌ها» section lists
+    every active category with its thumbnail and navigates to `/category/<slug>`; on a category
+    page that row is highlighted. «همهٔ محصولات» opens `/shop#shop-categories`. Turn off the
+    network once to see the retry state, then reconnect and retry.
+30. Product cards (Phase 10): on `/shop`, `/`, a category/brand page and `/wishlist` — the square
+    media stage, discount badge, wishlist heart, name, price/compare and full-width add button
+    render on 320–1440 px; adding flashes a check + «اضافه شد» and opens the mini-cart; an
+    unavailable product shows «ناموجود» with a disabled button; hearts toggle wishlist state.
 
 ---
 

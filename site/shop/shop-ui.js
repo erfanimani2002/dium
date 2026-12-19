@@ -24,47 +24,74 @@
   function photo(item) { return root.ShopDB ? root.ShopDB.photoUrl(item && item.image) : (item && item.image) || ''; }
   function media(path) { return root.ShopDB ? root.ShopDB.mediaUrl(path) : path; }
 
-  function card(item) {
+  /* Product card — rebuilt from scratch (Phase 10): a square editorial stage
+     with the discount marker and a solid wishlist button, a tight info block
+     (brand + availability, two-line title, price/compare), and a full-width
+     add-to-cart CTA. `opts.wishlist` reuses the same card for /wishlist with
+     its existing data-wish-remove / data-wish-add hooks. */
+  function card(item, opts) {
+    opts = opts || {};
+    var wishlist = !!opts.wishlist;
     var slug = encodeURIComponent(item.slug || '');
+    var href = '/product/' + slug;
     var disc = discountPct(item);
-    var compare = item.compare_at ? '<span class="shop-card__compare shop-price__was">' + esc(price(item.compare_at)) + '</span>' : '';
-    var badge = disc > 0 ? '<span class="shop-card__badge">٪' + esc(fa(disc)) + '</span>' : '';
-    var pill = item.available
-      ? '<span class="shop-pill shop-pill--in">موجود</span>'
-      : '<span class="shop-pill shop-pill--out">ناموجود</span>';
+    var out = item.available === false;
+    var hasAvail = item.available === true || item.available === false;
     var image = item.image
-      ? '<img src="' + esc(photo(item)) + '" alt="' + esc(item.name) + '" loading="lazy" width="400" height="400">'
+      ? '<img src="' + esc(photo(item)) + '" alt="" loading="lazy" width="400" height="400" decoding="async">'
       : '<span class="shop-card__placeholder" aria-hidden="true"><img src="/assets/logos/dium-tache-icon.svg" alt="" width="120" height="120" loading="lazy"></span>';
-    return '<div class="shop-card">' +
-      '<a class="shop-card__link" href="/product/' + slug + '">' +
-        '<span class="shop-card__media">' + image + badge + '</span>' +
-        '<span class="shop-card__body">' +
-          '<span class="shop-card__brand">' + esc(item.brand || '') + '</span>' +
-          '<span class="shop-card__name">' + esc(item.name) + '</span>' +
-          '<span class="shop-card__price shop-price"><b class="shop-price__now">' + esc(price(item.price)) + '</b>' + compare + '</span>' +
-        '</span>' +
-        '<span class="shop-card__foot">' + pill + '<span class="shop-card__more">مشاهده</span></span>' +
-      '</a>' +
-      '<button type="button" class="shop-card__wish" data-wish="' + esc(item.id) + '"' +
+    var badge = disc > 0 ? '<span class="shop-card__discount">٪' + esc(fa(disc)) + '</span>' : '';
+    var compare = item.compare_at ? '<span class="shop-price__was">' + esc(price(item.compare_at)) + '</span>' : '';
+    var wish;
+    if (wishlist) {
+      wish = '<button type="button" class="shop-card__wish is-active" data-wish-remove="' +
+        esc(item.product_id || item.id || '') + '" aria-label="حذف از علاقه‌مندی‌ها" aria-pressed="true">' + icon('heart') + '</button>';
+    } else {
+      wish = '<button type="button" class="shop-card__wish" data-wish="' + esc(item.id) + '"' +
         ' data-wish-slug="' + esc(item.slug || '') + '" data-wish-name="' + esc(item.name) + '"' +
         ' data-wish-price="' + esc(item.price) + '" data-wish-image="' + esc(item.image || '') + '"' +
-        ' aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false">' +
-        icon('heart') +
-      '</button>' +
-      '<button type="button" class="shop-card__add" data-add-cart="' + esc(item.id) + '"' +
-        ' data-add-slug="' + esc(item.slug || '') + '" data-add-name="' + esc(item.name) + '"' +
-        ' data-add-price="' + esc(item.price) + '" data-add-image="' + esc(item.image || '') + '"' +
-        (item.available === false ? ' disabled aria-disabled="true"' : '') +
-        ' aria-label="افزودن به سبد خرید">' +
-        icon('cart') +
+        ' aria-label="افزودن به علاقه‌مندی‌ها" aria-pressed="false">' + icon('heart') + '</button>';
+    }
+    var meta = wishlist ? '' :
+      '<div class="shop-card__meta">' +
+        '<span class="shop-card__brand">' + esc(item.brand || '') + '</span>' +
+        (hasAvail
+          ? '<span class="shop-card__stock shop-pill ' + (out ? 'shop-pill--out' : 'shop-pill--in') + '">' +
+            (out ? 'ناموجود' : 'موجود') + '</span>'
+          : '') +
+      '</div>';
+    var addAttrs = wishlist
+      ? ' data-wish-add="' + esc(item.product_id || item.id || '') + '"'
+      : ' data-add-cart="' + esc(item.id) + '" data-add-slug="' + esc(item.slug || '') + '"' +
+        ' data-add-name="' + esc(item.name) + '" data-add-price="' + esc(item.price) + '"' +
+        ' data-add-image="' + esc(item.image || '') + '"' +
+        (out ? ' disabled aria-disabled="true"' : '');
+    var add = '<div class="shop-card__actions">' +
+      '<button type="button" class="shop-card__add' + (out ? ' is-out' : '') + '"' + addAttrs +
+        ' aria-label="' + (out ? 'ناموجود' : 'افزودن به سبد خرید') + '">' +
+        '<span class="shop-card__add-icon" aria-hidden="true">' + icon('cart') + '</span>' +
+        '<span class="shop-card__add-label">' + (out ? 'ناموجود' : 'افزودن به سبد') + '</span>' +
       '</button>' +
     '</div>';
+    return '<article class="shop-card' + (out ? ' shop-card--out' : '') + '">' +
+      '<div class="shop-card__stage">' +
+        '<a class="shop-card__photo" href="' + href + '" tabindex="-1" aria-hidden="true">' + image + '</a>' +
+        badge +
+        wish +
+      '</div>' +
+      '<div class="shop-card__body">' +
+        meta +
+        '<h3 class="shop-card__name"><a class="shop-card__name-link" href="' + href + '">' + esc(item.name) + '</a></h3>' +
+        '<div class="shop-card__pricing shop-price"><b class="shop-price__now">' + esc(price(item.price)) + '</b>' + compare + '</div>' +
+      '</div>' +
+      add +
+    '</article>';
   }
 
   function grid(items, host) {
     if (!host) return;
     if (!items || !items.length) { empty(host, 'محصولی برای نمایش نیست.'); return; }
-    host.innerHTML = items.map(card).join('');
+    host.innerHTML = (items || []).map(function (it) { return card(it); }).join('');
     if (root.ShopWishlist) root.ShopWishlist.paint();
   }
 
@@ -77,8 +104,15 @@
   function skeleton(host, n) {
     if (!host) return;
     host.innerHTML = new Array(n || 6).fill(
-      '<div class="shop-card shop-card--skeleton"><span class="shop-card__media skeleton"></span>' +
-      '<span class="shop-card__body"><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span></div>'
+      '<div class="shop-card shop-card--skeleton" aria-hidden="true">' +
+        '<span class="shop-card__stage skeleton"></span>' +
+        '<span class="shop-card__body">' +
+          '<span class="skeleton skeleton--line skeleton--short"></span>' +
+          '<span class="skeleton skeleton--line"></span>' +
+          '<span class="skeleton skeleton--line skeleton--short"></span>' +
+        '</span>' +
+        '<span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span>' +
+      '</div>'
     ).join('');
   }
 
@@ -338,8 +372,10 @@
     } else { toast(url); }
   }
 
-  /* Compact add-to-cart buttons on product cards. Delegated so every grid
-     (home, catalog, brand, category, similar, wishlist) gets the same feedback. */
+  /* Add-to-cart buttons on product cards. Delegated so every grid (home,
+     catalog, brand, category, similar) gets the same feedback: the button
+     icon turns into a check, the label changes briefly, the toast shows and
+     ShopCart dispatches dium:cart-added for the mini-cart. */
   function wireCardAdd() {
     doc.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('[data-add-cart]') : null;
@@ -357,13 +393,26 @@
         image: btn.getAttribute('data-add-image') || '',
         qty: 1
       });
-      if (!btn.__shopAddHtml) btn.__shopAddHtml = btn.innerHTML;
+      var iconEl = btn.querySelector('.shop-card__add-icon');
+      var labelEl = btn.querySelector('.shop-card__add-label');
+      if (iconEl) {
+        if (!btn.__shopAddHtml) btn.__shopAddHtml = iconEl.innerHTML;
+        iconEl.innerHTML = icon('check');
+      } else {
+        if (!btn.__shopAddHtml) btn.__shopAddHtml = btn.innerHTML;
+        btn.innerHTML = icon('check');
+      }
+      if (labelEl) {
+        if (btn.__shopAddLabel == null) btn.__shopAddLabel = labelEl.textContent;
+        labelEl.textContent = root.ShopI18n ? root.ShopI18n.t('added', 'اضافه شد') : 'اضافه شد';
+      }
       btn.classList.add('is-added');
-      btn.innerHTML = icon('check');
       clearTimeout(btn.__shopAddTimer);
       btn.__shopAddTimer = setTimeout(function () {
         btn.classList.remove('is-added');
-        btn.innerHTML = btn.__shopAddHtml;
+        if (iconEl) iconEl.innerHTML = btn.__shopAddHtml || icon('cart');
+        else btn.innerHTML = btn.__shopAddHtml || icon('cart');
+        if (labelEl && btn.__shopAddLabel != null) labelEl.textContent = btn.__shopAddLabel;
       }, 1300);
       toast('به سبد خرید اضافه شد');
     });

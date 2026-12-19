@@ -46,6 +46,7 @@
       var active = has(btn.getAttribute('data-wish'));
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.setAttribute('aria-label', active ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها');
     });
   }
   function wire() {

@@ -466,9 +466,29 @@ Conventions:
   `storefront_hero_desktop` / `storefront_hero_mobile` media paths (`storefront_settings()`
   `hero_desktop`/`hero_mobile`; logo fallback when unset); quick nav links `/brands`,
   `/shop#shop-categories`, `/track`; category/brand horizontal rails with category image
-  fallback to the first visible product photo (`image_kind` `media`/`product`); compact
-  card add-to-cart beside wishlist; desktop header logo-right/search-centre/actions-left,
-  compact two-row mobile header; all storefront copy is cosmetics/makeup only.
+  fallback to the first visible product photo (`image_kind` `media`/`product`); desktop
+  header logo-right/search-centre/actions-left, compact two-row mobile header; all
+  storefront copy is cosmetics/makeup only.
+- Drawer categories (Phase 9): every storefront shell's `#shop-drawer` has a dedicated
+  «دسته‌بندی‌ها» section (header with «همهٔ محصولات» → `/shop#shop-categories` and
+  `nav#shop-drawer-cats`) between the drawer head and `#shop-drawer__nav`. `shop.js`
+  populates it lazily on first open from `ShopDB.home()` (memoized in `shop-data.js`,
+  cleared on failure) with loading / empty / error+retry states, 48 px rows with a rounded
+  category thumbnail (or `grid` fallback), and `aria-current="page"` on the current
+  `/category/<slug>`. `tests/storefront-drawer-categories.test.js` guards all 11 shells and
+  the generated markup.
+- Product card (Phase 10, rebuilt from scratch): `ShopUI.card()` renders an `<article
+  class="shop-card">` with a square `.shop-card__stage` (`.shop-card__photo` image or
+  placeholder, `.shop-card__discount` badge, solid 44 px `.shop-card__wish`), an info block
+  (`.shop-card__meta` brand + availability pill, `<h3 class="shop-card__name">` with a
+  `.shop-card__name-link`, `.shop-card__pricing` with `.shop-price__now` / `.shop-price__was`),
+  and a full-width 44 px `.shop-card__add` CTA with `.shop-card__add-icon` /
+  `.shop-card__add-label` (turns into a check + «اضافه شد» briefly; disabled + `is-out`
+  when unavailable). The same card serves `/wishlist` via `opts.wishlist` (`data-wish-remove`
+  active heart, `data-wish-add` CTA). Skeletons use `.shop-card--skeleton` with a square
+  stage and action bar. The hook contract (`.shop-card__add` generated in `shop-ui.js`) is
+  checked by `tools/shop-hooks-check.mjs`; `tests/storefront-product-card.test.js` covers
+  markup, escaping, wishlist mode, grid/skeleton and delegated add feedback.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -529,3 +549,4 @@ generate VAPID keys → deploy the frontend.
 | 2026-11-27 | Initial: brand kit documented, product decisions locked, conventions set. |
 | 2026-12-15 | Brands are first-class: `public.brands`, `products.brand_id`, snapshot rules, the live migration + parity test, and the SW cache-bump rule. |
 | 2026-12-16 | Storefront Liquid Glass redesign: `--shop-*` tokens in `@layer screens`, `shop-icons.js` / `shop-chrome.js`, the hook contract checker, storefront screenshot presets and the light-only UI rules. |
+| 2026-12-19 | Storefront Phases 9–10: drawer categories section (lazy, memoized `home()`, current-category state, retry), product card rebuilt from scratch (square stage, solid wishlist, full-width add CTA, wishlist reuse), new tests and SW cache `dium-v24`. |

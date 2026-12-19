@@ -28,6 +28,7 @@
     available: 'موجود',
     unavailable: 'ناموجود',
     addToCart: 'افزودن به سبد',
+    added: 'اضافه شد',
     comingSoon: 'به‌زودی',
     emptyProducts: 'محصولات به‌زودی اینجا نمایش داده می‌شوند.',
     emptyCategories: 'دسته‌بندی‌ها به‌زودی اضافه می‌شوند.',

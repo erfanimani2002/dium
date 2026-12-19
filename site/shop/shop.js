@@ -1,6 +1,6 @@
-/* shop.js — storefront base behaviour: sticky header, mobile drawer (focus
-   trap), cart badge from local storage, search routing. Phase 1 only; catalog
-   data and cart/checkout logic arrive in later phases. No dependencies. */
+/* shop.js — storefront base behaviour: sticky header, mobile drawer (lazy
+   categories section + focus trap), cart badge from local storage, search
+   routing. No dependencies. */
 (function (root, doc) {
   'use strict';
 
@@ -42,6 +42,71 @@
     onScroll();
   }
 
+  /* Mobile drawer categories: rendered lazily from the home RPC on first open,
+     with loading / empty / error (retry) states and the current category marked. */
+  function drawerCategories() {
+    var host = $('#shop-drawer-cats');
+    if (!host || !root.ShopDB || !root.ShopUI) return null;
+    var loaded = false;
+    var loading = false;
+
+    function currentSlug() {
+      var m = /^\/category\/([^/]+)/.exec(root.location.pathname || '');
+      if (!m) return '';
+      try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+    }
+
+    function categoryRow(c) {
+      var slug = String((c && c.slug) || '');
+      var active = !!slug && currentSlug() === slug;
+      var src = root.ShopUI.categoryImage(c);
+      var media = src
+        ? '<img src="' + root.ShopUI.esc(src) + '" alt="" width="40" height="40" loading="lazy">'
+        : (root.ShopIcons ? root.ShopIcons.svg('grid') : '');
+      return '<a class="shop-drawer__cat" href="/category/' + encodeURIComponent(slug) + '"' +
+        (active ? ' aria-current="page"' : '') + '>' +
+        '<span class="shop-drawer__cat-media" aria-hidden="true">' + media + '</span>' +
+        '<span class="shop-drawer__cat-name">' + root.ShopUI.esc((c && c.name) || '') + '</span>' +
+        '<span class="shop-drawer__cat-arrow" aria-hidden="true">' + (root.ShopIcons ? root.ShopIcons.svg('chevron-start') : '') + '</span>' +
+      '</a>';
+    }
+
+    function render(list) {
+      var cats = (list || []).filter(function (c) { return c && c.slug && c.name; });
+      if (!cats.length) {
+        var emptyText = root.ShopI18n ? root.ShopI18n.t('emptyCategories') : 'دسته‌بندی‌ها به‌زودی اضافه می‌شوند.';
+        host.innerHTML = '<span class="shop-drawer__cats-note">' + root.ShopUI.esc(emptyText) + '</span>';
+        return;
+      }
+      host.innerHTML = cats.map(categoryRow).join('');
+    }
+
+    function fail() {
+      host.innerHTML = '<div class="shop-drawer__cats-error">' +
+        '<p>دریافت دسته‌بندی‌ها ناموفق بود.</p>' +
+        '<button type="button" class="shop-drawer__cats-retry" data-drawer-cats-retry>تلاش دوباره</button>' +
+      '</div>';
+      var retry = host.querySelector('[data-drawer-cats-retry]');
+      if (retry) retry.addEventListener('click', function () { load(true); });
+    }
+
+    function load(force) {
+      if (loading || (loaded && !force)) return;
+      loading = true;
+      if (!loaded) host.innerHTML = '<span class="shop-drawer__cats-note">در حال بارگذاری…</span>';
+      root.ShopDB.home().then(function (home) {
+        loading = false;
+        loaded = true;
+        render(home && home.categories);
+      }).catch(function () {
+        loading = false;
+        fail();
+      });
+    }
+
+    return { load: function () { load(false); } };
+  }
+
   function wireDrawer() {
     var drawer = $('#shop-drawer');
     var scrim = $('#shop-scrim');
@@ -49,6 +114,7 @@
     var closeBtn = $('#shop-drawer-close');
     if (!drawer || !openBtn) return;
     var lastFocus = null;
+    var cats = drawerCategories();
 
     function focusables() {
       return $all('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])', drawer)
@@ -56,7 +122,7 @@
     }
 
     function open() {
-      lastFocus = doc.activeElement;
+      lastFocus = (doc.activeElement && doc.activeElement !== doc.body) ? doc.activeElement : openBtn;
       drawer.hidden = false;
       if (scrim) scrim.hidden = false;
       doc.documentElement.classList.add('shop-drawer-open');
@@ -67,6 +133,7 @@
       };
       if (root.requestAnimationFrame) root.requestAnimationFrame(function () { root.requestAnimationFrame(reveal); });
       else reveal();
+      if (cats) cats.load();
       var first = focusables()[0];
       if (first) first.focus();
     }

@@ -28,9 +28,22 @@
     return cfg.supabaseUrl + '/storage/v1/object/public/' + bucket + '/' + encodeURI(path);
   }
 
+  /* The home RPC feeds both the landing page and the mobile drawer categories.
+     Memoize the in-flight/settled promise (cleared on failure so retries work). */
+  var homePromise = null;
+  function home() {
+    if (!homePromise) {
+      homePromise = rpc('storefront_home', {}).catch(function (e) {
+        homePromise = null;
+        throw e;
+      });
+    }
+    return homePromise;
+  }
+
   root.ShopDB = {
     rpc: rpc,
-    home: function () { return rpc('storefront_home', {}); },
+    home: home,
     catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
     search: function (params) { return rpc('storefront_search', params || {}); },
     settings: function () { return rpc('storefront_settings', {}); },

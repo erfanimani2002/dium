@@ -88,7 +88,7 @@
     function paintPrice() {
       var price = variantPrice();
       var compare = p.compare_at && p.compare_at > price
-        ? '<span class="shop-card__compare shop-price__was">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
+        ? '<span class="shop-price__was">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
       var disc = p.compare_at > price ? Math.round((p.compare_at - price) * 100 / p.compare_at) : 0;
       $('#pdp-price').innerHTML = '<b class="shop-price__now">' + esc(root.ShopUI.price(price)) + '</b>' + compare +
         (disc ? '<span class="shop-pill shop-pill--disc">٪' + esc(root.ShopUI.fa(disc)) + '</span>' : '') +
