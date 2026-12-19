@@ -1,5 +1,5 @@
-/* shop-catalog.js — /shop: facets, search, filters, sort, pagination and the
-   header suggestion dropdown. Data comes only from ShopDB (anon RPCs). */
+/* shop-catalog.js — /shop: facets, filters, sort, pagination. Data comes only
+   from ShopDB (anon RPCs). Header suggestions live in shop-search.js. */
 (function (root, doc) {
   'use strict';
   var PAGE_SIZE = 24;
@@ -121,40 +121,9 @@
     var next = $('#shop-next'); if (next) next.addEventListener('click', function () { state.page++; applyFromControls(false); });
   }
 
-  /* header suggestions */
-  function wireSuggestions() {
-    var form = $('#shop-search');
-    var input = form && form.querySelector('input[name="q"]');
-    var box = $('#shop-suggest');
-    if (!form || !input || !box) return;
-    var timer = null;
-    function hide() { box.hidden = true; box.innerHTML = ''; }
-    input.addEventListener('input', function () {
-      var q = input.value.trim();
-      clearTimeout(timer);
-      if (q.length < 2) { hide(); return; }
-      timer = setTimeout(function () {
-        ShopDB.search({ p_query: q, p_limit: 6 }).then(function (r) {
-          var items = (r && r.items) || [];
-          if (!items.length) { hide(); return; }
-          box.innerHTML = items.map(function (p) {
-            return '<a class="shop-suggest__item" href="/product/' + encodeURIComponent(p.slug) + '">' +
-              (p.image ? '<img src="' + ShopUI.esc(ShopDB.photoUrl(p.image)) + '" alt="" width="44" height="44">' : '') +
-              '<span class="shop-suggest__name">' + ShopUI.esc(p.name) + '</span>' +
-              '<span class="shop-suggest__price">' + ShopUI.esc(ShopUI.price(p.price)) + '</span></a>';
-          }).join('');
-          box.hidden = false;
-        }).catch(hide);
-      }, 220);
-    });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
-    doc.addEventListener('click', function (e) { if (!form.contains(e.target)) hide(); });
-  }
-
   function boot() {
     state.page = Math.max(1, Number(new URL(root.location.href).searchParams.get('page')) || 1);
     wire();
-    wireSuggestions();
     ShopDB.home().then(renderFacets).catch(function (e) {
       console.error(e);
       renderFacets({ categories: [], brands: [] });

@@ -312,7 +312,9 @@ const afterSecond = await snap();
     JSON.stringify(item));
   check('reports group by the snapshot after a rename', await (async () => {
     await db.query(`select public.save_brand(p_id => $1, p_name => 'شارلوت تی')`, [brandId]);
-    const r = await db.query(`select public.report_brands(current_date - 30, current_date) as r`);
+    const r = await db.query(`select public.report_brands(
+      (now() at time zone 'Asia/Tehran')::date - 30,
+      (now() at time zone 'Asia/Tehran')::date) as r`);
     const rows = r.rows[0].r.rows;
     const sold = rows.filter((row) => Number(row.sales) > 0);
     return sold.some((row) => row.brand === 'شارلوت') && !sold.some((row) => row.brand === 'شارلوت تی');

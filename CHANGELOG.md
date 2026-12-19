@@ -1,3 +1,49 @@
+## storefront Phase 12 (unreleased) / 2026-12-20 — smart search suggestions
+
+- **Live suggestions**: typing in the header search (`#shop-search`) now opens a
+  dropdown of matching products directly under the bar, debounced 200 ms, from two
+  characters. Each row shows the product thumbnail (or logo placeholder), the name
+  with the matched part highlighted (`<mark>`), the brand, the current price, the
+  compare-at price struck through and the discount percentage; unavailable products
+  carry a «ناموجود» pill and appear only when nothing in stock matches. A
+  «مشاهدهٔ همهٔ نتایج» row (with the total count) goes to `/shop?q=…`; an empty state
+  («نتیجه‌ای پیدا نشد») and a loading/error row cover the other outcomes.
+- **Interaction**: new `site/shop/shop-search.js` (`ShopSearch.attach`, loaded on all
+  11 shells before `shop.js`) implements the combobox/listbox pattern with RTL-aware
+  arrow navigation, Enter to open the active row, Escape to close (again to clear),
+  Tab and outside click to close, hover/active states, touch-friendly 44–56 px rows
+  and a visually hidden `aria-live` status. Choosing a product writes its name into
+  the input before navigating to `/product/<slug>`. Results are cached per query and
+  stale responses are ignored. `site/shop/shop-catalog.js` no longer wires its own
+  suggestions; `ShopDB.suggest()` calls the new RPC.
+- **Backend** (`migrations/016_storefront_search_suggest.sql` + `_down.sql`, mirrored
+  in `setup.sql`): `storefront_search_suggest(p_query, p_limit)` returns
+  `{query, total, items}` ranked over a haystack of product name, brand, category
+  names and short description. New pure helpers `search_fold` (Persian/Arabic
+  folding, digits, punctuation, NFKC), `search_tokens`, `search_levenshtein` and
+  `search_tokens_match` add partial matching and typo tolerance (same first letter,
+  one edit; two for tokens of 6+ characters). All four helpers are revoked from
+  `public/anon/authenticated/service_role`; the RPC is granted to
+  `anon/authenticated/service_role`. `storefront_search` is redefined to use the
+  same haystack and token matcher (brand filter via `brand_effective_slug` kept), so
+  the results page agrees with the dropdown.
+- **Tests**: `tests/storefront_search.sql` (folding, name/brand/category/description
+  matches, partial and typo queries, hidden/unavailable rules, limits, full-search
+  parity, privileges, anon call) and `tests/privileges.sql` (new RPC signature);
+  `tests/storefront-search.test.js` (98 checks: shell wiring, CSS gates, SQL/setup
+  parity, folding/highlight, markup/escaping, debounce, stale-response guard, cache,
+  keyboard, click/hover, empty/error states). `tools/ui-shots.mjs` gained a
+  `storefront-search` preset (390/1280/active/empty). Service worker cache bumped to
+  `dium-v26`. Fixed a time-of-day timezone flake in `tools/test-brand-migration.mjs`
+  (report range now uses the Tehran date, as `report_brands` does).
+- Verified (executed): `run-tests` 232, `run-sql-tests` 26/26, every
+  `tests/*.test.js` (incl. the new 98-check search suite and 114-check hero suite),
+  `deno test supabase/functions/_shared/` 23 passed, `test-brand-migration` 16/16,
+  `telegram-smoke --mock` 18/18, `contrast` 149/149, `shop-hooks-check`
+  (11 shells, 135 script references, 264 static hooks, ALL PASSED), PGlite migration
+  016 apply/re-apply/down/re-apply + function-body parity, `ui-shots
+  storefront-search` (4 screenshots, `consoleErrors: []`).
+
 ## storefront Phase 11 (unreleased) / 2026-12-19 — hero slider
 
 - **Hero slider**: the home hero (`#shop-hero`) is now a fully functional carousel.

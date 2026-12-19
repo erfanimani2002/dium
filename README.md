@@ -283,6 +283,18 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   slide loads eager/high priority and later slides hydrate lazily. One slide hides the
   controls; no enabled slides falls back to the branded logo. Backed by
   `migrations/015_storefront_hero_slides.sql` (+ `_down.sql`, mirrored in `setup.sql`).
+- Phase 12 (smart search suggestions): the header search shows a live dropdown of
+  matching products from two characters, debounced 200 ms, from
+  `storefront_search_suggest` — matching product name, brand, category names and short
+  description with Persian/Arabic folding and typo tolerance. Each row has the
+  thumbnail, highlighted name, brand, current price, compare-at price and discount,
+  plus «ناموجود» when needed (unavailable products are hidden while anything in stock
+  matches). A «مشاهدهٔ همهٔ نتایج» row opens `/shop?q=…`; there is a clear empty state.
+  Keyboard navigation (arrows, Enter, Escape/Tab), touch and click selection, and a
+  combobox/listbox ARIA pattern are implemented in `site/shop/shop-search.js`. The
+  results page uses the same haystack/token matcher. Backed by
+  `migrations/016_storefront_search_suggest.sql` (+ `_down.sql`, mirrored in
+  `setup.sql`).
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
   compare-at price, gallery, categories); Settings → «اسلایدهای هیرو فروشگاه» (slides +
   autoplay interval), «دسته‌بندی‌های فروشگاه» (name, slug, thumbnail — falls back to a
@@ -770,7 +782,10 @@ Notes:
    category product-photo fallback + `image_kind`) →
    `migrations/015_storefront_hero_slides.sql` (hero slides table + admin RPCs +
    `storefront_hero_interval` setting + `storefront_home()` `hero_slides`/`hero_interval`,
-   carrying the legacy hero settings into a first slide).
+   carrying the legacy hero settings into a first slide) →
+   `migrations/016_storefront_search_suggest.sql` (search folding/typo helpers (revoked
+   from clients), `storefront_search_suggest`, and `storefront_search` on the shared
+   haystack).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -800,6 +815,10 @@ Notes:
    `storefront_home()`); until it is applied the storefront keeps the legacy single
    hero and the manager slide section reports a missing-RPC error — run it before
    deploying the frontend.
+   Migration 016 adds smart search suggestions (`storefront_search_suggest`, the
+   folding/typo helpers and the shared-haystack `storefront_search`); until it is
+   applied the dropdown shows its error row and `/shop?q=` keeps the old name+brand
+   matching — run it before deploying the frontend.
    `migrations/001_brands.sql` adds brands as a first-class entity (section 8.2):
    `public.brands`, `products.brand_id`, the brand RPCs and `report_brands`, plus a
    metadata-only backfill of old order lines (`legacy_name = true`, name untouched).
@@ -847,7 +866,7 @@ Notes:
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — plus the name+phone look-up (`storefront_order_lookup`) and the anon surface; `tests/storefront_hero.sql`: hero slide defaults/validation/reorder/delete/enable/disable, interval validation, anon/non-member refusal), plus the SQL ↔ JS `brand_name_key` parity table. 25 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — plus the name+phone look-up (`storefront_order_lookup`) and the anon surface; `tests/storefront_hero.sql`: hero slide defaults/validation/reorder/delete/enable/disable, interval validation, anon/non-member refusal; `tests/storefront_search.sql`: folding, name/brand/category/description matches, partial + typo queries, hidden/unavailable rules, limits, full-search parity, privileges and anon call), plus the SQL ↔ JS `brand_name_key` parity table. 26 checks. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
@@ -857,9 +876,10 @@ Notes:
 | `node tests/storefront-drawer-categories.test.js` | 72 checks: every storefront shell carries the drawer categories section/header/all link/loading note; `shop.js` renders `/category/<slug>` rows with thumbnails or grid fallback, escapes names, marks only the current category, fetches once on first open, and keeps cached content on re-open. |
 | `node tests/storefront-product-card.test.js` | 53 checks: the rebuilt card markup (stage/photo/placeholder, discount badge, wishlist hooks, stock pill, price/compare, enabled/disabled add CTA), escaping, wishlist mode (`data-wish-remove` / `data-wish-add`), grid/skeleton output and delegated add feedback (check icon, «اضافه شد», toast, restore timer, disabled ignore). |
 | `node tests/storefront-hero-slider.test.js` | 114 checks: hero slider static markup/CSS/admin wiring, `safeHref` sanitisation, slide normalization/escaping, interval clamping, arrow/dot/keyboard/swipe navigation, autoplay pause rules (hover, focus, touch, hidden tab, reduced motion), first-slide eager/lazy-later attributes, single-slide and fallback behaviour. |
-| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 11 shells, 124 script references, 254 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
+| `node tests/storefront-search.test.js` | 98 checks: shell wiring for the dropdown + script order, CSS gates (44–56 px rows, scroll containment, reduced motion, forced colors, print), SQL/setup mirror + privileges, Persian/Arabic folding and highlight ranges, suggestion markup/escaping (thumb, brand, price/compare/discount, unavailable, view-all, empty), debounce/cache/stale-response guard, ARIA combobox state, arrow/Enter/Escape/Tab keys, click/hover/outside-click and live-region announcements. |
+| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 11 shells, 135 script references, 264 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
 | `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs and glass over the ambient blobs): 149 checks, 0 fail. |
-| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up. |
+| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-search` captures the live suggestion dropdown (390/1280), active row and empty state. |
 
 **Manual checklist — run once after every deploy**
 
@@ -972,6 +992,13 @@ Notes:
     keyboard ←/→ and touch swipe switch slides, hovering/focusing pauses the rotation, and
     `prefers-reduced-motion` turns autoplay off. With one enabled slide the arrows/dots are
     hidden; with none the logo fallback shows; setting 0 disables autoplay.
+32. Smart search suggestions (Phase 12): on any storefront page type «کرم» in the header
+    search — after a short pause the dropdown lists matching products with a highlighted
+    match, thumbnail, brand, price and discount, plus «مشاهدهٔ همهٔ نتایج» (`/shop?q=کرم`).
+    Arrow keys move the active row, Enter opens it (the product name is written into the
+    input), Escape closes then clears, clicking outside closes; «کرن» still finds «کرم»
+    (typo tolerance), «لورآل» finds that brand's products, and a nonsense query shows the
+    empty state. A product that is out of stock is hidden when an in-stock match exists.
 
 ---
 

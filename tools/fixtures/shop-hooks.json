@@ -89,6 +89,9 @@
       "data-soon",
       "data-src",
       "data-srcset",
+      "data-suggest-all",
+      "data-suggest-item",
+      "data-suggest-ready",
       "data-tab-cart",
       "data-variant",
       "data-wish",
@@ -273,9 +276,26 @@
       "shop-success__code",
       "shop-success__head",
       "shop-success__items",
+      "shop-suggest__all",
+      "shop-suggest__all-count",
+      "shop-suggest__body",
+      "shop-suggest__brand",
+      "shop-suggest__empty",
+      "shop-suggest__empty-hint",
+      "shop-suggest__empty-icon",
+      "shop-suggest__empty-title",
       "shop-suggest__item",
+      "shop-suggest__meta",
       "shop-suggest__name",
+      "shop-suggest__off",
+      "shop-suggest__ph",
       "shop-suggest__price",
+      "shop-suggest__pricing",
+      "shop-suggest__spinner",
+      "shop-suggest__status",
+      "shop-suggest__stock",
+      "shop-suggest__thumb",
+      "shop-suggest__was",
       "shop-tabbar__badge",
       "shop-tabbar__label",
       "shop-terms",
@@ -316,6 +336,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/brands.html": [
@@ -338,6 +359,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/cart.html": [
@@ -360,6 +382,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/category.html": [
@@ -382,6 +405,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/checkout.html": [
@@ -404,6 +428,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/index.html": [
@@ -440,6 +465,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/order/success.html": [
@@ -461,6 +487,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year",
       "ids:success-root"
     ],
@@ -484,6 +511,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/product.html": [
@@ -506,6 +534,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year"
     ],
     "site/shop.html": [
@@ -569,6 +598,7 @@
       "ids:shop-notice",
       "ids:shop-scrim",
       "ids:shop-search",
+      "ids:shop-suggest",
       "ids:shop-year",
       "ids:wishlist-root"
     ]

@@ -46,6 +46,9 @@
     home: home,
     catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
     search: function (params) { return rpc('storefront_search', params || {}); },
+    suggest: function (query, limit) {
+      return rpc('storefront_search_suggest', { p_query: query || '', p_limit: limit || 8 });
+    },
     settings: function () { return rpc('storefront_settings', {}); },
     checkDiscount: function (code, phone, subtotal) {
       return rpc('storefront_check_discount', { p_code: code, p_phone: phone, p_subtotal: subtotal });

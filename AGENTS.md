@@ -503,6 +503,23 @@ Conventions:
   active-slide-only tab/AT exposure, first slide eager/high priority and deferred
   later slides. Manager → تنظیمات → «اسلایدهای هیرو فروشگاه» manages slides + interval.
   `tests/storefront-hero-slider.test.js` and `tests/storefront_hero.sql` guard it.
+- Smart search suggestions (Phase 12, migration 016): pure helpers `search_fold`,
+  `search_tokens`, `search_levenshtein`, `search_tokens_match` (revoked from every
+  client role) and `storefront_search_suggest(p_query, p_limit)` (anon +
+  authenticated + service_role) return `{query, total, items}` ranked over product
+  name, brand, category names and short description, with Persian/Arabic folding and
+  typo tolerance (same first letter, ≤1 edit, ≤2 for 6+ chars). Unavailable products
+  are hidden while any available match exists and shown marked otherwise; `total`
+  counts every hit. `storefront_search` uses the same haystack/token matcher (brand
+  filter via `brand_effective_slug` unchanged). Frontend: `site/shop/shop-search.js`
+  (`ShopSearch.attach`, loaded on all 11 shells before `shop.js`, wired from
+  `shop.js`): combobox/listbox, 200 ms debounce, ≥2 chars, per-query cache,
+  stale-response guard, `<mark>` highlighting, thumb/brand/price/compare/discount,
+  «مشاهدهٔ همهٔ نتایج» → `/shop?q=`, empty/loading/error rows, arrow/Enter/Escape/Tab
+  keys, hover/click/outside-click, `aria-live` status. `ShopDB.suggest` is the only
+  data call; `shop-catalog.js` keeps the results page only. Tests:
+  `tests/storefront-search.test.js`, `tests/storefront_search.sql`; SW cache
+  `dium-v26`.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -565,3 +582,4 @@ generate VAPID keys → deploy the frontend.
 | 2026-12-16 | Storefront Liquid Glass redesign: `--shop-*` tokens in `@layer screens`, `shop-icons.js` / `shop-chrome.js`, the hook contract checker, storefront screenshot presets and the light-only UI rules. |
 | 2026-12-19 | Storefront Phases 9–10: drawer categories section (lazy, memoized `home()`, current-category state, retry), product card rebuilt from scratch (square stage, solid wishlist, full-width add CTA, wishlist reuse), new tests and SW cache `dium-v24`. |
 | 2026-12-19 | Storefront Phase 11: hero slider (`storefront_hero_slides`, admin RPCs + settings manager, autoplay interval, `ShopHome.mount` arrows/dots/swipe/keyboard/autoplay/reduced-motion, lazy later slides, legacy hero carry-over), new SQL/Node tests, SW cache `dium-v25`. |
+| 2026-12-20 | Storefront Phase 12: smart search suggestions (`storefront_search_suggest` + folding/typo helpers, shared haystack in `storefront_search`, `shop-search.js` combobox dropdown with highlight, keyboard, debounce, cache, empty state and view-all), new SQL/Node tests, SW cache `dium-v26`. |

@@ -211,6 +211,7 @@
     wireHeaderShrink();
     wireDrawer();
     wireSearch();
+    if (root.ShopSearch) root.ShopSearch.attach();
     wireSoon();
     wireYear();
     paintCartBadge();
