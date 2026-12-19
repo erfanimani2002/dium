@@ -1,3 +1,20 @@
+## Production custom domain (unreleased) / 2026-12-20 — dium.ir
+
+- **New production origin**: `https://dium.ir` (Vercel Production domain; `www.dium.ir`
+  308-redirects to the apex). The old `https://dium-cosmetic.vercel.app` host stays
+  reachable for old Telegram links and installed copies.
+- **Static metadata**: every canonical / `og:url` / `og:image` / `twitter:image` URL in
+  `site/*.html` and `site/order/success.html` now uses `https://dium.ir`;
+  `site/robots.txt` points its Sitemap line at `https://dium.ir/sitemap.xml`.
+- **Docs**: README and AGENTS now state the production host, that `APP_URL` must be exactly
+  `https://dium.ir` (origin only, no path or trailing slash), and that Supabase Auth's
+  Site URL (`https://dium.ir`, Redirect URLs `https://dium.ir/**`) is set in the dashboard.
+- **Edge Functions**: `APP_URL` secret set to `https://dium.ir`; `notify`, `test-notify`
+  and `storefront-sitemap` redeployed so Telegram links and the sitemap use the new origin.
+  `send-invoice` imports `_shared/format.ts` but never reads `APP_URL`.
+- **Unchanged on purpose**: `vercel.json` rewrites, `site/manifest.json`, runtime
+  `location.origin` metadata (`shop-ui.js`), and the service worker.
+
 ## storefront Phase 13 (unreleased) / 2026-12-20 — mobile cart UI fix
 
 - **Root cause**: the header cart icon rule `.shop-cart { inline-size: 44px; block-size: 44px; }`

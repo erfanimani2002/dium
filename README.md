@@ -136,7 +136,9 @@ Rules:
 
 ## 4. Deploy (Vercel)
 
-Production host: `https://dium-cosmetic.vercel.app`.
+Production host: `https://dium.ir`. `www.dium.ir` 308-redirects to `https://dium.ir`;
+the legacy `https://dium-cosmetic.vercel.app` host stays reachable for old Telegram links
+and installed copies of the app.
 
 | URL | What it serves | Source file |
 |---|---|---|
@@ -189,8 +191,10 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   are never controlled by it.
 - The manifest identity changed (`id`, `start_url`, `scope` = `/manager`). Remove the old
   home-screen icon and install again from `/manager`.
-- `APP_URL` is the site **origin only** — `https://dium-cosmetic.vercel.app`, no path,
-  no trailing slash. The functions append `/manager?view=…` themselves.
+- `APP_URL` must be exactly `https://dium.ir` — the site **origin only**, no path,
+  no trailing slash. The functions append `/manager?view=…` themselves. Supabase Auth's
+  Site URL is set in the dashboard (**Authentication → URL Configuration**):
+  Site URL `https://dium.ir`, Redirect URLs `https://dium.ir/**`.
 - `file://` is no longer a supported way to open the admin app: the service worker and the
   clean URLs assume http(s). `tests.html` still works from `file://` (it loads `site/*.js`).
 - The storefront scaffold lives at `/shop` (`site/shop.html` + `site/shop/`): light-only,
@@ -646,7 +650,7 @@ Dashboard → **Edge Functions → Secrets** (or `supabase secrets set NAME=valu
 | `TELEGRAM_CHANNEL_ID` | `-100…` (private channel) |
 | `TELEGRAM_WEBHOOK_SECRET` | a random string you invent |
 | `WEBHOOK_SECRET` | another random string you invent |
-| `APP_URL` | the site **origin only** — `https://dium-cosmetic.vercel.app`, no path, no trailing slash (the functions add `/manager?view=…`) |
+| `APP_URL` | the site **origin only** — `https://dium.ir`, no path, no trailing slash (the functions add `/manager?view=…`) |
 
 ### 10.3 Deploy `notify`
 

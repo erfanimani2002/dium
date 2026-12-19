@@ -374,7 +374,10 @@ supabase/functions/  notify, telegram-webhook, send-invoice, test-notify, storef
 ### 5.1 Deployed layout (Vercel)
 
 Only `site/` is deployed (`vercel.json`: `outputDirectory: "site"`, `cleanUrls: true`,
-`trailingSlash: false`). The public URL map is:
+`trailingSlash: false`). **Production host is `https://dium.ir`** (Vercel Production
+domain; `www.dium.ir` 308-redirects to the apex). The legacy
+`https://dium-cosmetic.vercel.app` host stays reachable for old Telegram links and
+installed copies. The public URL map is:
 
 | URL | Source | Notes |
 |---|---|---|
@@ -406,9 +409,12 @@ Conventions:
   and point at `site/…` paths.
 - `file://` is not a supported way to open `manager.html`: the service worker, the
   manifest scope and the clean URLs assume http(s). Use `node tools/serve-site.mjs`.
-- `APP_URL` (Edge Functions secret) is the site **origin only** — no path, no trailing
-  slash. `format.ts:appUrl()` appends `/manager?view=…` and strips an accidental
-  `/manager`, so it is idempotent and can never produce `/manager/manager`.
+- `APP_URL` (Edge Functions secret) must be exactly `https://dium.ir` — the site
+  **origin only**, no path, no trailing slash. `format.ts:appUrl()` appends
+  `/manager?view=…` and strips an accidental `/manager`, so it is idempotent and can
+  never produce `/manager/manager`. Supabase Auth's Site URL is set in the Supabase
+  dashboard (**Authentication → URL Configuration**: Site URL `https://dium.ir`,
+  Redirect URLs `https://dium.ir/**`), not in this repo.
 
 ### 5.2 Storefront (Phase 1–2)
 

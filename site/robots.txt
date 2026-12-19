@@ -9,4 +9,4 @@ Disallow: /wishlist
 Disallow: /checkout
 Disallow: /order
 
-Sitemap: https://dium-cosmetic.vercel.app/sitemap.xml
+Sitemap: https://dium.ir/sitemap.xml
