@@ -298,12 +298,12 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
 - Phase 13 (mobile cart UI fix): the header cart icon rule was a global `.shop-cart` class
   that also matched the `/cart` wrapper and collapsed the whole cart grid into a 44×44 px box
   (zero-width product column, overlapping cards/summary). The icon rule is now scoped to
-  `.shop-actions .shop-cart` and `#cart-root .shop-cart` resets its own sizing. On mobile
-  (≤ 600 px) each line is a two-row area grid: thumbnail, name/variant/unit price wrapping
-  freely, an in-flow 44 px remove button, and below a hairline a wrapping control row
-  (`44×44` stepper + line total, wrapped in `.shop-cart__foot`). The order summary/checkout
-  stays sticky above the tab bar. Desktop is unchanged (`.shop-cart__foot { display:
-  contents }` keeps the 5-column row, and ≥ 900 px keeps lines + 340 px sticky summary).
+  `.shop-actions .shop-cart` and `#cart-root .shop-cart` resets its own sizing. At ≤ 1099 px
+  each line is a two-row area grid: thumbnail, name/variant/unit price wrapping freely, an
+  in-flow 44 px remove button, and below a hairline a wrapping control row (`44×44` stepper +
+  line total, wrapped in `.shop-cart__foot`). The order summary/checkout is sticky above the
+  tab bar at ≤ 600 px and a sticky side column at ≥ 900 px. Desktop ≥ 1100 px is unchanged
+  (`.shop-cart__foot { display: contents }` keeps the 5-column row + 340 px summary).
 - Publish from Manager: product form → «فروشگاه» (visibility, ASCII slug, descriptions,
   compare-at price, gallery, categories); Settings → «اسلایدهای هیرو فروشگاه» (slides +
   autoplay interval), «دسته‌بندی‌های فروشگاه» (name, slug, thumbnail — falls back to a
@@ -886,10 +886,10 @@ Notes:
 | `node tests/storefront-product-card.test.js` | 53 checks: the rebuilt card markup (stage/photo/placeholder, discount badge, wishlist hooks, stock pill, price/compare, enabled/disabled add CTA), escaping, wishlist mode (`data-wish-remove` / `data-wish-add`), grid/skeleton output and delegated add feedback (check icon, «اضافه شد», toast, restore timer, disabled ignore). |
 | `node tests/storefront-hero-slider.test.js` | 114 checks: hero slider static markup/CSS/admin wiring, `safeHref` sanitisation, slide normalization/escaping, interval clamping, arrow/dot/keyboard/swipe navigation, autoplay pause rules (hover, focus, touch, hidden tab, reduced motion), first-slide eager/lazy-later attributes, single-slide and fallback behaviour. |
 | `node tests/storefront-search.test.js` | 98 checks: shell wiring for the dropdown + script order, CSS gates (44–56 px rows, scroll containment, reduced motion, forced colors, print), SQL/setup mirror + privileges, Persian/Arabic folding and highlight ranges, suggestion markup/escaping (thumb, brand, price/compare/discount, unavailable, view-all, empty), debounce/cache/stale-response guard, ARIA combobox state, arrow/Enter/Escape/Tab keys, click/hover/outside-click and live-region announcements. |
-| `node tests/storefront-cart-layout.test.js` | 41 checks: the header cart icon rule is scoped and `#cart-root .shop-cart` resets its size, desktop 5-column/two-column rules preserved, mobile area grid + in-flow 44 px remove + wrapping foot + 44 px stepper, `.shop-cart__foot` markup, and the `/cart` renderer against a DOM stub (lines, Persian digits, max-stock disable, quantity ±, remove, clear, empty state, price/stock revalidation, subtotal/total/checkout). |
+| `node tests/storefront-cart-layout.test.js` | 42 checks: the header cart icon rule is scoped and `#cart-root .shop-cart` resets its size, desktop 5-column/two-column rules preserved, compact (≤ 1099 px) area grid + in-flow 44 px remove + wrapping foot + 44 px stepper, `.shop-cart__foot` markup, and the `/cart` renderer against a DOM stub (lines, Persian digits, max-stock disable, quantity ±, remove, clear, empty state, price/stock revalidation, subtotal/total/checkout). |
 | `node tools/shop-hooks-check.mjs` | The storefront hook contract: 11 shells, 135 script references, 264 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
 | `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs and glass over the ambient blobs): 149 checks, 0 fail. |
-| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-search` captures the live suggestion dropdown (390/1280), active row and empty state; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/1280 (+ tall 390) and probes cart width, page overflow and element overlaps. |
+| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-search` captures the live suggestion dropdown (390/1280), active row and empty state; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/900/1024/1280 (+ tall 390) and probes cart width, page overflow and element overlaps. |
 
 **Manual checklist — run once after every deploy**
 

@@ -1834,15 +1834,9 @@
   .shop-cart__total { border-block-start: 1px solid var(--line); padding-block-start: var(--s-2); color: var(--text); font-weight: 800; }
   .shop-cart__total b { font-size: var(--fs-strong); }
   .shop-cart__row--discount b { color: var(--success-text); }
-  @media (min-width: 900px) {
-    #cart-root .shop-cart { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
-    .shop-cart__summary { position: sticky; inset-block-start: calc(var(--shop-header-h) + var(--s-4)); }
-  }
-  @media (max-width: 600px) {
-    #cart-root .shop-cart { padding-block-end: 160px; }
-    /* Mobile line: thumb + info + remove on top, a full-width control row
-       (stepper on the start side, line total on the end side) underneath.
-       No absolute positioning, so long names and tight widths never overlap. */
+  /* Tablet / small screens: the line switches to the compact two-row card
+     layout (area grid + control row) so long names never get squeezed. */
+  @media (max-width: 1099px) {
     .shop-cart__line {
       grid-template-columns: 72px minmax(0, 1fr) 44px;
       grid-template-areas:
@@ -1877,6 +1871,13 @@
     }
     .shop-cart__qty { flex: 0 0 auto; }
     .shop-cart__line-total { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--fs-small); text-align: end; }
+  }
+  @media (min-width: 900px) {
+    #cart-root .shop-cart { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+    .shop-cart__summary { position: sticky; inset-block-start: calc(var(--shop-header-h) + var(--s-4)); }
+  }
+  @media (max-width: 600px) {
+    #cart-root .shop-cart { padding-block-end: 160px; }
     #cart-root .shop-cart__summary {
       position: sticky;
       inset-block-end: calc(var(--shop-tabbar-space) + var(--s-2));

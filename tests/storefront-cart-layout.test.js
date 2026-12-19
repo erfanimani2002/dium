@@ -45,10 +45,15 @@ ok('css: line + lines + body allow shrinking (min-inline-size: 0)', /\.shop-cart
   /\.shop-cart__body\s*\{[\s\S]*?min-inline-size:\s*0/.test(cartCss));
 ok('css: long product names wrap instead of overflowing', /\.shop-cart__body a\s*\{[^}]*overflow-wrap:\s*anywhere/.test(cartCss));
 
-ok('css: mobile line uses area grid (thumb/body/remove + foot row)', /@media \(max-width: 600px\)\s*\{[\s\S]*?\.shop-cart__line\s*\{[\s\S]*?grid-template-columns:\s*72px minmax\(0, 1fr\) 44px;[\s\S]*?grid-template-areas:\s*"thumb body remove"\s*"foot foot foot";/.test(cartCss));
-ok('css: mobile remove is in-flow (no absolute positioning)', /@media \(max-width: 600px\)\s*\{[\s\S]*?\.shop-cart__line \.shop-cart__remove\s*\{[\s\S]*?position:\s*static;[\s\S]*?inline-size:\s*44px;[\s\S]*?block-size:\s*44px;/.test(cartCss) &&
+ok('css: compact line layout uses area grid (thumb/body/remove + foot row)', /@media \(max-width: 1099px\)\s*\{[\s\S]*?\.shop-cart__line\s*\{[\s\S]*?grid-template-columns:\s*72px minmax\(0, 1fr\) 44px;[\s\S]*?grid-template-areas:\s*"thumb body remove"\s*"foot foot foot";/.test(cartCss));
+ok('css: compact remove is in-flow (no absolute positioning)', /@media \(max-width: 1099px\)\s*\{[\s\S]*?\.shop-cart__line \.shop-cart__remove\s*\{[\s\S]*?position:\s*static;[\s\S]*?inline-size:\s*44px;[\s\S]*?block-size:\s*44px;/.test(cartCss) &&
   !/\.shop-cart__remove\s*\{[^}]*position:\s*absolute/.test(cartCss));
-ok('css: mobile foot is a wrapping flex row with a divider', /@media \(max-width: 600px\)\s*\{[\s\S]*?\.shop-cart__foot\s*\{[\s\S]*?display:\s*flex;[\s\S]*?justify-content:\s*space-between;[\s\S]*?flex-wrap:\s*wrap;[\s\S]*?border-block-start:\s*1px solid var\(--line\);/.test(cartCss));
+ok('css: compact foot is a wrapping flex row with a divider', /@media \(max-width: 1099px\)\s*\{[\s\S]*?\.shop-cart__foot\s*\{[\s\S]*?display:\s*flex;[\s\S]*?justify-content:\s*space-between;[\s\S]*?flex-wrap:\s*wrap;[\s\S]*?border-block-start:\s*1px solid var\(--line\);/.test(cartCss));
+ok('css: compact layout stops before the 5-column desktop row (≥1100px)', (function () {
+  var base = cartCss.indexOf('.shop-cart__line {');
+  var compact = cartCss.indexOf('@media (max-width: 1099px)');
+  return base >= 0 && compact > base && compact < cartCss.indexOf('@media (min-width: 900px)', compact);
+})());
 ok('css: mobile sticky summary + checkout untouched', /#cart-root \.shop-cart__summary\s*\{[\s\S]*?position:\s*sticky;[\s\S]*?inset-block-end:\s*calc\(var\(--shop-tabbar-space\)/.test(cartCss) &&
   /#cart-root \.shop-cart__summary \.shop-cart__row:not\(\.shop-cart__total\)\s*\{\s*display:\s*none;\s*\}/.test(cartCss));
 ok('css: 44px quantity buttons preserved', /\.shop-cart__qty button\s*\{\s*inline-size:\s*44px;\s*block-size:\s*44px;/.test(cartCss));
@@ -63,8 +68,8 @@ ok('js: cart actions preserved (qty/remove/clear/checkout)', ['data-cart-minus',
   .every(function (s) { return cartPageJs.indexOf(s) >= 0; }));
 
 ok('sw: cache bumped to dium-v27', /CACHE = 'dium-v27'/.test(swJs));
-ok('ui-shots: cart preset covers 320-1280 + full page', /PRESETS\['storefront-cart'\]/.test(shotsJs) &&
-  /\[320, 360, 390, 430, 600, 768, 1280\]/.test(shotsJs) && /390-cart-full/.test(shotsJs));
+ok('ui-shots: cart preset covers 320-1280 + tall 390', /PRESETS\['storefront-cart'\]/.test(shotsJs) &&
+  /\[320, 360, 390, 430, 600, 768, 900, 1024, 1280\]/.test(shotsJs) && /390-cart-full/.test(shotsJs));
 
 /* ------------------------------------------------------------ DOM stub */
 function decode(s) {

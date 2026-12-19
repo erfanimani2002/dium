@@ -523,12 +523,13 @@ Conventions:
 - Cart layout (Phase 13): the header icon rule is scoped `.shop-actions .shop-cart` (never
   a global `.shop-cart`, which previously also matched the `/cart` wrapper and shrank the
   cart grid to 44 px); `#cart-root .shop-cart` resets `inline-size`/`block-size` to `auto`.
-  `shop-cart-page.js` wraps qty + line total in `.shop-cart__foot` (`display: contents` on
-  desktop to keep the 5-column grid; on ≤ 600 px a wrapping flex row with a hairline).
-  Mobile lines use a `72px minmax(0,1fr) 44px` area grid (`"thumb body remove" / "foot foot
-  foot"`), an in-flow 44 px remove button, `overflow-wrap: anywhere` names, 44 px stepper
-  buttons, sticky bottom summary + checkout and 160 px bottom padding. Desktop (≥ 601 px row,
-  ≥ 900 px two columns + 340 px sticky summary) unchanged. Guarded by
+  `shop-cart-page.js` wraps qty + line total in `.shop-cart__foot` (`display: contents` at
+  ≥ 1100 px to keep the 5-column grid; below that a wrapping flex row with a hairline).
+  Lines at ≤ 1099 px use a `72px minmax(0,1fr) 44px` area grid (`"thumb body remove" /
+  "foot foot foot"`), an in-flow 44 px remove button, `overflow-wrap: anywhere` names and
+  44 px stepper buttons. Summary states: sticky bottom above the tab bar at ≤ 600 px (with
+  160 px cart bottom padding), static at 601–899 px, sticky side column at ≥ 900 px. Desktop
+  ≥ 1100 px keeps the 5-column row + 340 px summary. Guarded by
   `tests/storefront-cart-layout.test.js` and the `storefront-cart` ui-shots preset; SW cache
   `dium-v27`.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or

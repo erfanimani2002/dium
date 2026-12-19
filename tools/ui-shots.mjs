@@ -449,7 +449,7 @@ PRESETS['storefront-cart'] = (function () {
     "overlaps:{imgBody:O(img,body),bodyRemove:O(body,rem),qtyTotal:O(qty,tot),qtyRemove:O(qty,rem),totalRemove:O(tot,rem),bodyQty:O(body,qty)}}})," +
     "summary:R(document.getElementById('cart-summary')),checkout:R(document.getElementById('cart-checkout'))};})()";
   const shots = [];
-  for (const w of [320, 360, 390, 430, 600, 768, 1280]) {
+  for (const w of [320, 360, 390, 430, 600, 768, 900, 1024, 1280]) {
     shots.push({
       name: 'cart/' + w + '-cart', path: '/cart', w: w, h: w >= 900 ? 900 : 844,
       viewportOnly: true, wait: '#cart-root .shop-cart__line', probe: probe
