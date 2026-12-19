@@ -520,6 +520,17 @@ Conventions:
   data call; `shop-catalog.js` keeps the results page only. Tests:
   `tests/storefront-search.test.js`, `tests/storefront_search.sql`; SW cache
   `dium-v26`.
+- Cart layout (Phase 13): the header icon rule is scoped `.shop-actions .shop-cart` (never
+  a global `.shop-cart`, which previously also matched the `/cart` wrapper and shrank the
+  cart grid to 44 px); `#cart-root .shop-cart` resets `inline-size`/`block-size` to `auto`.
+  `shop-cart-page.js` wraps qty + line total in `.shop-cart__foot` (`display: contents` on
+  desktop to keep the 5-column grid; on ≤ 600 px a wrapping flex row with a hairline).
+  Mobile lines use a `72px minmax(0,1fr) 44px` area grid (`"thumb body remove" / "foot foot
+  foot"`), an in-flow 44 px remove button, `overflow-wrap: anywhere` names, 44 px stepper
+  buttons, sticky bottom summary + checkout and 160 px bottom padding. Desktop (≥ 601 px row,
+  ≥ 900 px two columns + 340 px sticky summary) unchanged. Guarded by
+  `tests/storefront-cart-layout.test.js` and the `storefront-cart` ui-shots preset; SW cache
+  `dium-v27`.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -583,3 +594,4 @@ generate VAPID keys → deploy the frontend.
 | 2026-12-19 | Storefront Phases 9–10: drawer categories section (lazy, memoized `home()`, current-category state, retry), product card rebuilt from scratch (square stage, solid wishlist, full-width add CTA, wishlist reuse), new tests and SW cache `dium-v24`. |
 | 2026-12-19 | Storefront Phase 11: hero slider (`storefront_hero_slides`, admin RPCs + settings manager, autoplay interval, `ShopHome.mount` arrows/dots/swipe/keyboard/autoplay/reduced-motion, lazy later slides, legacy hero carry-over), new SQL/Node tests, SW cache `dium-v25`. |
 | 2026-12-20 | Storefront Phase 12: smart search suggestions (`storefront_search_suggest` + folding/typo helpers, shared haystack in `storefront_search`, `shop-search.js` combobox dropdown with highlight, keyboard, debounce, cache, empty state and view-all), new SQL/Node tests, SW cache `dium-v26`. |
+| 2026-12-20 | Storefront Phase 13: fixed the mobile cart layout (scoped the header `.shop-cart` icon rule so the `/cart` wrapper no longer collapses to 44 px; new mobile line area grid with in-flow remove button, `.shop-cart__foot` control row, wrapping long names, sticky summary/checkout kept; desktop unchanged), new cart layout test + `storefront-cart` screenshots, SW cache `dium-v27`. |

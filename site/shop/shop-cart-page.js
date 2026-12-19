@@ -34,12 +34,14 @@
         (l.variant_name ? '<span>' + esc(l.variant_name) + '</span>' : '') +
         '<span class="shop-cart__unit">' + esc(root.ShopUI.price(l.price)) + '</span>' + notes +
       '</div>' +
-      '<div class="shop-cart__qty">' +
-        '<button type="button" data-cart-minus="' + i + '" aria-label="کمتر">−</button>' +
-        '<span>' + root.ShopUI.fa(l.qty) + '</span>' +
-        '<button type="button" data-cart-plus="' + i + '" aria-label="بیشتر"' + (atMax ? ' disabled' : '') + '>+</button>' +
+      '<div class="shop-cart__foot">' +
+        '<div class="shop-cart__qty">' +
+          '<button type="button" data-cart-minus="' + i + '" aria-label="کمتر">−</button>' +
+          '<span>' + root.ShopUI.fa(l.qty) + '</span>' +
+          '<button type="button" data-cart-plus="' + i + '" aria-label="بیشتر"' + (atMax ? ' disabled' : '') + '>+</button>' +
+        '</div>' +
+        '<div class="shop-cart__line-total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
       '</div>' +
-      '<div class="shop-cart__line-total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
       '<button type="button" class="shop-cart__remove" data-cart-remove="' + i + '" aria-label="حذف">×</button>' +
     '</div>';
   }

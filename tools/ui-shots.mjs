@@ -233,8 +233,9 @@ function storefrontFixtures() {
         };
   });
   const cart = [
-    { product_id: 'p1', variant_id: 'v1', slug: 'lipstick-matte', name: 'رژ لب مات', variant_name: '۳٫۵ گرم', price: 890000, image: IMG('serum'), qty: 1 },
-    { product_id: 'p2', variant_id: null, slug: 'foundation-light', name: 'کرم پودر سبک', variant_name: '', price: 640000, image: IMG('cream'), qty: 2 }
+    { product_id: 'p1', variant_id: null, slug: 'lipstick-matte', name: 'رژ لب مات', variant_name: '۳٫۵ گرم', price: 890000, image: IMG('serum'), qty: 1 },
+    { product_id: 'p2', variant_id: 'w1', slug: 'foundation-light', name: 'کرم پودر سبک', variant_name: '۳۰ میلی‌لیتر', price: 640000, image: IMG('cream'), qty: 2 },
+    { product_id: 'p5', variant_id: null, slug: 'floral-perfume', name: 'عطر گلی روزانه', variant_name: '', price: 760000, image: IMG('oil'), qty: 1 }
   ];
   const wishlist = [
     { product_id: 'p5', slug: 'floral-perfume', name: 'عطر گلی روزانه', price: 760000, image: IMG('oil') },
@@ -434,6 +435,32 @@ PRESETS['storefront-search'] = [
     eval: "(function f(){var i=document.querySelector('#shop-search input[name=q]');if(!i||!window.ShopSearch){setTimeout(f,100);return;}i.focus();i.value='zzzz';i.dispatchEvent(new Event('input',{bubbles:true}));})()",
     wait: '#shop-suggest:not([hidden]) .shop-suggest__empty' }
 ];
+
+PRESETS['storefront-cart'] = (function () {
+  const probe = "(()=>{var host=document.getElementById('cart-root');var cart=host?host.querySelector('.shop-cart'):null;" +
+    "var lines=host?Array.prototype.slice.call(host.querySelectorAll('.shop-cart__line')):[];" +
+    "var R=function(e){if(!e)return null;var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),r:Math.round(r.right),b:Math.round(r.bottom)}};" +
+    "var O=function(a,b){if(!a||!b)return false;var x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return !(x.right<=y.left||y.right<=x.left||x.bottom<=y.top||y.bottom<=x.top)};" +
+    "var cs=cart?getComputedStyle(cart):null;" +
+    "return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,scrollW:document.documentElement.scrollWidth," +
+    "cart:cart?{w:cs.width,h:cs.height,rect:R(cart)}:null,count:lines.length," +
+    "lines:lines.map(function(l){var body=l.querySelector('.shop-cart__body'),img=l.querySelector('img'),qty=l.querySelector('.shop-cart__qty'),tot=l.querySelector('.shop-cart__line-total'),rem=l.querySelector('.shop-cart__remove'),foot=l.querySelector('.shop-cart__foot');" +
+    "return {rect:R(l),body:R(body),img:R(img),qty:R(qty),total:R(tot),remove:R(rem),foot:R(foot),cols:getComputedStyle(l).gridTemplateColumns," +
+    "overlaps:{imgBody:O(img,body),bodyRemove:O(body,rem),qtyTotal:O(qty,tot),qtyRemove:O(qty,rem),totalRemove:O(tot,rem),bodyQty:O(body,qty)}}})," +
+    "summary:R(document.getElementById('cart-summary')),checkout:R(document.getElementById('cart-checkout'))};})()";
+  const shots = [];
+  for (const w of [320, 360, 390, 430, 600, 768, 1280]) {
+    shots.push({
+      name: 'cart/' + w + '-cart', path: '/cart', w: w, h: w >= 900 ? 900 : 844,
+      viewportOnly: true, wait: '#cart-root .shop-cart__line', probe: probe
+    });
+  }
+  shots.push({
+    name: 'cart/390-cart-full', path: '/cart', w: 390, h: 1250,
+    viewportOnly: true, wait: '#cart-root .shop-cart__line', probe: probe
+  });
+  return shots;
+})();
 
 const preset = process.argv[2] || 'kit';
 const SHOTS = PRESETS[preset];

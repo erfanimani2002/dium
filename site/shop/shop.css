@@ -192,7 +192,7 @@
   .shop-search input::placeholder { color: var(--text-muted); }
 
   .shop-actions { display: flex; align-items: center; justify-self: end; gap: 2px; flex: 0 0 auto; }
-  .shop-cart { position: relative; inline-size: 44px; block-size: 44px; }
+  .shop-actions .shop-cart { position: relative; inline-size: 44px; block-size: 44px; }
   .shop-cart-count,
   .shop-tabbar__badge {
     position: absolute;
@@ -1766,14 +1766,22 @@
   .shop-mini__foot span { font-weight: 800; font-variant-numeric: tabular-nums; }
 
   /* cart */
-  #cart-root .shop-cart { display: grid; gap: var(--s-5); margin-block: var(--s-4) var(--s-6); }
-  .shop-cart__lines { display: grid; gap: var(--s-3); }
+  #cart-root .shop-cart {
+    display: grid;
+    gap: var(--s-5);
+    margin-block: var(--s-4) var(--s-6);
+    inline-size: auto;
+    block-size: auto;
+    min-inline-size: 0;
+  }
+  .shop-cart__lines { display: grid; gap: var(--s-3); min-inline-size: 0; }
   .shop-cart__line {
     position: relative;
     display: grid;
     grid-template-columns: 88px minmax(0, 1fr) auto auto auto;
     gap: var(--s-3);
     align-items: center;
+    min-inline-size: 0;
     padding: var(--s-3);
     border: 1px solid var(--line);
     border-radius: var(--r-card);
@@ -1783,17 +1791,32 @@
   .shop-cart__line.is-bad { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
   .shop-cart__line img { inline-size: 88px; block-size: 88px; object-fit: cover; border-radius: var(--shop-media-radius); background: var(--shop-surface-inset); }
   .shop-cart__body { display: grid; gap: 2px; min-inline-size: 0; }
-  .shop-cart__body a { color: var(--text); text-decoration: none; font-weight: 700; }
-  .shop-cart__body > span { color: var(--text-muted); font-size: var(--fs-small); }
+  .shop-cart__body a { color: var(--text); text-decoration: none; font-weight: 700; line-height: 1.55; overflow-wrap: anywhere; }
+  .shop-cart__body > span { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
   .shop-cart__unit { color: var(--text-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
   .shop-cart__note { font-size: var(--fs-caption); color: var(--warning-text); }
   .shop-cart__note--bad { color: var(--danger-text); }
+  /* On desktop the foot is transparent to the line grid (qty + total stay
+     direct grid items); on mobile it becomes the control row. */
+  .shop-cart__foot { display: contents; }
   .shop-cart__qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface); }
   .shop-cart__qty button { inline-size: 44px; block-size: 44px; border: 0; background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
   .shop-cart__qty button:disabled { opacity: .4; cursor: not-allowed; }
   .shop-cart__qty span { min-inline-size: 26px; text-align: center; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
   .shop-cart__line-total { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .shop-cart__remove { inline-size: 40px; block-size: 40px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--danger-text); font-size: 20px; cursor: pointer; }
+  .shop-cart__remove {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    border: 0;
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--danger-text);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
   .shop-cart__remove:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
   .shop-cart__summary {
     display: grid;
@@ -1816,12 +1839,44 @@
     .shop-cart__summary { position: sticky; inset-block-start: calc(var(--shop-header-h) + var(--s-4)); }
   }
   @media (max-width: 600px) {
-    #cart-root .shop-cart { padding-block-end: 150px; }
-    .shop-cart__line { grid-template-columns: 72px minmax(0, 1fr) auto; }
-    .shop-cart__line img { inline-size: 72px; block-size: 72px; }
-    .shop-cart__qty { grid-column: 2; justify-self: start; }
-    .shop-cart__line-total { grid-column: 3; grid-row: 1 / span 2; justify-self: end; align-self: center; }
-    .shop-cart__remove { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; }
+    #cart-root .shop-cart { padding-block-end: 160px; }
+    /* Mobile line: thumb + info + remove on top, a full-width control row
+       (stepper on the start side, line total on the end side) underneath.
+       No absolute positioning, so long names and tight widths never overlap. */
+    .shop-cart__line {
+      grid-template-columns: 72px minmax(0, 1fr) 44px;
+      grid-template-areas:
+        "thumb body remove"
+        "foot foot foot";
+      align-items: start;
+      row-gap: var(--s-2);
+      padding: var(--s-3);
+    }
+    .shop-cart__line img { grid-area: thumb; inline-size: 72px; block-size: 72px; }
+    .shop-cart__body { grid-area: body; align-self: start; }
+    .shop-cart__line .shop-cart__remove {
+      grid-area: remove;
+      position: static;
+      justify-self: end;
+      align-self: start;
+      inline-size: 44px;
+      block-size: 44px;
+      margin-block-start: -4px;
+      font-size: 22px;
+    }
+    .shop-cart__foot {
+      grid-area: foot;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--s-2);
+      min-inline-size: 0;
+      padding-block-start: var(--s-2);
+      border-block-start: 1px solid var(--line);
+    }
+    .shop-cart__qty { flex: 0 0 auto; }
+    .shop-cart__line-total { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--fs-small); text-align: end; }
     #cart-root .shop-cart__summary {
       position: sticky;
       inset-block-end: calc(var(--shop-tabbar-space) + var(--s-2));

@@ -1,3 +1,36 @@
+## storefront Phase 13 (unreleased) / 2026-12-20 — mobile cart UI fix
+
+- **Root cause**: the header cart icon rule `.shop-cart { inline-size: 44px; block-size: 44px; }`
+  was global, so it also matched the cart page wrapper `<div class="shop-cart">` inside
+  `#cart-root`. The cart grid was squeezed into a 44×44 px box: the line/summary tracks
+  overflowed, the product body column collapsed to `0px`, text wrapped letter by letter and
+  cards/summary overlapped on every viewport (most visibly on mobile). The icon rule is now
+  scoped to `.shop-actions .shop-cart`, and `#cart-root .shop-cart` explicitly sets
+  `inline-size: auto; block-size: auto;`.
+- **Mobile line redesign (≤ 600 px)**: each `.shop-cart__line` is a two-row area grid —
+  thumbnail (`72px`), name/variant/unit price/notes and an in-flow `44px` remove button on the
+  top row, then a full-width control row under a hairline with the `44×44` stepper on the
+  start side and the line total on the end side. `qty` and `total` are wrapped in
+  `.shop-cart__foot` (`display: contents` on desktop so the existing 5-column desktop row
+  stays unchanged; a wrapping flex row on mobile). Long names use `overflow-wrap: anywhere`;
+  the foot wraps instead of overlapping; the sticky bottom summary/checkout stays and the
+  cart gains `160px` bottom padding so the last line can scroll above it.
+- **Preserved**: quantity +/− (stock cap, disabled plus, toast), remove, clear, price/stock
+  revalidation notes, subtotal/post fee, checkout navigation, empty state, desktop layout
+  (5-column rows, two-column lines + sticky 340 px summary at ≥ 900 px) and the header icon.
+- **Tests**: new `tests/storefront-cart-layout.test.js` (41 checks: scoped icon rule, wrapper
+  sizing reset, desktop/mobile CSS contracts, `.shop-cart__foot` markup, and the `/cart`
+  renderer against a DOM stub — lines, Persians digits, quantity ±, max-stock, remove, clear,
+  price/stock revalidation, totals, checkout). New `storefront-cart` ui-shots preset
+  (320/360/390/430/600/768/1280 + tall 390) with overlap/overflow probes and a 3-item fixture
+  cart. Service worker cache bumped to `dium-v27`.
+- Verified (executed): `run-tests` 232, `run-sql-tests` 26/26, every `tests/*.test.js` (incl.
+  the new 41-check cart suite), `deno test supabase/functions/_shared/` 23 passed,
+  `test-brand-migration` 16/16, `telegram-smoke --mock` 18/18, `contrast` 149/149,
+  `shop-hooks-check` (11 shells, 135 script references, 264 static hooks), `ui-shots
+  storefront-cart` (8 screenshots, no overflow, no element overlaps, `consoleErrors: []`),
+  regenerated cart screenshots.
+
 ## storefront Phase 12 (unreleased) / 2026-12-20 — smart search suggestions
 
 - **Live suggestions**: typing in the header search (`#shop-search`) now opens a
