@@ -59,7 +59,7 @@
     <a href="/shop">فروشگاه</a>
     <a href="/brands">برندها</a>
     <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
-    <a href="#shop-notice" data-soon>تماس</a>
+    <a href="/contact">تماس با ما</a>
     <a href="#shop-notice" data-soon>سوالات متداول</a>
     <a href="/order">پیگیری سفارش</a>
   </nav>
@@ -89,50 +89,29 @@
     <a href="/shop">فروشگاه</a>
     <a href="/brands">برندها</a>
     <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
-    <a href="#shop-notice" data-soon>تماس</a>
+    <a href="/contact">تماس با ما</a>
     <a href="#shop-notice" data-soon>سوالات متداول</a>
     <a href="/order">پیگیری سفارش</a>
     <a href="/wishlist">علاقه‌مندی‌ها</a>
     <a href="/cart">سبد خرید</a>
+    <a href="/terms">قوانین و مقررات</a>
+    <a href="/privacy">حریم خصوصی</a>
+    <a href="/shipping-returns">ارسال و بازگشت کالا</a>
   </nav>
 </aside>
 
 <main class="shop-main shop-container" id="shop-main"><div id="product-root"><div class="shop-empty">در حال بارگذاری…</div></div><div id="shop-notice" class="shop-notice" role="status" aria-live="polite" hidden></div></main>
 
-<footer class="shop-footer">
-  <div class="shop-container shop-footer__grid">
-    <div class="shop-footer__col shop-footer__brand">
-      <img src="/assets/logos/dium-tache-stacked.svg" alt="دیوم" width="170" height="68">
-      <p data-i18n="heroLede">لوازم آرایشی دیوم؛ انتخابی ساده برای هر روز.</p>
-    </div>
-    <div class="shop-footer__col">
-      <h2>فروشگاه</h2>
-      <a href="/shop">همهٔ محصولات</a>
-      <a href="/brands">برندها</a>
-      <a href="/order">پیگیری سفارش</a>
-    </div>
-    <div class="shop-footer__col">
-      <h2>راهنما</h2>
-      <a href="#shop-notice" data-soon>ارسال</a>
-      <a href="#shop-notice" data-soon>مرجوعی</a>
-      <a href="#shop-notice" data-soon>سوالات متداول</a>
-    </div>
-    <div class="shop-footer__col">
-      <h2>دیوم</h2>
-      <a href="#shop-notice" data-soon>دربارهٔ دیوم</a>
-      <a href="#shop-notice" data-soon>تماس</a>
-      <a href="https://ig.me/m/dium.co" target="_blank" rel="noopener noreferrer">اینستاگرام</a>
-    </div>
-  </div>
-  <div class="shop-container shop-footer__bottom">
-    <span data-i18n="footerNote">دیوم — لوازم آرایشی</span>
-    <span><span data-i18n="rights">همهٔ حقوق محفوظ است.</span> · <span id="shop-year"></span></span>
-  </div>
+<footer class="shop-footer" id="shop-footer">
+  <!-- shop-footer:start -->
+    <div class="shop-container shop-footer__grid"><div class="shop-footer__col shop-footer__brand"><img src="/assets/logos/dium-tache-stacked.svg" alt="دیوم" width="170" height="68"><p data-i18n="heroLede">لوازم آرایشی دیوم؛ انتخابی ساده برای هر روز.</p></div><nav class="shop-footer__col" aria-label="فروشگاه"><h2>فروشگاه</h2><a href="/shop#shop-categories">دسته‌ها</a><a href="/brands">برندها</a><a href="/order">پیگیری سفارش</a></nav><nav class="shop-footer__col" aria-label="راهنما و قوانین"><h2>راهنما و قوانین</h2><a href="/contact">تماس با ما</a><a href="/terms">قوانین و مقررات</a><a href="/privacy">حریم خصوصی</a><a href="/shipping-returns">ارسال و بازگشت کالا</a></nav><div class="shop-footer__col shop-footer__contact"><h2>ارتباط با ما</h2><p class="shop-footer__address">تهران، پرند، سعدی شمالی، مولانا، بلوک ۴۰۵</p><p class="shop-footer__phone"><span class="shop-footer__phone-label">تلفن ثابت:</span> <a class="ltr" dir="ltr" href="tel:+982156899648">۰۲۱-۵۶۸۹۹۶۴۸</a></p><p class="shop-footer__phone"><span class="shop-footer__phone-label">موبایل:</span> <a class="ltr" dir="ltr" href="tel:+989912301580">۰۹۹۱۲۳۰۱۵۸۰</a></p><p class="shop-footer__hours">شنبه تا پنجشنبه، ۹ صبح تا ۷ عصر</p><a class="shop-footer__ig" href="https://instagram.com/dium.co" target="_blank" rel="noopener noreferrer">اینستاگرام: dium.co</a><a class="shop-footer__dm" href="https://ig.me/m/dium.co" target="_blank" rel="noopener noreferrer">پیام در اینستاگرام</a></div></div><div class="shop-container shop-footer__trust"><div id="enamad-slot" class="shop-footer__enamad"></div></div><div class="shop-container shop-footer__bottom"><span data-i18n="footerNote">دیوم — لوازم آرایشی</span><span><span data-i18n="rights">همهٔ حقوق محفوظ است.</span> · <span id="shop-year">۱۴۰۵</span></span></div>
+  <!-- shop-footer:end -->
 </footer>
 
 <noscript><p style="padding:16px;text-align:center">برای استفاده از فروشگاه، جاوااسکریپت را فعال کنید.</p></noscript>
 
 <script src="/config.js"></script>
+<script src="/shop/shop-config.js"></script>
 <script src="/shop/shop-i18n.js"></script>
 <script src="/shop/shop-data.js"></script>
 <script src="/shop/shop-cart.js"></script>

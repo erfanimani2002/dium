@@ -1,8 +1,10 @@
 /* shop-chrome.js — presentational shell behaviour for the storefront:
    hydrates the shared icon set, builds the mobile bottom tab bar with its
-   sliding lens, keeps cart badges in sync, pauses the ambient layer when the
-   tab is hidden, and wraps the existing #shop-filters form in a glass sheet on
-   phones. It never fetches, never computes money and never changes a hook. */
+   sliding lens, keeps cart badges in sync, renders the shared footer from
+   window.ShopConfig (contact details, legal links, e-Namad slot and the
+   optional complaint link), pauses the ambient layer when the tab is hidden,
+   and wraps the existing #shop-filters form in a glass sheet on phones. It
+   never fetches, never computes money and never changes a hook. */
 (function (root, doc) {
   'use strict';
 
@@ -235,7 +237,154 @@
     apply();
   }
 
+  /* ------------------------------------------------------------- footer */
+  function escHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function decodeEntities(value) {
+    return String(value == null ? '' : value)
+      .replace(/&quot;/g, '"').replace(/&#0*39;/g, "'").replace(/&#x0*27;/gi, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&#0*38;/g, '&').replace(/&#x0*26;/gi, '&').replace(/&amp;/g, '&');
+  }
+
+  function safeHttpUrl(value) {
+    var s = String(value == null ? '' : value).trim();
+    if (!/^https?:\/\/[^\s"'<>]+$/i.test(s)) return '';
+    return s;
+  }
+
+  function parseAttrs(src) {
+    var attrs = [];
+    var seen = {};
+    var bad = false;
+    var re = /([A-Za-z][A-Za-z0-9:_-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    var rest = String(src || '').replace(re, function (m, name, dq, sq, uq) {
+      var key = name.toLowerCase();
+      if (seen[key] || /^on/i.test(key)) bad = true;
+      seen[key] = true;
+      attrs.push({ name: key, value: decodeEntities(dq != null ? dq : (sq != null ? sq : (uq != null ? uq : ''))) });
+      return ' ';
+    });
+    if (bad || rest.trim() !== '') return null;
+    return attrs;
+  }
+
+  /* e-Namad snippets are accepted only as a single <a> wrapping a single
+     <img>; scripts, extra markup, event handlers, unknown attributes and
+     non-http(s) URLs are discarded (the whole snippet is dropped, never
+     partially rendered). */
+  function sanitizeEnamad(html) {
+    if (html == null) return '';
+    var s = String(html).trim();
+    if (!s) return '';
+    var m = /^<a\s+([^<>]*?)>\s*<img\s+([^<>]*?)\s*\/?>\s*<\/a>$/i.exec(s);
+    if (!m) return '';
+    var aAttrs = parseAttrs(m[1]);
+    var imgAttrs = parseAttrs(m[2]);
+    if (!aAttrs || !imgAttrs) return '';
+
+    var allowA = { href: 1, target: 1, rel: 1, referrerpolicy: 1, title: 1, 'aria-label': 1 };
+    var allowImg = { src: 1, alt: 1, width: 1, height: 1, referrerpolicy: 1, title: 1, loading: 1, decoding: 1 };
+    var a = {}, img = {};
+    aAttrs.forEach(function (p) { if (allowA[p.name]) a[p.name] = p.value; });
+    imgAttrs.forEach(function (p) { if (allowImg[p.name]) img[p.name] = p.value; });
+    var href = safeHttpUrl(a.href);
+    var src = safeHttpUrl(img.src);
+    if (!href || !src) return '';
+    var policy = /^(no-referrer|origin|same-origin|strict-origin|strict-origin-when-cross-origin)$/;
+    var target = a.target === '_blank' ? '_blank' : (a.target === '_self' || !a.target ? '' : null);
+    if (target === null) return '';
+
+    var out = '<a href="' + escHtml(href) + '"';
+    if (target) out += ' target="' + target + '"';
+    if (target === '_blank') out += ' rel="noopener noreferrer"';
+    else if (a.rel) {
+      var relTokens = a.rel.split(/\s+/).filter(function (t) { return /^[a-z-]+$/i.test(t); });
+      if (relTokens.length) out += ' rel="' + escHtml(relTokens.join(' ')) + '"';
+    }
+    if (a.referrerpolicy && policy.test(a.referrerpolicy)) out += ' referrerpolicy="' + a.referrerpolicy + '"';
+    if (a.title) out += ' title="' + escHtml(a.title) + '"';
+    if (a['aria-label']) out += ' aria-label="' + escHtml(a['aria-label']) + '"';
+    out += '><img src="' + escHtml(src) + '" alt="' + escHtml(img.alt || '') + '"';
+    if (/^\d{1,4}$/.test(img.width || '')) out += ' width="' + img.width + '"';
+    if (/^\d{1,4}$/.test(img.height || '')) out += ' height="' + img.height + '"';
+    if (img.referrerpolicy && policy.test(img.referrerpolicy)) out += ' referrerpolicy="' + img.referrerpolicy + '"';
+    if (img.loading && /^(lazy|eager)$/.test(img.loading)) out += ' loading="' + img.loading + '"';
+    if (img.decoding && /^(async|sync|auto)$/.test(img.decoding)) out += ' decoding="' + img.decoding + '"';
+    if (img.title) out += ' title="' + escHtml(img.title) + '"';
+    out += '></a>';
+    return out;
+  }
+
+  function footerHtml(cfg) {
+    var t = function (key, fallback) {
+      return root.ShopI18n && root.ShopI18n.t ? root.ShopI18n.t(key, fallback) : fallback;
+    };
+    var phones = (cfg.phones || []).map(function (p) {
+      return '<p class="shop-footer__phone"><span class="shop-footer__phone-label">' + escHtml(p.label) +
+        ':</span> <a class="ltr" dir="ltr" href="tel:' + escHtml(p.tel) + '">' + escHtml(p.display) + '</a></p>';
+    }).join('');
+    var ig = safeHttpUrl(cfg.instagramUrl);
+    var dm = safeHttpUrl(cfg.instagramDm);
+    var enamad = sanitizeEnamad(cfg.enamadHtml);
+    var complaint = safeHttpUrl(cfg.complaintUrl);
+    var year = '';
+    try {
+      year = new Intl.DateTimeFormat('fa-IR', { year: 'numeric' }).format(new Date());
+    } catch (e) { year = ''; }
+    return '' +
+      '<div class="shop-container shop-footer__grid">' +
+        '<div class="shop-footer__col shop-footer__brand">' +
+          '<img src="/assets/logos/dium-tache-stacked.svg" alt="' + escHtml(cfg.brand || 'دیوم') + '" width="170" height="68">' +
+          '<p data-i18n="heroLede">' + escHtml(t('heroLede', 'لوازم آرایشی دیوم؛ انتخابی ساده برای هر روز.')) + '</p>' +
+        '</div>' +
+        '<nav class="shop-footer__col" aria-label="فروشگاه">' +
+          '<h2>فروشگاه</h2>' +
+          '<a href="/shop#shop-categories">دسته‌ها</a>' +
+          '<a href="/brands">برندها</a>' +
+          '<a href="/order">پیگیری سفارش</a>' +
+        '</nav>' +
+        '<nav class="shop-footer__col" aria-label="راهنما و قوانین">' +
+          '<h2>راهنما و قوانین</h2>' +
+          '<a href="/contact">تماس با ما</a>' +
+          '<a href="/terms">قوانین و مقررات</a>' +
+          '<a href="/privacy">حریم خصوصی</a>' +
+          '<a href="/shipping-returns">ارسال و بازگشت کالا</a>' +
+        '</nav>' +
+        '<div class="shop-footer__col shop-footer__contact">' +
+          '<h2>ارتباط با ما</h2>' +
+          '<p class="shop-footer__address">' + escHtml(cfg.address) + '</p>' +
+          phones +
+          '<p class="shop-footer__hours">' + escHtml(cfg.days) + '، ' + escHtml(cfg.hours) + '</p>' +
+          (ig ? '<a class="shop-footer__ig" href="' + escHtml(ig) + '" target="_blank" rel="noopener noreferrer">اینستاگرام: ' + escHtml(cfg.instagram) + '</a>' : '') +
+          (dm ? '<a class="shop-footer__dm" href="' + escHtml(dm) + '" target="_blank" rel="noopener noreferrer">پیام در اینستاگرام</a>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="shop-container shop-footer__trust">' +
+        '<div id="enamad-slot" class="shop-footer__enamad">' + enamad + '</div>' +
+        (complaint ? '<a class="shop-footer__complaint" href="' + escHtml(complaint) + '" target="_blank" rel="noopener noreferrer">ثبت شکایت</a>' : '') +
+      '</div>' +
+      '<div class="shop-container shop-footer__bottom">' +
+        '<span data-i18n="footerNote">' + escHtml(t('footerNote', 'دیوم — لوازم آرایشی')) + '</span>' +
+        '<span><span data-i18n="rights">' + escHtml(t('rights', 'همهٔ حقوق محفوظ است.')) + '</span> · <span id="shop-year">' + escHtml(year) + '</span></span>' +
+      '</div>';
+  }
+
+  function renderFooter() {
+    if (!root.ShopConfig) return;
+    var footer = doc.getElementById('shop-footer') || (doc.querySelector ? doc.querySelector('.shop-footer') : null);
+    if (!footer) return;
+    footer.innerHTML = footerHtml(root.ShopConfig);
+  }
+
+  root.ShopFooter = { render: renderFooter, html: footerHtml, sanitizeEnamad: sanitizeEnamad };
+
   function boot() {
+    renderFooter();
     hydrateIcons();
     buildTabbar();
     wireCartPaint();
