@@ -25,7 +25,8 @@ var shotsJs = read('tools/ui-shots.mjs');
 var shells = [
   'site/index.html', 'site/shop.html', 'site/product.html', 'site/brand.html', 'site/brands.html',
   'site/category.html', 'site/cart.html', 'site/wishlist.html', 'site/checkout.html',
-  'site/order.html', 'site/order/success.html'
+  'site/order.html', 'site/order/success.html',
+  'site/contact.html', 'site/terms.html', 'site/privacy.html', 'site/shipping-returns.html'
 ];
 
 /* ------------------------------------------------------------ static CSS */

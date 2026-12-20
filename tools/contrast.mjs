@@ -113,6 +113,17 @@ for (const [name, t] of Object.entries(themes)) {
   test('light-shop', 'field text on blush inset', L.text, blushInset, body);
   test('light-shop', 'field label muted on surface', L.textMuted, L.surface, body);
   test('light-shop', 'footer link muted on surface', L.textMuted, L.surface, body);
+  test('light-shop', 'footer heading on surface', L.text, L.surface, body);
+  test('light-shop', 'footer complaint link on surface', L.accentText, L.surface, body);
+  test('light-shop', 'prose body text on prose card', L.text, L.surface, body);
+  test('light-shop', 'prose heading cocoa on prose card', hex('#604734'), L.surface, body);
+  test('light-shop', 'prose muted text on prose card', L.textMuted, L.surface, body);
+  test('light-shop', 'prose link cocoa on prose card', L.accentText, L.surface, body);
+  test('light-shop', 'prose note text on blush inset', L.text, blushInset, body);
+  test('light-shop', 'contact card hint muted on surface', L.textMuted, L.surface, body);
+  test('light-shop', 'contact card link cocoa on surface', L.accentText, L.surface, body);
+  test('light-shop', 'breadcrumb muted on base bg', L.textMuted, L.bg, body);
+  test('light-shop', 'checkout pay links cocoa on surface', L.accentText, L.surface, body);
 
   for (const [bk, under] of [['pink', pink], ['pink-hi', pinkHi], ['cream-deep', creamDeep], ['cream-hi', creamHi]]) {
     for (const [layer, tint] of [['thin', rgba('#FFFDF0', .52)], ['tint', L.glassTint], ['thick', L.glassThick]]) {

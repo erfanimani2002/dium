@@ -161,6 +161,9 @@
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-form__actions">' + errorHtml() +
+        '<div class="shop-pay-links"><a href="/terms" target="_blank" rel="noopener noreferrer">قوانین و مقررات</a>' +
+          '<span aria-hidden="true">·</span>' +
+          '<a href="/shipping-returns" target="_blank" rel="noopener noreferrer">ارسال و بازگشت کالا</a></div>' +
         '<button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
         '<button type="button" class="btn btn--primary btn--lg" id="co-place">ثبت سفارش</button></div>' +
     '</section>';

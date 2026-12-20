@@ -1,3 +1,50 @@
+## storefront Phase 14 (unreleased) / 2026-12-20 — e-Namad trust & legal pages
+
+- **Single source of truth**: new `site/shop/shop-config.js` exposes `window.ShopConfig`
+  (`brand`, `businessName`, `ownerName`, `address`, `postalCode`, `postalCodeLatin`,
+  `phones[]`, `days`, `hours`, `instagram*`, `shippingDays`, `returnDays: 7`,
+  `refundDays: 3`, `enamadHtml: ''`, `complaintUrl: ''`). No phone/address/postal-code
+  string is hard-coded in storefront scripts outside it; static HTML copies are checked
+  against it.
+- **Shared footer**: `site/shop/shop-chrome.js` renders the footer from `ShopConfig` on
+  all 15 shells — brand + one-line description; links تماس با ما، قوانین و مقررات، حریم
+  خصوصی، ارسال و بازگشت کالا، پیگیری سفارش، برندها، دسته‌ها; contact block (address, both
+  `tel:` phones, days/hours, Instagram profile + DM); `<div id="enamad-slot">` that renders
+  only a sanitised `<a>` wrapping one `<img>` (scripts/event handlers/non-http(s) URLs are
+  dropped, other attributes ignored); «ثبت شکایت» only when `complaintUrl` is a valid
+  http(s) URL. Mobile footer is stacked clear of the tab bar; desktop uses columns. Each
+  shell keeps a pre-rendered static footer fallback between `<!-- shop-footer:start/end -->`
+  for crawlers/no-JS, refreshed with `node tools/sync-shop-footer.mjs`.
+- **New pages**: `/contact` (FACTS cards with `tel:` links + Instagram DM, seller block,
+  `LocalBusiness` JSON-LD with PostalAddress/telephone/Sat–Thu 09:00–19:00/sameAs), `/terms`
+  (only implemented behaviour: ordering flow, toman prices, post fee before payment,
+  card-to-card payment with receipt, 30-minute hold/expiry, tracking, contact, seller block),
+  `/privacy` (fields actually collected, Supabase storage + private receipt bucket, rate-limit
+  hashes, localStorage/sessionStorage keys, no ad/analytics trackers, deletion via contact),
+  `/shipping-returns` (post shipping 3–5 working days from payment confirmation, post fee
+  shown before payment, 7-working-day withdrawal, hygiene exception, defective/wrong/damaged
+  terms, return shipping payer, free pre-ship cancel, 3-working-day refund to the same
+  card/account, request by phone/Instagram DM with order number). All four: `.shop-prose`
+  card (68ch, line-height 1.9, anchored headings), breadcrumb, canonical `https://dium.ir/…`,
+  OG tags, indexable, exactly one `<h1>`, shared header/footer. `ownerName` appears only in
+  the seller block on `/contact` and `/terms`.
+- **Wiring**: drawer `.shop-nav`/drawer «تماس» now links `/contact` and the drawer lists the
+  three legal pages; «دربارهٔ دیوم» and «سوالات متداول» stay `data-soon`. Checkout review
+  step adds `/terms` + `/shipping-returns` links next to the pay button (link only; totals
+  and pay logic unchanged). `storefront-sitemap` lists the four pages; `tools/serve-site.mjs`
+  local sitemap mirrors them; `robots.txt` already allows them and `sw.js` is untouched.
+  `/order` gained its missing canonical link.
+- **Tests/docs**: new `tests/storefront-trust.test.js` (283 checks); `tools/shop-hooks-check.mjs`
+  baseline now covers 15 shells (194 script refs, 374 static hooks); `tools/contrast.mjs`
+  extended with prose/contact/footer/checkout pairs (160/160); `tools/ui-shots.mjs` gains
+  `storefront-trust` (four pages + footer at 390/1280); README/AGENTS document where to edit
+  `ShopConfig`, paste `enamadHtml` and set `complaintUrl`.
+- **Verified (executed)**: `run-tests` 232, `run-sql-tests` 26/26, `deno test _shared` 23
+  passed, `function-contract` 8 tables/32 columns/6 RPCs, `contrast` 160/160, `shop-hooks-check`
+  15 shells/194 refs/374 hooks, every `tests/*.test.js` (incl. trust 283, drawer 92, trust
+  sync check), `test-brand-migration` 16/16, `telegram-smoke --mock` 18/18, `ui-shots
+  storefront-trust` (10 screenshots, `consoleErrors: []`).
+
 ## Production custom domain (unreleased) / 2026-12-20 — dium.ir
 
 - **New production origin**: `https://dium.ir` (Vercel Production domain; `www.dium.ir`

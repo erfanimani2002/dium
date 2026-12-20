@@ -462,6 +462,27 @@ PRESETS['storefront-cart'] = (function () {
   return shots;
 })();
 
+PRESETS['storefront-trust'] = (function () {
+  const pages = ['/contact', '/terms', '/privacy', '/shipping-returns'];
+  const shots = [];
+  pages.forEach((p) => {
+    const key = p.slice(1);
+    shots.push({ name: 'trust/390-' + key, path: p, w: 390, h: 844, viewportOnly: false, wait: '#shop-footer .shop-footer__contact' });
+    shots.push({ name: 'trust/1280-' + key, path: p, w: 1280, h: 800, viewportOnly: false, wait: '#shop-footer .shop-footer__contact' });
+  });
+  shots.push({
+    name: 'trust/390-footer', path: '/contact', w: 390, h: 1100, viewportOnly: true,
+    wait: '#shop-footer .shop-footer__contact',
+    eval: "document.getElementById('shop-footer').scrollIntoView({ block: 'start' })"
+  });
+  shots.push({
+    name: 'trust/1280-footer', path: '/contact', w: 1280, h: 800, viewportOnly: true,
+    wait: '#shop-footer .shop-footer__contact',
+    eval: "document.getElementById('shop-footer').scrollIntoView({ block: 'start' })"
+  });
+  return shots;
+})();
+
 const preset = process.argv[2] || 'kit';
 const SHOTS = PRESETS[preset];
 if (!SHOTS) { console.error('unknown preset: ' + preset); process.exit(1); }

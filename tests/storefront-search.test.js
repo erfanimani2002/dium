@@ -23,15 +23,16 @@ function norm(s) { return String(s).replace(/\r\n/g, '\n'); }
 var shells = [
   'site/index.html', 'site/shop.html', 'site/product.html', 'site/brand.html', 'site/brands.html',
   'site/category.html', 'site/cart.html', 'site/wishlist.html', 'site/checkout.html',
-  'site/order.html', 'site/order/success.html'
+  'site/order.html', 'site/order/success.html',
+  'site/contact.html', 'site/terms.html', 'site/privacy.html', 'site/shipping-returns.html'
 ];
 var shellSrc = shells.map(function (f) { return { file: f, html: read(f) }; });
-ok('all 11 shells load shop-search.js before shop.js', shellSrc.every(function (s) {
+ok('all 15 shells load shop-search.js before shop.js', shellSrc.every(function (s) {
   var a = s.html.indexOf('/shop/shop-search.js');
   var b = s.html.indexOf('/shop/shop.js');
   return a >= 0 && b > a;
 }));
-ok('all 11 shells keep the #shop-suggest host', shellSrc.every(function (s) {
+ok('all 15 shells keep the #shop-suggest host', shellSrc.every(function (s) {
   return /id="shop-suggest"[^>]*hidden/.test(s.html);
 }));
 

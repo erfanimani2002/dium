@@ -31,7 +31,9 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
 | `site/cart.html`, `site/wishlist.html` | Guest cart (revalidated against the server) and wishlist pages |
 | `site/checkout.html`, `site/order/success.html`, `site/order.html` | Guest checkout (3 steps → `storefront_place_order`), the post-order page at `/order/success?code=…` and the public look-up at `/order` (code + phone); both order pages share `shop/shop-order.js` |
-| `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only) |
+| `site/contact.html`, `site/terms.html`, `site/privacy.html`, `site/shipping-returns.html` | Trust/legal shells at `/contact`, `/terms`, `/privacy`, `/shipping-returns` (e-Namad): `.shop-prose` pages with breadcrumb, canonical/OG; `/contact` carries LocalBusiness JSON‑LD |
+| `site/shop/shop-config.js` | Storefront business facts (`window.ShopConfig`: brand, seller, address, postal code, phones, hours, Instagram, shipping/returns days, e-Namad snippet, complaint URL) — the single source of truth |
+| `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only; distinct from `shop-config.js`) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
 | `site/app.js` | **Config object**, auth, navigation, realtime, service worker registration |
@@ -153,8 +155,12 @@ and installed copies of the app.
 | `/checkout` | guest checkout (card-to-card, text receipt) | `site/checkout.html` |
 | `/order` | public order look-up (name + phone) and status/receipt | `site/order.html` |
 | `/order/success` | order + payment status and receipt form (`?code=…`) | `site/order/success.html` |
+| `/contact` | contact details, seller block, LocalBusiness JSON‑LD | `site/contact.html` |
+| `/terms` | terms and conditions (ordering, prices, payment, tracking) | `site/terms.html` |
+| `/privacy` | privacy notice (derived from the storefront code) | `site/privacy.html` |
+| `/shipping-returns` | shipping and returns/withdrawal policy | `site/shipping-returns.html` |
 | `/robots.txt` | crawler rules (storefront allowed; `/manager`, `/track` and the transactional pages blocked) | `site/robots.txt` |
-| `/sitemap.xml` | XML sitemap of `/`, `/shop`, `/brands` and every visible product/brand/category | Vercel rewrite → `storefront-sitemap` Edge Function |
+| `/sitemap.xml` | XML sitemap of `/`, `/shop`, `/brands`, the four trust pages and every visible product/brand/category | Vercel rewrite → `storefront-sitemap` Edge Function |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -267,8 +273,8 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   section above the main nav — a row per active category with its thumbnail (or grid
   fallback) linking to `/category/<slug>`, the current category highlighted, and «همهٔ
   محصولات» → `/shop#shop-categories`. It loads lazily on first open through the memoized
-  `storefront_home` call, with loading, empty and error+retry states. All 11 shells share
-  the same markup; the footer, Escape and scrim close paths still return focus to the menu
+  `storefront_home` call, with loading, empty and error+retry states. All storefront shells
+  share the same markup; the footer, Escape and scrim close paths still return focus to the menu
   button.
 - Phase 10 (product card redesign): `ShopUI.card()` was rebuilt from scratch — a square
   editorial media stage with a cocoa discount badge and a solid 44 px wishlist button, a
@@ -313,6 +319,29 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   autoplay interval), «دسته‌بندی‌های فروشگاه» (name, slug, thumbnail — falls back to a
   product photo) and «پرداخت فروشگاه»; the brand screen → «صفحه فروشگاه» (slug/description).
   `storefront_visible` defaults to **false**.
+- Phase 14 (trust & legal pages, e-Namad): `/contact`, `/terms`, `/privacy` and
+  `/shipping-returns` are indexable storefront shells with `.shop-prose` prose cards,
+  breadcrumbs and one `<h1>`. **All business facts live in `site/shop/shop-config.js`**
+  (`window.ShopConfig`); `shop-chrome.js` renders the shared footer from it (links, contact
+  block, `#enamad-slot`, optional «ثبت شکایت»). Each shell also keeps a pre-rendered static
+  footer fallback between `<!-- shop-footer:start -->` / `<!-- shop-footer:end -->` for
+  crawlers/no-JS; regenerate it with `node tools/sync-shop-footer.mjs` after editing
+  `shop-config.js`. `tests/storefront-trust.test.js` checks the four pages, footer links,
+  JSON‑LD values and that the static copies match `ShopConfig`.
+  - **To edit contact data:** edit `site/shop/shop-config.js` only, run
+    `node tools/sync-shop-footer.mjs`, and fix any static facts in `site/contact.html`
+    (and the seller block in `site/terms.html` + the JSON‑LD on `/contact`) that
+    `node tests/storefront-trust.test.js` reports as out of sync; commit and push to `main`.
+  - **To paste the e-Namad seal:** put the snippet issued by the e-Namad service in
+    `ShopConfig.enamadHtml` (only one `<a>` wrapping one `<img>` is accepted; scripts,
+    event handlers and non-http(s) URLs are dropped, other attributes are ignored). The
+    footer renders it inside `#enamad-slot`. **To show the complaint link**, paste its URL
+    into `ShopConfig.complaintUrl` (a non-empty http(s) URL; «ثبت شکایت» appears only then).
+    Run `node tools/sync-shop-footer.mjs`, commit and push to `main` (Vercel deploys the
+    static site; the footer also renders the new snippet at runtime).
+  - `storefront-sitemap` lists the four pages; `robots.txt` allows them and `sw.js` is
+    unchanged. The checkout review step links `/terms` and `/shipping-returns` next to the
+    pay button.
 
 ---
 
@@ -886,14 +915,15 @@ Notes:
 | `node tests/shop-cart.test.js` | 18 checks: guest cart merge/quantity/subtotal/remove/replace + wishlist toggle/remove (localStorage stubs). |
 | `node tests/shop-phone.test.js` | 22 checks: the checkout's mobile normalizer (`phoneDigits`/`isValidMobile`) — local `09…`, national `9…`, `+98`, `0098`, Persian/Arabic digits, spaces/dashes; rejects landlines, short and non‑mobile input. |
 | `node tests/storefront-stacking.test.js` | Static guard for the storefront stacking contract: `.shop-footer` stacks below `.shop-main` (so fixed/sticky bars are never painted under it), the main fade uses no `transform`, and the phone checkout bar is fixed with safe-area padding (tab bar hidden on `/checkout`). |
-| `node tests/storefront-drawer-categories.test.js` | 72 checks: every storefront shell carries the drawer categories section/header/all link/loading note; `shop.js` renders `/category/<slug>` rows with thumbnails or grid fallback, escapes names, marks only the current category, fetches once on first open, and keeps cached content on re-open. |
+| `node tests/storefront-drawer-categories.test.js` | 92 checks: every storefront shell carries the drawer categories section/header/all link/loading note; `shop.js` renders `/category/<slug>` rows with thumbnails or grid fallback, escapes names, marks only the current category, fetches once on first open, and keeps cached content on re-open. |
 | `node tests/storefront-product-card.test.js` | 53 checks: the rebuilt card markup (stage/photo/placeholder, discount badge, wishlist hooks, stock pill, price/compare, enabled/disabled add CTA), escaping, wishlist mode (`data-wish-remove` / `data-wish-add`), grid/skeleton output and delegated add feedback (check icon, «اضافه شد», toast, restore timer, disabled ignore). |
 | `node tests/storefront-hero-slider.test.js` | 114 checks: hero slider static markup/CSS/admin wiring, `safeHref` sanitisation, slide normalization/escaping, interval clamping, arrow/dot/keyboard/swipe navigation, autoplay pause rules (hover, focus, touch, hidden tab, reduced motion), first-slide eager/lazy-later attributes, single-slide and fallback behaviour. |
 | `node tests/storefront-search.test.js` | 98 checks: shell wiring for the dropdown + script order, CSS gates (44–56 px rows, scroll containment, reduced motion, forced colors, print), SQL/setup mirror + privileges, Persian/Arabic folding and highlight ranges, suggestion markup/escaping (thumb, brand, price/compare/discount, unavailable, view-all, empty), debounce/cache/stale-response guard, ARIA combobox state, arrow/Enter/Escape/Tab keys, click/hover/outside-click and live-region announcements. |
 | `node tests/storefront-cart-layout.test.js` | 42 checks: the header cart icon rule is scoped and `#cart-root .shop-cart` resets its size, desktop 5-column/two-column rules preserved, compact (≤ 1099 px) area grid + in-flow 44 px remove + wrapping foot + 44 px stepper, `.shop-cart__foot` markup, and the `/cart` renderer against a DOM stub (lines, Persian digits, max-stock disable, quantity ±, remove, clear, empty state, price/stock revalidation, subtotal/total/checkout). |
-| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 11 shells, 135 script references, 264 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
-| `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs and glass over the ambient blobs): 149 checks, 0 fail. |
-| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-search` captures the live suggestion dropdown (390/1280), active row and empty state; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/900/1024/1280 (+ tall 390) and probes cart width, page overflow and element overlaps. |
+| `node tests/storefront-trust.test.js` | 283 checks: `ShopConfig` fields, footer rendering/sanitizer (one `<a>` + one `<img>`, optional complaint link), the four legal shells (canonical/OG, one `<h1>`, `.shop-prose`, JSON‑LD, facts), all 15 shells' static footer + links, hard-coded contact/owner string scans, sync-tool parity, sitemap/robots wiring and checkout links. |
+| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 15 shells, 194 script references, 374 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
+| `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs, prose/contact/footer trust surfaces and glass over the ambient blobs): 160 checks, 0 fail. |
+| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-search` captures the live suggestion dropdown (390/1280), active row and empty state; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/900/1024/1280 (+ tall 390) and probes cart width, page overflow and element overlaps; `storefront-trust` captures `/contact`, `/terms`, `/privacy`, `/shipping-returns` and the footer at 390/1280. |
 
 **Manual checklist — run once after every deploy**
 

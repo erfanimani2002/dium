@@ -18,7 +18,7 @@ function ok(label, value) { eq(label, !!value, true); }
 var root = path.resolve(__dirname, '..');
 var site = path.join(root, 'site');
 
-/* ------------------------------------------------ static: all 11 shells */
+/* ------------------------------------------------ static: all 15 shells */
 var shells = [];
 (function walk(dir) {
   fs.readdirSync(dir).forEach(function (name) {
@@ -30,7 +30,8 @@ var shells = [];
 var storeShells = shells.filter(function (p) {
   return /class="[^"]*shop-body/.test(fs.readFileSync(p, 'utf8'));
 });
-eq('11 storefront shells', storeShells.length, 11);
+// 11 original storefront shells + 4 trust/legal pages (contact, terms, privacy, shipping-returns).
+eq('15 storefront shells', storeShells.length, 15);
 storeShells.forEach(function (p) {
   var html = fs.readFileSync(p, 'utf8');
   var rel = path.relative(root, p).replace(/\\/g, '/');

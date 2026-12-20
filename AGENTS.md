@@ -389,8 +389,9 @@ installed copies. The public URL map is:
 | `/checkout` | `site/checkout.html` | guest checkout (Phase 4a), outside the service worker |
 | `/order` | `site/order.html` | public order look-up (name + phone), Phase 5 |
 | `/order/success` | `site/order/success.html` | order/payment status + receipt form (`?code=…`) |
+| `/contact`, `/terms`, `/privacy`, `/shipping-returns` | `site/contact.html`, `site/terms.html`, `site/privacy.html`, `site/shipping-returns.html` | trust/legal shells (e-Namad): `.shop-prose`, breadcrumb, canonical/OG, indexable; `/contact` has LocalBusiness JSON‑LD |
 | `/robots.txt` | `site/robots.txt` | crawler rules: storefront allowed; `/manager`, `/track`, `/cart`, `/wishlist`, `/checkout`, `/order` blocked |
-| `/sitemap.xml` | Vercel rewrite → `storefront-sitemap` | XML sitemap of `/`, `/shop`, `/brands` + visible products/brands/categories |
+| `/sitemap.xml` | Vercel rewrite → `storefront-sitemap` | XML sitemap of `/`, `/shop`, `/brands`, `/contact`, `/terms`, `/privacy`, `/shipping-returns` + visible products/brands/categories |
 
 Conventions:
 
@@ -481,7 +482,7 @@ Conventions:
   populates it lazily on first open from `ShopDB.home()` (memoized in `shop-data.js`,
   cleared on failure) with loading / empty / error+retry states, 48 px rows with a rounded
   category thumbnail (or `grid` fallback), and `aria-current="page"` on the current
-  `/category/<slug>`. `tests/storefront-drawer-categories.test.js` guards all 11 shells and
+  `/category/<slug>`. `tests/storefront-drawer-categories.test.js` guards all 15 shells and
   the generated markup.
 - Product card (Phase 10, rebuilt from scratch): `ShopUI.card()` renders an `<article
   class="shop-card">` with a square `.shop-card__stage` (`.shop-card__photo` image or
@@ -518,7 +519,7 @@ Conventions:
   are hidden while any available match exists and shown marked otherwise; `total`
   counts every hit. `storefront_search` uses the same haystack/token matcher (brand
   filter via `brand_effective_slug` unchanged). Frontend: `site/shop/shop-search.js`
-  (`ShopSearch.attach`, loaded on all 11 shells before `shop.js`, wired from
+  (`ShopSearch.attach`, loaded on all 15 shells before `shop.js`, wired from
   `shop.js`): combobox/listbox, 200 ms debounce, ≥2 chars, per-query cache,
   stale-response guard, `<mark>` highlighting, thumb/brand/price/compare/discount,
   «مشاهدهٔ همهٔ نتایج» → `/shop?q=`, empty/loading/error rows, arrow/Enter/Escape/Tab
@@ -538,6 +539,25 @@ Conventions:
   ≥ 1100 px keeps the 5-column row + 340 px summary. Guarded by
   `tests/storefront-cart-layout.test.js` and the `storefront-cart` ui-shots preset; SW cache
   `dium-v27`.
+- Trust & legal pages (e-Namad, Phase 14): `/contact`, `/terms`, `/privacy`,
+  `/shipping-returns` are indexable shells with breadcrumb, canonical/OG, one `<h1>` and a
+  `.shop-prose` solid card (max 68ch, line-height ≥ 1.9, anchored headings). **All business
+  facts live only in `site/shop/shop-config.js`** (`window.ShopConfig`: brand, businessName,
+  ownerName, address, postalCode, phones[], hours, days, instagram, shippingDays,
+  returnDays = 7, refundDays = 3, enamadHtml = '', complaintUrl = ''). `shop-chrome.js`
+  renders the shared footer from it (brand + description, links: تماس با ما، قوانین و
+  مقررات، حریم خصوصی، ارسال و بازگشت کالا، پیگیری سفارش، برندها، دسته‌ها; contact block
+  with address, both `tel:` phones, days/hours, Instagram; `<div id="enamad-slot">` that
+  renders only a sanitised `<a>` wrapping an `<img>`; «ثبت شکایت» only when `complaintUrl`
+  is a valid http(s) URL). The shells keep a static footer fallback between
+  `<!-- shop-footer:start -->` / `<!-- shop-footer:end -->`; regenerate with
+  `node tools/sync-shop-footer.mjs` after editing `shop-config.js`. The owner name appears
+  only in the «مشخصات فروشنده» block on `/contact` and `/terms`. To paste the seal snippet
+  edit `ShopConfig.enamadHtml`; for the complaint link edit `ShopConfig.complaintUrl`; run
+  the sync tool, commit and push to `main`. `storefront-sitemap` lists the four pages;
+  `robots.txt` allows them; `sw.js` untouched. Guarded by
+  `tests/storefront-trust.test.js`, `tools/shop-hooks-check.mjs` (15 shells) and
+  `tools/contrast.mjs`.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -602,3 +622,4 @@ generate VAPID keys → deploy the frontend.
 | 2026-12-19 | Storefront Phase 11: hero slider (`storefront_hero_slides`, admin RPCs + settings manager, autoplay interval, `ShopHome.mount` arrows/dots/swipe/keyboard/autoplay/reduced-motion, lazy later slides, legacy hero carry-over), new SQL/Node tests, SW cache `dium-v25`. |
 | 2026-12-20 | Storefront Phase 12: smart search suggestions (`storefront_search_suggest` + folding/typo helpers, shared haystack in `storefront_search`, `shop-search.js` combobox dropdown with highlight, keyboard, debounce, cache, empty state and view-all), new SQL/Node tests, SW cache `dium-v26`. |
 | 2026-12-20 | Storefront Phase 13: fixed the mobile cart layout (scoped the header `.shop-cart` icon rule so the `/cart` wrapper no longer collapses to 44 px; new mobile line area grid with in-flow remove button, `.shop-cart__foot` control row, wrapping long names, sticky summary/checkout kept; desktop unchanged), new cart layout test + `storefront-cart` screenshots, SW cache `dium-v27`. |
+| 2026-12-20 | Storefront Phase 14 (e-Namad): `site/shop/shop-config.js` single source of truth; shared footer rendered by `shop-chrome.js` with `#enamad-slot` + optional complaint link; `/contact`, `/terms`, `/privacy`, `/shipping-returns` trust pages; checkout links to terms/returns; sitemap updated; `tests/storefront-trust.test.js` + contrast/hooks/docs. |
