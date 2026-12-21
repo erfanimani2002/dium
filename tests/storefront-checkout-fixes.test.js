@@ -76,10 +76,17 @@ ok('css: cart variant select is full-width, 44px+ with focus ring and hint stays
 ok('css: mini cart sum/hint styles', /\.shop-mini__sum\s*\{\s*display:\s*grid;[\s\S]*?min-inline-size:\s*0;\s*\}/.test(cssFlat) &&
   /\.shop-mini__ship-hint\s*\{/.test(cssFlat));
 ok('css: checkout lines allow shrinking + wrap long names', /\.shop-checkout-lines\s*\{[^}]*min-inline-size:\s*0/.test(cssFlat) &&
-  /\.shop-checkout-line\s*\{[\s\S]*?grid-template-columns:\s*72px minmax\(0, 1fr\) auto;[\s\S]*?min-inline-size:\s*0;/.test(cssFlat) &&
+  /\.shop-checkout-line\s*\{[\s\S]*?grid-template-columns:\s*72px minmax\(0, 1fr\) auto auto;[\s\S]*?grid-template-areas:\s*"thumb body unit total";[\s\S]*?min-inline-size:\s*0;/.test(cssFlat) &&
   /\.shop-checkout-line__body\s*\{[^}]*min-inline-size:\s*0/.test(cssFlat) &&
-  /\.shop-checkout-line__body b\s*\{[^}]*overflow-wrap:\s*anywhere/.test(cssFlat));
-ok('css: checkout compact line layout ≤600px', /@media \(max-width: 600px\)\s*\{\s*\.shop-checkout-line\s*\{[\s\S]*?grid-template-columns:\s*56px minmax\(0, 1fr\);[\s\S]*?grid-template-areas:\s*"thumb body"\s*"thumb total";/.test(cssFlat));
+  /\.shop-checkout-line__body b\s*\{[^}]*overflow-wrap:\s*anywhere/.test(cssFlat) &&
+  /\.shop-checkout-line__brand\s*\{[^}]*overflow-wrap:\s*anywhere/.test(cssFlat) &&
+  /\.shop-checkout-line__unit\s*\{[^}]*font-variant-numeric:\s*tabular-nums/.test(cssFlat));
+ok('checkout js: review line renders brand, variant, unit×qty and line total', /shop-checkout-line__brand/.test(checkoutJs) &&
+  /shop-checkout-line__variant/.test(checkoutJs) &&
+  /shop-checkout-line__unit/.test(checkoutJs) &&
+  /shop-checkout-line__total/.test(checkoutJs) &&
+  /item\.brand = p\.brand/.test(checkoutJs));
+ok('css: checkout compact line layout ≤600px', /@media \(max-width: 600px\)\s*\{\s*\.shop-checkout-line\s*\{[\s\S]*?grid-template-columns:\s*56px minmax\(0, 1fr\);[\s\S]*?grid-template-areas:\s*"thumb body"\s*"thumb unit"\s*"thumb total";/.test(cssFlat));
 ok('css: inline checkout summary hidden when sticky aside shows (≥1000px)', /\.shop-checkout__summary\s*\{\s*display:\s*grid;\s*min-inline-size:\s*0;\s*\}/.test(cssFlat) &&
   /@media \(min-width: 1000px\)\s*\{\s*\.shop-checkout__summary\s*\{\s*display:\s*none;\s*\}\s*\}/.test(cssFlat));
 ok('css: terms modal sheet <720px, centered dialog ≥720px + scroll lock', /html\.shop-terms-open, html\.shop-terms-open body\s*\{\s*overflow:\s*hidden;\s*\}/.test(cssFlat) &&

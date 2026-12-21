@@ -47,18 +47,18 @@
         var l = r.l, p = r.p, v = null;
         var item = {
           product_id: l.product_id, variant_id: l.variant_id, slug: l.slug,
-          name: l.name, variant_name: l.variant_name, qty: l.qty, price: l.price, image: l.image
+          name: l.name, brand: l.brand || '', variant_name: l.variant_name, qty: l.qty, price: l.price, image: l.image
         };
         if (!p) { item._invalid = 'محصول دیگر در فروشگاه نیست'; return item; }
         var variants = p.variants || [];
         if (l.variant_id) v = variants.filter(function (x) { return x.id === l.variant_id; })[0];
         if (l.variant_id && !v) { item._invalid = 'نوع انتخاب‌شده حذف شده است'; return item; }
         if (!l.variant_id && variants.length) {
-          item.name = p.name; item.image = p.image; item.price = p.price;
+          item.name = p.name; item.brand = p.brand || ''; item.image = p.image; item.price = p.price;
           item._invalid = 'نوع محصول را انتخاب کنید';
           return item;
         }
-        item.name = p.name; item.image = p.image; item.price = v ? v.price : p.price;
+        item.name = p.name; item.brand = p.brand || ''; item.image = p.image; item.price = v ? v.price : p.price;
         item._available = isAvailable(v || p);
         if (!item._available) item._invalid = 'موجود نیست';
         else if ((Number(item.qty) || 0) > maxPerLine) {
@@ -178,11 +178,13 @@
         '<div class="shop-checkout-line__thumb">' +
           (l.image ? '<img src="' + esc(root.ShopDB.photoUrl(l.image)) + '" alt="" width="72" height="72">' : '') +
         '</div>' +
-        '<div class="shop-checkout-line__body"><b>' + esc(l.name) + '</b>' +
+        '<div class="shop-checkout-line__body">' +
+          (l.brand ? '<span class="shop-checkout-line__brand">' + esc(l.brand) + '</span>' : '') +
+          '<b>' + esc(l.name) + '</b>' +
           (l.variant_name ? '<span class="shop-checkout-line__variant">' + esc(l.variant_name) + '</span>' : '') +
-          '<span class="shop-checkout-line__unit">' + esc(root.ShopUI.price(l.price)) + ' × ' + root.ShopUI.fa(l.qty) + '</span>' +
           (l._invalid ? '<span class="shop-checkout-line__note shop-checkout-line__note--bad">' + esc(l._invalid) + '</span>' : '') +
         '</div>' +
+        '<span class="shop-checkout-line__unit">' + esc(root.ShopUI.price(l.price)) + ' × ' + root.ShopUI.fa(l.qty) + '</span>' +
         '<div class="shop-checkout-line__total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
       '</div>';
     }).join('') + '</div>';
