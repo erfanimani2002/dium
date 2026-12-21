@@ -1,3 +1,68 @@
+## manager fixes, native storefront pickers, gallery and fast inventory (Phases 1–4, unreleased) / 2026-12-21
+
+### Phase 1 — checkout, price-save and stock privacy
+
+- **Terms in-label opener**: «قوانین و شرایط خرید» inside the checkout checkbox label is now a
+  `<button type="button">` that opens the `/terms` modal without toggling the checkbox; accepting
+  ticks it, closes the modal and returns focus. The secondary «قوانین و مقررات» button remains.
+- **Inventory price edits persist** (`migrations/020_inventory_price_save.sql`): the root cause was
+  a full catalog reload/repaint after each save, not digit parsing. `update_prices` now patches only
+  the keys present on each item (variant explicit null clears the override; absent key leaves it),
+  `Calc.pricePatch` sends only changed fields, the inventory row is patched in place, saves are
+  serialized, and realtime refresh is deferred while an inventory input is focused.
+- **Phantom stock is never added to real stock** in warehouse/accounting/reporting totals; the
+  manager shows it separately as «پیش‌فروش: N» everywhere.
+- **No stock quantities to customers** (`migrations/021_storefront_hide_stock.sql`): public RPC
+  payloads expose booleans (`available`, `in_stock`), `storefront_check_backorder` returns
+  `{product_id, variant_id, backorder:true}`, order summaries carry boolean `backorder`, and a new
+  `max_qty_per_line` setting (default 10) rejects over-cap lines with one number-free sentence:
+  «این تعداد از «نام محصول» در حال حاضر قابل سفارش نیست.» Discount reservation, order insert,
+  stock/phantom movements and sidecars run in one subtransaction; race-time stock errors map to the
+  same message. The pre-order notice only repeats the customer's own ordered quantity.
+
+### Phase 2 / 2b — native variant selects and the PDP hero gallery
+
+- Every variant picker is a native `<select>` (PDP, inline cart picker, quick-add and wishlist):
+  full-width, ≥44 px, RTL, labelled «انتخاب نوع» or «انتخاب سایز» when every option name contains
+  ml/oz/میلی, disabled «انتخاب کنید…» placeholder, unavailable options disabled with « — ناموجود».
+  Quick-add and wishlist fetch the product and open the same accessible dialog with a native select.
+- PDP gallery: mobile 4:5 hero (desktop 1:1) with `object-fit: contain` on a soft ground, eager +
+  `fetchpriority="high"` first image and a preload link, one snap-scrolling thumbnail row, RTL-aware
+  arrows (hidden with one image), swipe, keyboard ←/→, «۲ از ۵» counter, lightbox and variant
+  `swatch_image` sync (active thumbnail scrolls into view).
+- Screenshots: `docs/screens/variants/` (2 and 44 variants at 390/1280) and
+  `docs/screens/gallery/` (1/3/8 images at 390/1280); refreshed cart/product shots.
+
+### Phase 4 — fast inventory workspace
+
+- `migrations/022_inventory_bulk.sql` (+ `_down`, mirrored in `setup.sql`):
+  `adjust_stock_batch(jsonb)` applies many `in/out/adjust` changes atomically with one audit row,
+  per-row movements, real-stock-only accounting and phantom isolation; `add_variants_batch(uuid,
+  jsonb)` creates many variants atomically with an existing-stock guard for simple products,
+  optional initial-stock movements and audit.
+- Inventory screen rebuilt for speed: sticky toolbar/search/filters and column header, compact
+  scannable rows, 40-row incremental rendering, token search (Persian/Arabic folding, digits, ZWNJ,
+  any word order), Arrow Up/Down/Enter navigation, paste-column handling, dirty-row buffering with
+  one sticky batch save bar and an unsaved guard (navigation + `beforeunload`). Saving applies stock
+  through `adjust_stock_batch` and per-field price patches through chunked `update_prices`, then
+  updates the model/derived labels/totals in place without a catalog reload.
+- Tools: receive-goods variant matrix, bulk variant creation from pasted lines (existing-stock
+  guard surfaced from the RPC), bulk price set/percent/amount with preview + exact undo, and
+  stocktake reusing the same dirty model. Grouping/archived/low threshold/margins/phantom remain.
+- Added `site/inventory.js` (pure helpers, also covered in `tests.html` §۱۳), a 40-product/300-variant
+  fixture (one 44-variant product), 390/1280 screenshots and `tests/inventory-bulk.test.js` +
+  `tests/inventory_bulk.sql`.
+
+### Verification
+
+- `node tools/run-tests.mjs` 240; `node tools/run-sql-tests.mjs` 33/33; `tests.html` 203 (headless
+  Chrome); Deno shared tests 23; `test-brand-migration.mjs` 16 + no-op; Telegram mock 18.
+- Node suites: 25 files all green (including `inventory-bulk` 54, `inventory-price-save` 26,
+  `storefront-hide-stock` 233, `storefront-variant-select` 44, `storefront-gallery` 32).
+- `shop-hooks-check` 402 hooks/16 shells; `contrast` 167/167; footer sync 16; function contract
+  8 tables/32 columns/6 RPCs; inventory screenshots at 390/1280 with no console errors.
+- SW cache `dium-v37`.
+
 ## storefront improvements Phases 1-5 (unreleased) / 2026-12-21
 
 ### Phase 1 - cart/checkout fixes (frontend only)

@@ -43,6 +43,7 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 | `site/db.js` | Supabase data layer (queries + RPC calls) |
 | `site/calc.js` | Pure money calculations (single source of truth) |
 | `site/brands.js` | Pure brand helpers (name-key normalization, display labels, strip, cleanup suggestions, Persian collation) |
+| `site/inventory.js` | Pure fast-inventory helpers (token search, pasted columns, bulk price preview/undo, dirty-row batches, receive matrix, variant-line parser, stocktake) |
 | `site/ui.js` | DOM helpers, formatting, toasts, dialogs, validation, CSV |
 | `site/screens.js` | The eight screens (products, inventory, new order, orders, accounting, brands, settings, post-list import) |
 | `site/track.html`, `site/track.css`, `site/track.js` | The PUBLIC order-tracking page at `/track` («پیگیری سفارش», section 14) — no admin code, no login |
@@ -610,6 +611,63 @@ The normalization behind every brand comparison (`public.brand_name_key`, mirror
 and all whitespace removed, Persian/Arabic digits folded to ASCII — so «شارلوت», «شارلوت »
 and «شار‌لوت» collide.
 
+### 8.3 Fast inventory (انبار, Phase 4)
+
+The inventory tab is a compact row table instead of one card per product: sticky toolbar (search,
+filter chips, grouping toggle, «دریافت کالا», «افزودن انواع», «ابزار قیمت»), sticky column header,
+and rows that render in 40-row frames so the first row appears before the full list (the Phase 4
+fixture is 40 products / 300 variants, including one 44-variant product). Token search folds
+Persian/Arabic letters, digits and ZWNJ and matches words in any order. Arrow Up/Down/Enter move
+between rows, and pasting a column of numbers into the first cell fills the rows below it.
+
+Edits are buffered, not saved per keystroke: stock +/- and the cost/sale fields mark rows dirty and
+show one sticky save bar («N ردیف تغییر ذخیره‌نشده») with «ذخیره تغییرات» / «لغو تغییرات». Saving
+sends only real changes, in one batch: `adjust_stock_batch(jsonb)` for stock and chunked
+`update_prices(jsonb)` items for price fields; the response is applied in place (no catalog reload,
+no full repaint) and the derived margin/value, totals and brand summaries update. Navigation and
+closing the tab are guarded while changes are unsaved.
+
+Other tools on the same screen:
+
+* **دریافت کالا** — pick a product, enter quantities in the variant matrix (or one simple row), and
+  receive them through `adjust_stock_batch` with kind `in` and note «ورود کالا»; phantom stock is
+  untouched.
+* **افزودن انواع** — paste/create many variants (`نام | قیمت فروش | قیمت خرید | موجودی اولیه |
+  موجودی کاذب`) through `add_variants_batch`; the RPC refuses to convert a simple product that still
+  has real/phantom stock (the existing-stock guard) and keeps the whole batch atomic.
+* **ابزار قیمت** — bulk set/percent/amount changes with a preview and an undo item; applying writes
+  `update_prices` in 300-item chunks and the toast offers «واگرد» restoring the exact previous values
+  (including a variant's inherited `null`).
+* **انبارگردانی** — reuses the same dirty model: only counted rows that differ become
+  `stocktake_items` rows, with the usual movement kind `stocktake`.
+
+Real stock only feeds warehouse/accounting/report numbers; phantom stock is always shown separately
+as «پیش‌فروش: N» and never added. Grouping by brand, archived rows, low-stock threshold, margin and
+inventory value are preserved. Migration `022_inventory_bulk.sql` adds the two batch RPCs
+(`adjust_stock_batch`, `add_variants_batch`); the frontend falls back to the single-row RPCs if the
+migration is not applied yet.
+
+### 8.4 Storefront fixes and variant/gallery UX (Phases 1–2b)
+
+* **Terms link**: the in-label «قوانین و شرایط خرید» is a real button that opens the `/terms` modal;
+  it never toggles the checkbox, and accepting ticks it and returns focus to it.
+* **No stock numbers to customers**: public RPC payloads expose booleans (`available`, `in_stock`)
+  only; `storefront_check_backorder` is `{product_id, variant_id, backorder:true}`; order summaries
+  carry boolean `backorder`. The per-line cap comes from `max_qty_per_line` (default 10) and any
+  over-cap/race-time shortage returns one number-free sentence:
+  «این تعداد از «نام محصول» در حال حاضر قابل سفارش نیست.» The pre-order notice shows only the
+  customer's own ordered quantity.
+* **Variant pickers** are native `<select>`s everywhere (PDP, inline cart picker, quick-add, wishlist):
+  full-width, ≥44 px, RTL, labelled «انتخاب نوع» or «انتخاب سایز» when every option name contains
+  ml/oz/میلی, disabled placeholder «انتخاب کنید…», unavailable options disabled with « — ناموجود».
+* **PDP gallery**: mobile 4:5 hero (desktop 1:1), `object-fit: contain` on a soft ground, eager/high
+  priority first image + preload, one scroll-snap thumbnail row, RTL-aware arrows (hidden with one
+  image), swipe, keyboard ←/→, counter «۲ از ۵», lightbox and variant `swatch_image` sync.
+
+Migrations: `020_inventory_price_save.sql` (partial per-field price saves),
+`021_storefront_hide_stock.sql` (boolean public payloads + `max_qty_per_line` + race-safe generic
+errors), `022_inventory_bulk.sql` (batch inventory).
+
 ## 9. Assumptions (decisions taken where the spec was open)
 
 1. **Order lines are stored once** in `orders.items` as `{product_id, name, qty, base, hp}` — there is
@@ -886,7 +944,14 @@ Notes:
    `storefront_check_backorder`, sellable-aware storefront order/cancel/restore and
    sellable-only public payloads) ->
    `migrations/019_storefront_home_sections.sql` (`storefront_home()` discounted/newest and
-   16-product list).
+   16-product list) ->
+   `migrations/020_inventory_price_save.sql` (partial per-field `update_prices`: only keys present
+   on an item are written, explicit variant null clears the override) ->
+   `migrations/021_storefront_hide_stock.sql` (public payloads expose booleans only, boolean
+   backorder, `max_qty_per_line` default 10, per-line cap + generic number-free errors, one
+   subtransaction for discount/order/stock sidecars) ->
+   `migrations/022_inventory_bulk.sql` (`adjust_stock_batch`, `add_variants_batch`, audit +
+   movements + existing-stock guard).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -931,6 +996,18 @@ Notes:
    fields are hidden and `save_product`/`save_variant` retry without `p_phantom_stock`.
    Migration 019 extends `storefront_home()` with `discounted`/`newest` and 16 products;
    until it is applied the home falls back to filtering/using the old product list.
+   Migration 020 makes `update_prices` patch only the keys present on each item; until it is
+   applied, editing one price field of a variant can overwrite the other field — apply it
+   before relying on the fast inventory price editor.
+   Migration 021 removes stock quantities from all public storefront payloads (booleans +
+   boolean backorder), adds `max_qty_per_line` (default 10) and the number-free per-line cap
+   error, and wraps discount/order/stock writes in one subtransaction. Until it is applied the
+   old numeric-stock payloads remain; the new frontend still works (it ignores numeric stock)
+   but customers may see legacy limits and the per-line cap is not enforced server-side.
+   Migration 022 adds `adjust_stock_batch` and `add_variants_batch`. Until it is applied the
+   inventory screen falls back to sequential `adjust_stock`/`save_variant` calls (safe, but
+   not one transaction) and the existing-stock guard only runs in the database after the
+   migration; apply it before using bulk receiving/variant creation in production.
    `migrations/001_brands.sql` adds brands as a first-class entity (section 8.2):
    `public.brands`, `products.brand_id`, the brand RPCs and `report_brands`, plus a
    metadata-only backfill of old order lines (`legacy_name = true`, name untouched).
@@ -962,6 +1039,33 @@ Notes:
    run the guided cleanup with «حذف نام برند از نام محصول» on. One «بازگردانی آخرین
    تغییر» undoes the whole batch.
 
+**Phases 1–4 upgrade — exact owner steps**
+
+1. Back up: export سفارش‌ها → «خروجی CSV» and keep a database backup/snapshot.
+2. In the Supabase SQL Editor run these idempotent files **in order**:
+   `migrations/020_inventory_price_save.sql` → `migrations/021_storefront_hide_stock.sql` →
+   `migrations/022_inventory_bulk.sql`. Each runs in one transaction and ends with a summary
+   query (`020… applied`, `021… applied`, `022… applied`). A fresh `setup.sql` already
+   contains all three.
+3. Deploy/push `site/` to Vercel (`main` is auto-deployed). The service-worker cache is
+   bumped (`dium-v37`); close/reopen the installed PWA twice so the new shell takes over.
+   No Edge Function redeploy and no new secret is required for these phases.
+4. Verify in Manager:
+   * عکس‌ها/سلکت‌ها: on a product with variants the PDP select shows «انتخاب کنید…»/«انتخاب سایز»,
+     unavailable options end with « — ناموجود»; the cart line has an inline select; the PDP
+     gallery shows thumbnails, arrows, swipe and the counter.
+   * No stock numbers: add a product to the cart and open `/checkout`; only availability
+     language appears. Set `max_qty_per_line` to 2 in the SQL Editor
+     (`select public.set_setting('max_qty_per_line','2');`), try quantity 3 — the server returns
+     «این تعداد از «…» در حال حاضر قابل سفارش نیست.» and no order/stock change; restore 10.
+   * انبار: edit a price and a stock cell, see the sticky save bar, press «ذخیره تغییرات» —
+     one batch write, the row updates in place and the totals/margins refresh; reload and the
+     values persist. Test «دریافت کالا» on a variant product, «افزودن انواع» (a product with
+     stock must be refused), «ابزار قیمت» + «واگرد», and انبارگردانی on one brand.
+5. Roll back individual phases only if needed with
+   `migrations/022_inventory_bulk_down.sql`, `021_storefront_hide_stock_down.sql`,
+   `020_inventory_price_save_down.sql` (reverse order).
+
 ---
 
 ## 13. Testing
@@ -970,7 +1074,7 @@ Notes:
 
 | Where | What |
 |-------|------|
-| `tests.html` in a browser | Money examples, rounding regressions, number parsing, post-list import fixtures, mixed payment (OWNER/M1–M9, error cases, 5,000-combo sweep, parity loop, `snappDeposit`, input parsing, reports identity), the admin client section ۶ (line-list totals, typed-«حذف» rule, snapshot override) and the `pageSplit` section ۷ (T1–T10, shape parity, a seeded 500-combo sweep). |
+| `tests.html` in a browser | 203 checks: money examples, rounding regressions, number parsing, post-list import fixtures, mixed payment (OWNER/M1–M9, error cases, 5,000-combo sweep, parity loop, `snappDeposit`, input parsing, reports identity), the admin client section ۶ (line-list totals, typed-«حذف» rule, snapshot override), the `pageSplit` section ۷ (T1–T10, shape parity, a seeded 500-combo sweep) and the new inventory section ۱۳ (token search, pasted column, bulk price preview/undo, dirty model, receive matrix, variant lines). |
 | `deno test supabase/functions/_shared/` | 23 checks: Jalali date, channel text, invoice (mixed lines with fee, «سهم مغازه», «واریزی اسنپ‌پی (به مغازه)»), merge rule, push payload, the three admin events (`order_edited`, `order_deleted` + deleted channel text, `product_deleted`), the storefront `receipt_submitted` DM/push and the 8.1 recipient selection (`dmRecipients` / `pushRecipients`) and the receipt image decoder (`sniffImageType` / `decodeBase64Image`, magic bytes + the 3 MB cap) and the receipt message/keyboard/`parseReceiptCallback`. |
 | `node tools/telegram-smoke.mjs --mock` | 18 checks: the Bot API client (send/edit/delete + missing/unchanged) and `webhook.ts` — `/start`, `/stop`, `/help`, ignore, the receipt **approve/reject buttons** (a linked member reviews, an unlinked chat is denied) and `answerCallbackQuery`. |
 | `tests/mixed_payment.sql` in the SQL Editor | OWNER/M1–M9, all error cases, all 13 old examples and a 500-combo invariant sweep against `public.order_amounts` (no login needed; ends with `ALL PASSED`). |
@@ -978,7 +1082,12 @@ Notes:
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — plus the name+phone look-up (`storefront_order_lookup`) and the anon surface; `tests/storefront_shipping.sql`: post/Alopeyk/Tehran-only/custom cities/old signature/discounts/idempotency/invariants; `tests/storefront_phantom_stock.sql`: stock 0 + phantom 5, exact stock, stock+1, over-limit, variant level, last-unit race, allow_negative non-use, manual/archived guards, cancel/expiry/admin restore, discounts and Alopeyk; `tests/storefront_home.sql`: 16-product cap, discounted rule, newest order, hidden/archived exclusion, empty arrays; `tests/storefront_hero.sql`: hero slide defaults/validation/reorder/delete/enable/disable, interval validation, anon/non-member refusal; `tests/storefront_search.sql`: folding, name/brand/category/description matches, partial + typo queries, hidden/unavailable rules, limits, full-search parity, privileges and anon call), plus the SQL ↔ JS `brand_name_key` parity table. 29 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (33 checks): the existing money/brand/storefront suites plus Phase 1–4 — `tests/inventory_prices.sql` (partial per-field saves), `tests/inventory_bulk.sql` (batch atomicity, movements, audit, phantom isolation, existing-stock guard), `tests/storefront_hide_stock.sql` (booleans-only payloads, `max_qty_per_line`, generic stock errors + rollback), plus the SQL ↔ JS `brand_name_key` parity table. |
+| `node tests/inventory-bulk.test.js` | 54 checks: migration 022/setup/down parity, DB fallbacks, token search, pasted columns, bulk price preview/undo, dirty-row model, receive matrix, variant-line parser, stocktake reuse, screen wiring/CSS, and the 40-product/300-variant fixture (one product has 44 variants). |
+| `node tests/inventory-price-save.test.js` | 26 checks: partial `update_prices` parity, `Calc.pricePatch`, the in-place dirty/batch save handler, one sticky save bar and the realtime focus guard. |
+| `node tests/storefront-hide-stock.test.js` | 233 checks: public RPC payloads never expose numeric stock/phantom/backorder, all storefront JS avoids stock quantities, `max_qty_per_line` handling and the generic per-line message. |
+| `node tests/storefront-variant-select.test.js` | 44 checks: native-select labels/placeholder/disabled unavailable options, 2/44-variant rendering, PDP/cart/quick-add/wishlist wiring, quick dialog focus/Escape and the 390/1280 variant screenshots preset. |
+| `node tests/storefront-gallery.test.js` | 32 checks: 1/3/8-image markup, mobile 4:5/desktop 1:1 contain gallery, preload/eager first image, lazy thumbs, arrows/counter/keyboard/swipe, variant image sync and the gallery screenshot preset. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
@@ -989,16 +1098,17 @@ Notes:
 | `node tests/storefront-product-card.test.js` | 53 checks: the rebuilt card markup (stage/photo/placeholder, discount badge, wishlist hooks, stock pill, price/compare, enabled/disabled add CTA), escaping, wishlist mode (`data-wish-remove` / `data-wish-add`), grid/skeleton output and delegated add feedback (check icon, «اضافه شد», toast, restore timer, disabled ignore). |
 | `node tests/storefront-hero-slider.test.js` | 114 checks: hero slider static markup/CSS/admin wiring, `safeHref` sanitisation, slide normalization/escaping, interval clamping, arrow/dot/keyboard/swipe navigation, autoplay pause rules (hover, focus, touch, hidden tab, reduced motion), first-slide eager/lazy-later attributes, single-slide and fallback behaviour. |
 | `node tests/storefront-search.test.js` | 98 checks: shell wiring for the dropdown + script order, CSS gates (44–56 px rows, scroll containment, reduced motion, forced colors, print), SQL/setup mirror + privileges, Persian/Arabic folding and highlight ranges, suggestion markup/escaping (thumb, brand, price/compare/discount, unavailable, view-all, empty), debounce/cache/stale-response guard, ARIA combobox state, arrow/Enter/Escape/Tab keys, click/hover/outside-click and live-region announcements. |
-| `node tests/storefront-cart-layout.test.js` | 42 checks: the header cart icon rule is scoped and `#cart-root .shop-cart` resets its size, desktop 5-column/two-column rules preserved, compact (≤ 1099 px) area grid + in-flow 44 px remove + wrapping foot + 44 px stepper, `.shop-cart__foot` markup, and the `/cart` renderer against a DOM stub (lines, Persian digits, max-stock disable, quantity ±, remove, clear, empty state, price/stock revalidation, subtotal/total/checkout). |
+| `node tests/storefront-cart-layout.test.js` | 42 checks: scoped header cart icon + `#cart-root` reset, desktop 5-column/two-column rules, compact (≤ 1099 px) area grid + in-flow 44 px remove + wrapping foot, `.shop-cart__foot` markup, native select picker, and the `/cart` renderer (cap from `max_qty_per_line`, Persian digits, qty ±, remove, clear, empty, price/cap revalidation, subtotal/checkout). |
 | `node tests/storefront-trust.test.js` | 317 checks: `ShopConfig` fields, footer rendering/sanitizer (one `<a>` + one `<img>`, optional complaint link), the four legal shells + `/faq` (canonical/OG, one `<h1>`, `.shop-prose`, JSON‑LD, facts, Alopeyk line), all 16 shells' static footer + links, hard-coded contact/owner string scans, sync-tool parity, sitemap/robots wiring and checkout links. |
 | `node tests/storefront-faq.test.js` | 80 checks: 10 single-source Q&As built from `ShopConfig` (facts, number drift, no owner/address), accordion escaping, FAQPage JSON‑LD only on `/faq` mount, home 6-item accordion + all-FAQ link, `/faq` shell + drawer/header/footer links in all 16 shells, footer redesign markup/features/hooks and contrast-safe CSS. |
 | `node tests/storefront-home.test.js` | 45 checks: target section order, exact titles/buttons/hrefs, mobile 2×2 brands/categories, horizontal snap rows with hidden scrollbar + desktop arrows, 2/4-column product grid, skeleton geometry, migration 019 parity, one-call home boot and pure section planner (caps, hiding, fallbacks). |
-| `node tests/storefront-phantom.test.js` | 65 checks: migration 018/setup/down parity, grant/revoke pattern, SQL matrix existence, public sellable-only payload, manager form/list/order hooks, Telegram pre-order line, notice helper verbatim sentences, single/multi mapping, checkout notice position/summary, Alopeyk delay softening and safe degradation when the RPC is missing. |
+| `node tests/storefront-phantom.test.js` | 71 checks: migration 018/setup/down parity, grant pattern, SQL matrix existence, boolean public payloads, manager form/list/order hooks, Telegram pre-order line, boolean notice helper (own ordered qty only), single/multi mapping, checkout notice position/summary, Alopeyk softening, cap/legacy-stock guards and safe degradation when an RPC is missing. |
 | `node tests/storefront-shipping.test.js` | 86 checks: migration 017 parity, Alopeyk city normalisation, 12-arg RPC/gating, checkout selector/summary/Alopeyk fallback, totals and payload checks. |
-| `node tests/storefront-checkout-fixes.test.js` | 107 checks: cart variant picker, no premature shipping fee, mobile overflow CSS, terms modal open/accept/cancel and `/terms` extraction/sanitisation. |
+| `node tests/storefront-checkout-fixes.test.js` | 103 checks: cart variant state + inline native select, no premature shipping fee, mobile overflow CSS, terms modal open/accept/cancel and `/terms` extraction/sanitisation. |
 | `node tools/shop-hooks-check.mjs` | The storefront hook contract: 16 shells, 212 script references, 402 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
 | `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs, FAQ/footer contact surfaces and glass over the ambient blobs): 167 checks, 0 fail. |
 | `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-home` captures 390/768/1280 home; `storefront-faq` captures `/faq` and the redesigned footer at 360/390/1280; `storefront-phantom` captures the backorder notice/success at 390/1280; `storefront-e2e` exercises cart missing variant → picker → fixed, post/Alopeyk/non-Tehran checkout totals, backorder-free checkout and terms modal open/accept/cancel; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/900/1024/1280; `storefront-trust` captures trust pages + footer; `storefront-search` the live dropdown. |
+| `node tools/ui-shots.mjs inventory` | Manager inventory screenshots at 390/1280 with the 40-product/300-variant fixture (one 44-variant product), plus the dirty-state save bar; `storefront-variants` and `storefront-gallery` cover the 2/44-variant selects and 1/3/8-image gallery at 390/1280. |
 
 **Manual checklist — run once after every deploy**
 

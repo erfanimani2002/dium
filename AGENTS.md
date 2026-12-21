@@ -333,6 +333,8 @@ site/index.html      public storefront at "/" (temporary coming-soon + legacy br
 site/manager.html    admin app shell at "/manager"
 site/style.css       design system built from the tokens in §2
 site/calc.js         pure money + profit maths (single source of truth, browser)
+site/inventory.js    pure inventory helpers (token search, paste column, bulk price preview/undo,
+                     dirty batches, receive matrix, variant lines, stocktake)
 site/brands.js       pure brand helpers (name key, labels, strip, suggestions, collation)
 site/ui.js           DOM, formatting, toasts, dialogs, dictionaries, CSV, theme
 site/db.js           Supabase data layer (queries, RPCs, realtime, push)
@@ -565,11 +567,11 @@ Conventions:
   `tests/storefront-faq.test.js` (80 checks), `tools/shop-hooks-check.mjs` (16 shells) and
   `tools/contrast.mjs` (167/167).
 - Storefront improvements batch (Phases 1–5, 2026-12-21):
-  - **Phase 1 (checkout/cart fixes)**: `shop-cart-page.js` flags variantless lines and opens
-    an accessible in-place variant picker; checkout revalidates the same guard;
+  - **Phase 1 (checkout/cart fixes)**: `shop-cart-page.js` flags variantless lines and renders
+    an inline native `<select>` picker; checkout revalidates the same guard;
     `/cart`/mini-cart show goods subtotal only + deferred-shipping hint; checkout lines use
     one wrapping price block with overflow guards; `shop-terms.js` renders `/terms` in an
-    accessible modal. Guarded by `tests/storefront-checkout-fixes.test.js` (107 checks).
+    accessible modal. Guarded by `tests/storefront-checkout-fixes.test.js` (103 checks).
   - **Phase 2 (shipping methods, `migrations/017_shipping_method.sql` + down)**:
     `p_shipping_method text default 'post'` (12th arg of `storefront_place_order`);
     `alopeyk` is allowed only for Tehran-province cities in the `alopeyk_cities` setting
@@ -613,6 +615,14 @@ Conventions:
     `tests/storefront-faq.test.js` (80 checks), updated trust tests and `storefront-faq`
     screenshots (FAQ + footer at 360/390/1280). Global SW cache `dium-v32`; `shop-backorder.js`
     (Phase 3) provides the pure notice helpers.
+- **Manager/storefront Phase 1–2b**: checkout terms in-label opener; inventory price saves are
+    per-field (`020`); phantom is displayed separately but never added; public storefront payloads
+    expose booleans only with `max_qty_per_line` and generic race-safe stock errors (`021`). Variant
+    pickers are native `<select>`s on PDP/cart/quick-add/wishlist (size-label inference, disabled
+    placeholder/unavailable options), and the PDP gallery uses a 4:5 mobile / 1:1 desktop contain
+    hero, one snap thumbnail row, RTL arrows, swipe, keyboard, counter and variant image sync.
+    Guarded by `storefront-hide-stock` 233, `storefront-variant-select` 44 and
+    `storefront-gallery` 32; screenshots `storefront-variants`/`storefront-gallery` (390/1280).
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -640,16 +650,26 @@ Conventions:
 
 Run, in order, and paste the real output — never a claim:
 
-1. `node tools/run-tests.mjs` — money, profit, rounding, parsing, post-import.
-2. `deno test supabase/functions/_shared/` — invoice/channel/push/recipient builders.
-3. `node tools/run-sql-tests.mjs` — `setup.sql` + every `tests/*.sql` on **PGlite**.
-4. Open `tests.html` in a browser — all rows `PASS`.
+1. `node tools/run-tests.mjs` — money, profit, rounding, parsing, post-import (240 checks).
+2. `deno test supabase/functions/_shared/` — invoice/channel/push/recipient builders (23 tests).
+3. `node tools/run-sql-tests.mjs` — `setup.sql` + every `tests/*.sql` on **PGlite** (33/33;
+   includes inventory_prices, inventory_bulk, storefront_hide_stock and every storefront suite).
+4. Open `tests.html` in a browser — all rows `PASS` (203 checks, including inventory §۱۳).
 5. `node tools/test-brand-migration.mjs` — the brands migration against a real pre-brand
    database (every total, stock and visible line text must be byte-identical).
 6. `node tools/telegram-smoke.mjs --mock` — bot send/edit/delete/webhook flow against the
    local mock API (no real credentials needed).
-6. Manual pass on a phone-width viewport: both themes, all 8 tabs, create an order with a
-   variation, watch the stock move, see the profit, receive the Telegram mock message.
+7. All Node suites: `for %f in (tests\*.test.js) do node %f` (25 files; includes
+   `inventory-bulk`, `inventory-price-save`, `storefront-hide-stock`,
+   `storefront-variant-select`, `storefront-gallery`).
+8. `node tools/shop-hooks-check.mjs`, `node tools/contrast.mjs`,
+   `node tools/sync-shop-footer.mjs --check`, `node tools/function-contract.mjs`.
+9. `node tools/ui-shots.mjs inventory` (390/1280, 40 products/300 variants + dirty save bar),
+   `storefront`, `storefront-variants`, `storefront-gallery`, `storefront-e2e`; all with no
+   console errors.
+10. Manual pass on a phone-width viewport: both themes, all 8 tabs, create an order with a
+    variation, watch the stock move, see the profit, receive the Telegram mock message, and
+    edit/save a batch from انبار.
 
 Anything that cannot be executed is listed under **UNVERIFIED** in the final report.
 
@@ -679,3 +699,7 @@ generate VAPID keys → deploy the frontend.
 | 2026-12-20 | Storefront Phase 13: fixed the mobile cart layout (scoped the header `.shop-cart` icon rule so the `/cart` wrapper no longer collapses to 44 px; new mobile line area grid with in-flow remove button, `.shop-cart__foot` control row, wrapping long names, sticky summary/checkout kept; desktop unchanged), new cart layout test + `storefront-cart` screenshots, SW cache `dium-v27`. |
 | 2026-12-20 | Storefront Phase 14 (e-Namad): `site/shop/shop-config.js` single source of truth; shared footer rendered by `shop-chrome.js` with `#enamad-slot` + optional complaint link; `/contact`, `/terms`, `/privacy`, `/shipping-returns` trust pages; checkout links to terms/returns; sitemap updated; `tests/storefront-trust.test.js` + contrast/hooks/docs. |
 | 2026-12-21 | Storefront improvements Phases 1–5: cart variant picker/deferred shipping/checkout overflow/terms modal; shipping methods (`017`, `alopeyk_cities`, Alopeyk courier fee 0); phantom stock/backorder (`018`, `backorder_qty`, `storefront_check_backorder`, manager fields/badges, Telegram line, pre-payment notice + Alopeyk delay softening); new home layout (`019`, 16 products + discounted/newest, delivery strip, 2×2 brands/categories, snap rows, desktop grid); single-source FAQ + `/faq` + mobile footer redesign (`shop-faq.js`, `/faq` shell, 16 shells synced, JSON‑LD when answers on page); SW `dium-v32`. |
+| 2026-12-21 | Phase 1: in-label terms button/modal; inventory partial price saves (`020_inventory_price_save.sql`, `Calc.pricePatch`, no repaint/reload); phantom never added to real stock; public storefront payloads booleans only, `max_qty_per_line` + atomic generic stock errors (`021_storefront_hide_stock.sql`). |
+| 2026-12-21 | Phase 2/2b: native `<select>` variant pickers (PDP, cart, quick-add, wishlist) with size-label inference, disabled placeholder/unavailable options; PDP hero gallery (4:5 mobile / 1:1 desktop, contain, thumbnails, RTL arrows, swipe/keyboard, counter, variant image sync); `storefront-variants` / `storefront-gallery` screenshots; SW cache bumped through `dium-v37`. |
+| 2026-12-21 | Phase 3: refreshed manager/storefront/cart/gallery/variant screenshots; all suites green (`run-tests` 240, SQL 33/33, `tests.html` 203, Deno 23). |
+| 2026-12-21 | Phase 4: fast inventory workspace (`site/inventory.js`, compact sticky row table, 40-row incremental render, token search, keyboard/paste column, dirty batch save + unsaved guard, receive goods matrix, bulk variant creation with existing-stock guard, bulk price preview/undo, stocktake dirty model); `022_inventory_bulk.sql` (`adjust_stock_batch`, `add_variants_batch`) + DB fallbacks; 40-product/300-variant fixture and 390/1280 screenshots; `inventory-bulk`/`inventory-price-save` tests (54/26) and SQL inventory tests. |
