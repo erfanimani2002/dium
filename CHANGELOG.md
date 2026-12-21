@@ -1,4 +1,145 @@
-## storefront Phase 14 (unreleased) / 2026-12-20 — e-Namad trust & legal pages
+## storefront improvements Phases 1-5 (unreleased) / 2026-12-21
+
+### Phase 1 - cart/checkout fixes (frontend only)
+
+- **Cart variant guard + in-place picker**: a variant product added without a variant is
+  flagged on `/cart` (warning pill/note, disabled plus/checkout), and its line opens an
+  accessible bottom-sheet/popover picker (`role="dialog"`, focus trap, Escape/scrim close,
+  focus restore) listing variants with name/price/availability; choosing one updates the
+  line immediately and merges a duplicate product+variant line while respecting the stock cap.
+  Checkout revalidates the same guard before payment. Files: `site/shop/shop-cart-page.js`,
+  `shop-cart.js`, `shop-checkout.js`.
+- **No premature shipping fee**: `/cart` and the mini-cart show goods subtotal only plus the
+  hint «هزینه ارسال در مرحله بعد، بعد از انتخاب روش ارسال نمایش داده می‌شود.».
+- **Checkout mobile overflow**: each review line shows one wrapping price block; checkout/cart
+  layouts use `min-width: 0`, `overflow-wrap: anywhere` and flexible tracks (no page-level
+  overflow hiding) so 360/390/412 px states keep `scrollWidth <= clientWidth`.
+- **Terms modal**: the terms opener is an accessible dialog fed from `/terms` (single source
+  of truth via `site/shop/shop-terms.js`), scrollable body, sticky footer with «قبول می‌کنم» /
+  «بیخیال», Esc/backdrop/focus trap/focus restore/body scroll lock/`90dvh`.
+- Tests: `tests/storefront-checkout-fixes.test.js` (107 checks); screenshots under
+  `docs/screens/interactions/` and `docs/screens/e2e/`.
+
+### Phase 2 - shipping method selection (Alopeyk pay-on-delivery / Iran Post)
+
+- `migrations/017_shipping_method.sql` (+ `_down`, mirrored in `setup.sql`):
+  `storefront_place_order` gains a 12th argument `p_shipping_method text default 'post'`;
+  `alopeyk` is accepted only when `alopeyk_available(province, city)` matches Tehran province
+  and a city in the `alopeyk_cities` setting (default `["تهران"]`, `[]` disables it
+  everywhere; validity/dedupe in `set_setting`). `alopeyk` maps to
+  `orders.shipping_method = 'courier'` with `shipping_fee = 0` (pay-on-delivery fee is not
+  collected by the shop and never enters total/payout/profit); `post` adds `post_fee`.
+  Helper functions are private (explicit revokes) and `storefront_settings()` exposes
+  `alopeyk_cities` so the checkout degrades safely before the migration.
+- **Decision**: `alopeyk_cities` is the single availability control; the earlier suggested
+  `alopeyk_enabled` / `alopeyk_note` keys were not added so there is one source of truth.
+- Checkout selector in step 2 (radio cards, post preselected), Tehran-only enable/disable
+  with «فقط برای تهران», disabled state, payload + legacy-RPC fallback, order summary row,
+  success/track method labels, and a factual Alopeyk line on `/shipping-returns` and
+  `/terms`. Helpers live in `site/shop/shop-locations.js`.
+- Tests: `tests/storefront_shipping.sql`, `tests/storefront-shipping.test.js` (86 checks).
+
+### Phase 3 - phantom stock / backorder with pre-payment notice
+
+- `migrations/018_storefront_phantom_stock.sql` (+ `_down`, mirrored in `setup.sql`):
+  `products.phantom_stock` and `product_variants.phantom_stock` (`int not null default 0`,
+  `check (>= 0)`), plus per-order-line `backorder_qty`. **Real stock stays the true physical
+  count and never goes negative**; storefront sellable = `stock + phantom_stock`. When a
+  product has variants, phantom lives on the variant (the product columns mirror active
+  variant sums like stock). `available` follows the sellable total.
+- `storefront_place_order` allows `qty <= stock + phantom_stock`, splits
+  `real_part = min(qty, stock)` / `backorder_qty = qty - real_part`, decrements real stock
+  via `apply_stock_delta(real_part)` and decrements phantom directly with a guard; row locks
+  (`for update`) protect the last unit. `allow_negative_stock` remains manager-only and the
+  storefront path does not use it. `manual_unavailable`/archived rules are unchanged.
+- Cancellation, 30-minute expiry and manual cancel restore `real_part` to `stock` and
+  `backorder_qty` to `phantom_stock` symmetrically (idempotent); admin edit/delete/restore
+  also restore the old split. Discount reservations still release on cancel/expiry.
+- New public RPC `storefront_check_backorder(p_items jsonb)` returns only
+  `{product_id, variant_id, backorder_qty}` per affected line. Public payloads
+  (`storefront_product`, search/catalog/home, cart caps) expose only the sellable total in
+  `stock` and never the phantom split; low-stock labels use the sellable total.
+- Manager: «موجودی کاذب (پیش‌فروش)» input on product and variant forms (plus business-rule
+  help: raise stock / lower phantom manually when goods arrive), real and phantom shown
+  separately on product list/detail and inventory cards, order list/detail badge «شامل کالای
+  پیش‌فروش / موجود نیست در انبار» with per-line quantities, and one extra «⚠️ پیش‌فروش: …»
+  line in the new-order Telegram/invoice message. `save_product`/`save_variant` take an
+  optional final `p_phantom_stock` (default null preserves old callers; manager sends it
+  only when the schema supports it with a graceful retry fallback).
+- Storefront checkout step 2 shows a notice above the confirm button whenever any line
+  exceeds real stock, listing each affected item («N عدد از «…»») with the verbatim singular
+  or plural sentence; the order summary repeats it and the success/order pages repeat it
+  from `storefront_order_summary` item `backorder_qty`. With Alopeyk + backorder the notice
+  adds the delay sentence and the Alopeyk card stops promising same-day delivery.
+- Tests: `tests/storefront_phantom_stock.sql` (matrix incl. stock 0 + phantom 5, exact stock,
+  stock+1, over-limit rejection, variant level, last-unit sequential race, `allow_negative`
+  non-use, manual/archived guards, cancel/expiry/admin restore, discounts, Alopeyk +
+  backorder), `tests/storefront-phantom.test.js` (65 checks), plus `format.test.ts` pre-order
+  invoice test. Service worker cache `dium-v30`.
+
+### Phase 4 - home page re-layout (mobile + desktop)
+
+- `migrations/019_storefront_home_sections.sql` (+ `_down`, mirrored in `setup.sql`):
+  `storefront_home()` returns the first 16 catalog cards as `products`, up to 12
+  `discounted` cards (`compare_at_price > price`) and up to 12 `newest` cards ordered by
+  `created_at desc`, all in the public card shape (no private fields).
+- Home sections in order: delivery strip «ارسال فوری تهران، پست دیگر شهرها», hero slider
+  (unchanged), brands 2x2 mobile (up to 8 logos in one row on desktop) + «مشاهده برندها»,
+  discounted horizontal scroll-snap row with partial next-card peek + desktop arrows,
+  categories 2x2 mobile / one row up to 6 desktop + «مشاهده دسته‌بندی‌ها» (links to the
+  existing `/shop#shop-categories` rail — no new `/categories` page), newest horizontal row
+  with desktop arrows, all-products grid 2 columns mobile / 4 columns at >= 1024 px (8x2
+  mobile, 4x4 desktop) + «مشاهده همه», FAQ slot (filled by Phase 5), footer. Empty sections
+  hide; initial skeletons reserve card/brand/category geometry; cards keep lazy images.
+  One `storefront_home()` call on first paint; pre-019 payloads fall back safely client-side.
+- Tests: `tests/storefront_home.sql`, `tests/storefront-home.test.js` (45 checks), home
+  screenshots at 390/768/1280 (`docs/screens/home/`). Service worker cache `dium-v31`.
+
+### Phase 5 - FAQ + redesigned mobile footer
+
+- **FAQ single source**: new `site/shop/shop-faq.js` builds 10 Q&As from
+  `site/shop/shop-config.js` (`ShopConfig` gains `paymentHoldMinutes: 30` and
+  `preorderExtraDays: 2`; shipping/return/refund days and contact values come from existing
+  fields). Answers use only approved published facts: post 3-5 working days, Alopeyk Tehran
+  pay-on-delivery, card-to-card + receipt, 30-minute hold/auto-cancel/rejected-receipt retry,
+  free pre-ship cancel, 7-working-day withdrawal/hygiene rules, 7-day defect reporting with
+  shop-paid return shipping, 3-working-day refund to the same card/account, `/track` +
+  `/order` tracking, pre-order up to 2 extra working days, and config-driven contact details.
+  Home renders the first 6 + «مشاهده همه سوالات»; new `site/faq.html` (`/faq`, trust-page
+  shell) renders all 10 and injects `FAQPage` JSON-LD only when the answers are on-page.
+  Header and drawer FAQ links now point to `/faq` across all 16 shells.
+- **Footer redesign**: `shop-chrome.js` renders a mobile-first footer from `ShopConfig`:
+  brand header card + delivery note, contact cards (both `tel:` phones, Instagram profile,
+  address, hours with icons, Instagram DM button), two link groups as 44px rows (including
+  `/faq`), centred trust row with `#enamad-slot` + optional complaint link, bottom bar and
+  safe-area padding; desktop uses a 4-column grid via grid areas. All existing hooks/ids are
+  preserved; `node tools/sync-shop-footer.mjs` refreshed all 16 static footers.
+- `/shipping-returns` and `/terms` gained the factual Alopeyk Tehran pay-on-delivery line.
+  `storefront-sitemap` source and local `serve-site.mjs` list `/faq` (repo only — not
+  redeployed). Tests: `tests/storefront-faq.test.js` (80 checks), trust suite expanded to
+  317 checks, contrast 167/167, hooks baseline updated to 16 shells. Service worker cache
+  `dium-v32`.
+
+### Verification for this batch
+
+- `node tools/run-tests.mjs`: 232 checks. All `tests/*.test.js` pass (new: checkout-fixes
+  107, shipping 86, phantom 65, home 45, faq 80; trust 317; drawer 97; search 98; hero 114;
+  cart 42; card 53; plus the existing suites).
+- `node tools/run-sql-tests.mjs`: 29/29 checks. `deno test supabase/functions/_shared/`:
+  23 passed. `node tools/function-contract.mjs`: 8 tables, 32 columns, 6 RPCs, all passed.
+- `node tools/sync-shop-footer.mjs --check`: 16 shells in sync. `node tools/contrast.mjs`:
+  167/167. `node tools/shop-hooks-check.mjs`: 16 shells, 212 script references, 402 static
+  hooks, all passed. Migration 018 up/up/down/up was also exercised on a pre-018 PGlite
+  database; live DB migrations were not applied.
+- **Owner steps**: apply `migrations/017_shipping_method.sql`,
+  `018_storefront_phantom_stock.sql`, `019_storefront_home_sections.sql` in order (staging
+  first, then production after backup; each has a `_down.sql`); no new secret is required.
+  `alopeyk_cities` defaults to `["تهران"]` (set it or `[]` via SQL/`set_setting` to change;
+  `post_fee` remains in Manager Settings). Set phantom stock on a test product/variant,
+  place a test order to see the notice, and test a Tehran + Alopeyk order. Redeploy
+  `storefront-sitemap` only when approved so `/sitemap.xml` includes `/faq`.
+
+## storefront Phase 14 (unreleased) / 2026-12-20 - e-Namad trust & legal pages
 
 - **Single source of truth**: new `site/shop/shop-config.js` exposes `window.ShopConfig`
   (`brand`, `businessName`, `ownerName`, `address`, `postalCode`, `postalCodeLatin`,

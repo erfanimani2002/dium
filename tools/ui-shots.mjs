@@ -347,7 +347,7 @@ function storefrontMockSource() {
         if (location.search.indexOf('backorder=1') < 0) return [];
         var items = (p && p.p_items) || [];
         return items.filter(function(x){ return x && x.product_id === 'p2'; })
-          .map(function(x){ return { product_id: x.product_id, variant_id: x.variant_id || null, backorder_qty: 2 }; });
+          .map(function(x){ return { product_id: x.product_id, variant_id: x.variant_id || null, backorder_qty: 1 }; });
       }
     };
     try {
@@ -356,7 +356,7 @@ function storefrontMockSource() {
       if (empty) {
         try { localStorage.removeItem('dium-shop-cart'); localStorage.removeItem('dium-shop-wishlist'); } catch (e0) {}
       }
-      if (!empty && path === '/checkout' && location.search.indexOf('backorder=1') >= 0) {
+      if (!empty && path === '/checkout' && (location.search.indexOf('backorder=1') >= 0 || location.search.indexOf('e2e=1') >= 0)) {
         localStorage.setItem('dium-shop-cart', JSON.stringify(CART.slice(1)));
       } else if (!empty && (path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) {
         localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
@@ -365,6 +365,17 @@ function storefrontMockSource() {
       if (path === '/order/success' || location.search.indexOf('result=1') >= 0) sessionStorage.setItem('dium-order-phone', '9121234567');
     } catch (e) {}
 
+    window.__sleep = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+    window.__wait = function(sel, ms){
+      return new Promise(function(res){
+        var end = Date.now() + (ms || 6000);
+        (function f(){
+          var e = document.querySelector(sel);
+          if (e || Date.now() > end) { res(e); return; }
+          setTimeout(f, 80);
+        })();
+      });
+    };
     var realFetch = window.fetch ? window.fetch.bind(window) : null;
     window.fetch = function(url, opts){
       try {
@@ -495,6 +506,47 @@ PRESETS['storefront-phantom'] = (function () {
     { name: 'interactions/1280-checkout-backorder', path: '/checkout?backorder=1', w: 1280, h: 800, viewportOnly: true, eval: fill, wait: '[data-backorder-notice]', probe: probe },
     { name: 'interactions/390-success-backorder', path: '/order/success?code=DM-8F3K2&backorder=1', w: 390, h: 844, viewportOnly: false, wait: '[data-backorder-notice]' },
     { name: 'interactions/1280-success-backorder', path: '/order/success?code=DM-8F3K2&backorder=1', w: 1280, h: 800, viewportOnly: false, wait: '[data-backorder-notice]' }
+  ];
+})();
+
+PRESETS['storefront-e2e'] = (function () {
+  const fill = function (province, city) {
+    return "(async function(){await __wait('#co-name');" +
+      "var set=function(id,v){var e=document.getElementById(id);e.value=v;};" +
+      "set('co-name','مریم احمدی');set('co-phone','09121234567');" +
+      "set('co-province'," + JSON.stringify(province) + ");set('co-city'," + JSON.stringify(city) + ");" +
+      "set('co-address','خیابان نمونه، پلاک ۱');set('co-postal','1234567890');" +
+      "document.getElementById('co-next').click();" +
+      "await __wait('#co-ship-post');})()";
+  };
+  const cartMissing = "(()=>{var de=document.documentElement;var b=document.getElementById('cart-checkout');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,bad:document.querySelectorAll('.shop-cart__line.is-bad').length,checkoutDisabled:!!(b&&b.disabled),pickerBtn:!!document.querySelector('[data-cart-variant]'),summary:document.getElementById('cart-summary')?document.getElementById('cart-summary').textContent:''};})()";
+  const pickerProbe = "(()=>{var p=document.getElementById('shop-variant-picker');var opts=p?p.querySelectorAll('.shop-picker__option'):[];return {open:!!p,dialog:!!(p&&p.getAttribute('role')==='dialog'&&p.getAttribute('aria-modal')==='true'),options:opts.length,disabled:p?p.querySelectorAll('.shop-picker__option[disabled]').length:0,title:p?p.querySelector('.shop-picker__title').textContent:''};})()";
+  const fixedProbe = "(()=>{var b=document.getElementById('cart-checkout');return {bad:document.querySelectorAll('.shop-cart__line.is-bad').length,checkoutDisabled:!!(b&&b.disabled),summary:document.getElementById('cart-summary')?document.getElementById('cart-summary').textContent:''};})()";
+  const checkoutProbe = "(()=>{var de=document.documentElement;var s=document.querySelector('.shop-checkout__summary');var a=document.getElementById('co-ship-alopeyk');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,alopeykChecked:!!(a&&a.checked),alopeykDisabled:!!(a&&a.disabled),summary:s?s.textContent:'',wish:s?null:null};})()";
+  const termsOpenProbe = "(()=>{var m=document.getElementById('shop-terms-modal');var p=m?m.querySelector('[role=dialog]'):null;var a=document.getElementById('shop-terms-accept');return {open:!!m,dialog:!!p,ariaModal:!!(p&&p.getAttribute('aria-modal')==='true'),acceptEnabled:!!(a&&!a.disabled),locked:document.documentElement.classList.contains('shop-terms-open'),bodyLen:m&&m.querySelector('#shop-terms-modal-body')?m.querySelector('#shop-terms-modal-body').textContent.length:0};})()";
+  const termsResultProbe = "(()=>({modal:!!document.getElementById('shop-terms-modal'),checked:!!(document.getElementById('co-terms')&&document.getElementById('co-terms').checked),locked:document.documentElement.classList.contains('shop-terms-open')}))()";
+  return [
+    { name: 'e2e/390-cart-missing-variant', path: '/cart', w: 390, h: 844, viewportOnly: true, wait: '#cart-root .shop-cart__line.is-bad', probe: cartMissing },
+    { name: 'e2e/390-cart-picker', path: '/cart', w: 390, h: 844, viewportOnly: true,
+      eval: "(async function(){var b=await __wait('[data-cart-variant=\"0\"]');b.click();await __wait('#shop-variant-picker');})()",
+      wait: '#shop-variant-picker', probe: pickerProbe },
+    { name: 'e2e/390-cart-fixed', path: '/cart', w: 390, h: 844, viewportOnly: true,
+      eval: "(async function(){var b=await __wait('[data-cart-variant=\"0\"]');b.click();var o=await __wait('.shop-picker__option:not([disabled])');o.click();await __wait('#cart-checkout:not([disabled])');})()",
+      wait: '#cart-checkout:not([disabled])', probe: fixedProbe },
+    { name: 'e2e/390-checkout-post-tehran', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true, eval: fill('تهران', 'تهران'), wait: '#co-ship-post:checked', probe: checkoutProbe },
+    { name: 'e2e/390-checkout-alopeyk-tehran', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true,
+      eval: "(async function(){" + fill('تهران', 'تهران').replace(/^\(async function\(\)\{|\}\)\(\)$/g, '') + "var r=document.getElementById('co-ship-alopeyk');r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));await __sleep(150);})()",
+      wait: '#co-ship-alopeyk:checked', probe: checkoutProbe },
+    { name: 'e2e/390-checkout-alopeyk-disabled', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true, eval: fill('البرز', 'کرج'), wait: '#co-ship-alopeyk[disabled]', probe: checkoutProbe },
+    { name: 'e2e/390-checkout-terms-open', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true,
+      eval: "(async function(){" + fill('تهران', 'تهران').replace(/^\(async function\(\)\{|\}\)\(\)$/g, '') + "document.getElementById('co-terms-open').click();await __wait('#shop-terms-accept:not([disabled])');})()",
+      wait: '#shop-terms-accept:not([disabled])', probe: termsOpenProbe },
+    { name: 'e2e/390-checkout-terms-accept', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true,
+      eval: "(async function(){" + fill('تهران', 'تهران').replace(/^\(async function\(\)\{|\}\)\(\)$/g, '') + "document.getElementById('co-terms-open').click();var a=await __wait('#shop-terms-accept:not([disabled])');a.click();await __sleep(100);})()",
+      wait: '#co-terms', probe: termsResultProbe },
+    { name: 'e2e/390-checkout-terms-cancel', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true,
+      eval: "(async function(){" + fill('تهران', 'تهران').replace(/^\(async function\(\)\{|\}\)\(\)$/g, '') + "document.getElementById('co-terms-open').click();var a=await __wait('#shop-terms-accept:not([disabled])');document.getElementById('shop-terms-decline').click();await __sleep(100);})()",
+      wait: '#co-terms', probe: termsResultProbe }
   ];
 })();
 

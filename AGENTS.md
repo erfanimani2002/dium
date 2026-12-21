@@ -341,6 +341,9 @@ site/postimport.js   pure post-PDF barcode parsing + matching
 site/screens.js      the 8 screens
 site/app.js          CONFIG, auth, navigation, realtime, deep links, SW, boot
 site/track.html/.css/.js public customer tracking page at "/track"
+site/shop/shop-backorder.js pre-order notice helpers (checkout + order views)
+site/shop/shop-faq.js single-source FAQ builder (home + /faq)
+site/faq.html        FAQ page shell at "/faq"
 site/sw.js, site/manifest.json PWA, service-worker scope "/manager"
 site/assets/         fonts, logos, pattern, icons (copied from ref/brand-kit)
 site/lib/pdfjs/      vendored pdf.js
@@ -390,8 +393,9 @@ installed copies. The public URL map is:
 | `/order` | `site/order.html` | public order look-up (name + phone), Phase 5 |
 | `/order/success` | `site/order/success.html` | order/payment status + receipt form (`?code=…`) |
 | `/contact`, `/terms`, `/privacy`, `/shipping-returns` | `site/contact.html`, `site/terms.html`, `site/privacy.html`, `site/shipping-returns.html` | trust/legal shells (e-Namad): `.shop-prose`, breadcrumb, canonical/OG, indexable; `/contact` has LocalBusiness JSON‑LD |
+| `/faq` | `site/faq.html` + `site/shop/shop-faq.js` | single-source FAQ (10 Q&As from `ShopConfig`), trust-page shell, renders all answers and injects FAQPage JSON‑LD |
 | `/robots.txt` | `site/robots.txt` | crawler rules: storefront allowed; `/manager`, `/track`, `/cart`, `/wishlist`, `/checkout`, `/order` blocked |
-| `/sitemap.xml` | Vercel rewrite → `storefront-sitemap` | XML sitemap of `/`, `/shop`, `/brands`, `/contact`, `/terms`, `/privacy`, `/shipping-returns` + visible products/brands/categories |
+| `/sitemap.xml` | Vercel rewrite → `storefront-sitemap` | XML sitemap of `/`, `/shop`, `/brands`, `/contact`, `/faq`, `/terms`, `/privacy`, `/shipping-returns` + visible products/brands/categories |
 
 Conventions:
 
@@ -540,24 +544,75 @@ Conventions:
   `tests/storefront-cart-layout.test.js` and the `storefront-cart` ui-shots preset; SW cache
   `dium-v27`.
 - Trust & legal pages (e-Namad, Phase 14): `/contact`, `/terms`, `/privacy`,
-  `/shipping-returns` are indexable shells with breadcrumb, canonical/OG, one `<h1>` and a
-  `.shop-prose` solid card (max 68ch, line-height ≥ 1.9, anchored headings). **All business
-  facts live only in `site/shop/shop-config.js`** (`window.ShopConfig`: brand, businessName,
-  ownerName, address, postalCode, phones[], hours, days, instagram, shippingDays,
-  returnDays = 7, refundDays = 3, enamadHtml = '', complaintUrl = ''). `shop-chrome.js`
-  renders the shared footer from it (brand + description, links: تماس با ما، قوانین و
-  مقررات، حریم خصوصی، ارسال و بازگشت کالا، پیگیری سفارش، برندها، دسته‌ها; contact block
-  with address, both `tel:` phones, days/hours, Instagram; `<div id="enamad-slot">` that
-  renders only a sanitised `<a>` wrapping an `<img>`; «ثبت شکایت» only when `complaintUrl`
-  is a valid http(s) URL). The shells keep a static footer fallback between
-  `<!-- shop-footer:start -->` / `<!-- shop-footer:end -->`; regenerate with
-  `node tools/sync-shop-footer.mjs` after editing `shop-config.js`. The owner name appears
-  only in the «مشخصات فروشنده» block on `/contact` and `/terms`. To paste the seal snippet
-  edit `ShopConfig.enamadHtml`; for the complaint link edit `ShopConfig.complaintUrl`; run
-  the sync tool, commit and push to `main`. `storefront-sitemap` lists the four pages;
-  `robots.txt` allows them; `sw.js` untouched. Guarded by
-  `tests/storefront-trust.test.js`, `tools/shop-hooks-check.mjs` (15 shells) and
-  `tools/contrast.mjs`.
+  `/shipping-returns`, `/faq` are indexable shells with breadcrumb, canonical/OG, one `<h1>`
+  and a `.shop-prose` solid card (max 68ch, line-height ≥ 1.9, anchored headings). **All
+  business facts live only in `site/shop/shop-config.js`** (`window.ShopConfig`: brand,
+  businessName, ownerName, address, postalCode, phones[], hours, days, instagram,
+  shippingDays, returnDays = 7, refundDays = 3, paymentHoldMinutes = 30,
+  preorderExtraDays = 2, enamadHtml = '', complaintUrl = ''). `shop-chrome.js` renders the
+  shared mobile-first footer from it (brand card + delivery note; contact cards with both
+  `tel:` phones, Instagram profile, address, hours, Instagram DM; 2-column 44 px link
+  groups; centred trust row with `<div id="enamad-slot">` that renders only a sanitised
+  `<a>` wrapping an `<img>` and «ثبت شکایت» only when `complaintUrl` is a valid http(s)
+  URL; bottom bar + safe-area padding; desktop 4-column grid). The shells keep a static
+  footer fallback between `<!-- shop-footer:start -->` / `<!-- shop-footer:end -->`;
+  regenerate with `node tools/sync-shop-footer.mjs` after editing `shop-config.js`. The
+  owner name appears only in the «مشخصات فروشنده» block on `/contact` and `/terms`. To paste
+  the seal snippet edit `ShopConfig.enamadHtml`; for the complaint link edit
+  `ShopConfig.complaintUrl`; run the sync tool, commit and push to `main`.
+  `storefront-sitemap` source lists `/faq` too (repo only until redeployed); `robots.txt`
+  allows the pages. Guarded by `tests/storefront-trust.test.js` (317 checks) and
+  `tests/storefront-faq.test.js` (80 checks), `tools/shop-hooks-check.mjs` (16 shells) and
+  `tools/contrast.mjs` (167/167).
+- Storefront improvements batch (Phases 1–5, 2026-12-21):
+  - **Phase 1 (checkout/cart fixes)**: `shop-cart-page.js` flags variantless lines and opens
+    an accessible in-place variant picker; checkout revalidates the same guard;
+    `/cart`/mini-cart show goods subtotal only + deferred-shipping hint; checkout lines use
+    one wrapping price block with overflow guards; `shop-terms.js` renders `/terms` in an
+    accessible modal. Guarded by `tests/storefront-checkout-fixes.test.js` (107 checks).
+  - **Phase 2 (shipping methods, `migrations/017_shipping_method.sql` + down)**:
+    `p_shipping_method text default 'post'` (12th arg of `storefront_place_order`);
+    `alopeyk` is allowed only for Tehran-province cities in the `alopeyk_cities` setting
+    (default `["تهران"]`, `[]` disables; single switch — no `alopeyk_enabled`/`alopeyk_note`
+    keys), maps to `orders.shipping_method = 'courier'`, `shipping_fee = 0`, and never
+    enters total/payout/profit; `post` adds `post_fee`. `shop-locations.js` mirrors
+    `brand_name_key`; checkout degrades to post-only when the settings key is absent.
+    Guarded by `tests/storefront_shipping.sql` and `tests/storefront-shipping.test.js`
+    (86 checks).
+  - **Phase 3 (phantom stock/backorder, `migrations/018_storefront_phantom_stock.sql` +
+    down)**: `products.phantom_stock` / `product_variants.phantom_stock` (int ≥ 0; variant
+    products aggregate them like `stock`), order-line `backorder_qty`; real stock is never
+    falsified/negative; sellable = `stock + phantom_stock`; `storefront_place_order` splits
+    `real_part = min(qty, stock)` (via `apply_stock_delta`) and `backorder_qty` (direct
+    guarded phantom decrement under `for update` locks); `allow_negative_stock` remains
+    manager-only. Cancel, 30-min expiry, manual cancel and admin edit/delete/restore restore
+    both parts symmetrically. `storefront_check_backorder(p_items)` returns only
+    `{product_id, variant_id, backorder_qty}`; public payloads expose only sellable total in
+    `stock` (no split). Manager: «موجودی کاذب (پیش‌فروش)» on product/variant forms + receive
+    help text, real/phantom shown separately, order badge «شامل کالای پیش‌فروش / موجود نیست
+    در انبار» with quantities, Telegram invoice pre-order line, and `save_product`/
+    `save_variant` optional final `p_phantom_stock` (null preserves; safe fallback when the
+    migration is not applied). checkout shows the notice above confirm with the verbatim
+    singular/plural sentences and affected product lines; summary/success/order repeat it;
+    Alopeyk + backorder adds the delay note and softens the same-day copy. Guarded by
+    `tests/storefront_phantom_stock.sql` and `tests/storefront-phantom.test.js` (65 checks).
+  - **Phase 4 (home layout, `migrations/019_storefront_home_sections.sql` + down)**:
+    `storefront_home()` returns 16 `products`, 12 `discounted` (`compare_at > price`) and 12
+    `newest` (`created_at desc`) in the public card shape. Section order on mobile/desktop:
+    delivery strip «ارسال فوری تهران، پست دیگر شهرها», hero, brands (2×2 mobile / one row
+    ≤ 8 desktop), «تخفیف‌ها» snap row with peek + desktop arrows, categories (2×2 mobile /
+    one row ≤ 6 desktop; button opens existing `/shop#shop-categories`), «جدیدترین‌ها» snap
+    row + desktop arrows, all products (2 cols mobile / 4 cols ≥ 1024 px, 16 cards),
+    «سوالات متداول», footer. Empty sections hide; skeletons reserve geometry; one home RPC
+    on first paint with pre-019 client fallback. Guarded by `tests/storefront_home.sql`,
+    `tests/storefront-home.test.js` (45 checks) and `storefront-home` shots.
+  - **Phase 5 (FAQ + footer redesign)**: `site/shop/shop-faq.js` is the FAQ single source
+    (10 Q&As built from `ShopConfig` values; approved facts only; home first 6 + «مشاهده همه
+    سوالات», `/faq` all 10 + FAQPage JSON‑LD once rendered). Header/drawer FAQ links point
+    to `/faq` in all 16 shells; footer includes `/faq`. Guarded by
+    `tests/storefront-faq.test.js` (80 checks), updated trust tests and `storefront-faq`
+    screenshots (FAQ + footer at 360/390/1280). Global SW cache `dium-v32`; `shop-backorder.js`
+    (Phase 3) provides the pure notice helpers.
 - Publication: `product_storefront.storefront_visible` defaults **false**; archived or
   unpublished products, and products of archived brands, never appear. The internal
   `storefront_visible_products` view is not granted to any client role.
@@ -623,3 +678,4 @@ generate VAPID keys → deploy the frontend.
 | 2026-12-20 | Storefront Phase 12: smart search suggestions (`storefront_search_suggest` + folding/typo helpers, shared haystack in `storefront_search`, `shop-search.js` combobox dropdown with highlight, keyboard, debounce, cache, empty state and view-all), new SQL/Node tests, SW cache `dium-v26`. |
 | 2026-12-20 | Storefront Phase 13: fixed the mobile cart layout (scoped the header `.shop-cart` icon rule so the `/cart` wrapper no longer collapses to 44 px; new mobile line area grid with in-flow remove button, `.shop-cart__foot` control row, wrapping long names, sticky summary/checkout kept; desktop unchanged), new cart layout test + `storefront-cart` screenshots, SW cache `dium-v27`. |
 | 2026-12-20 | Storefront Phase 14 (e-Namad): `site/shop/shop-config.js` single source of truth; shared footer rendered by `shop-chrome.js` with `#enamad-slot` + optional complaint link; `/contact`, `/terms`, `/privacy`, `/shipping-returns` trust pages; checkout links to terms/returns; sitemap updated; `tests/storefront-trust.test.js` + contrast/hooks/docs. |
+| 2026-12-21 | Storefront improvements Phases 1–5: cart variant picker/deferred shipping/checkout overflow/terms modal; shipping methods (`017`, `alopeyk_cities`, Alopeyk courier fee 0); phantom stock/backorder (`018`, `backorder_qty`, `storefront_check_backorder`, manager fields/badges, Telegram line, pre-payment notice + Alopeyk delay softening); new home layout (`019`, 16 products + discounted/newest, delivery strip, 2×2 brands/categories, snap rows, desktop grid); single-source FAQ + `/faq` + mobile footer redesign (`shop-faq.js`, `/faq` shell, 16 shells synced, JSON‑LD when answers on page); SW `dium-v32`. |

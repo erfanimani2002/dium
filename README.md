@@ -26,13 +26,16 @@ Only `site/` is deployed (see section 4). Everything else is development-only.
 
 | Path | Purpose |
 |------|---------|
-| `site/index.html` | Public storefront home at `/` (hero, categories, brands, newest products) |
+| `site/index.html` | Public storefront home at `/` (delivery strip, hero slider, brands, discounted row, categories, newest row, all products, FAQ, footer) |
 | `site/shop.html`, `site/shop/` | Public storefront at `/shop` (Phase 2: catalog, search/filter/sort, PDP shell, brands) |
 | `site/product.html`, `site/brand.html`, `site/category.html`, `site/brands.html` | Storefront shells (rewrites: `/product/:slug`, `/brand/:slug`, `/category/:slug`; `/brands`) |
 | `site/cart.html`, `site/wishlist.html` | Guest cart (revalidated against the server) and wishlist pages |
 | `site/checkout.html`, `site/order/success.html`, `site/order.html` | Guest checkout (3 steps → `storefront_place_order`), the post-order page at `/order/success?code=…` and the public look-up at `/order` (code + phone); both order pages share `shop/shop-order.js` |
-| `site/contact.html`, `site/terms.html`, `site/privacy.html`, `site/shipping-returns.html` | Trust/legal shells at `/contact`, `/terms`, `/privacy`, `/shipping-returns` (e-Namad): `.shop-prose` pages with breadcrumb, canonical/OG; `/contact` carries LocalBusiness JSON‑LD |
-| `site/shop/shop-config.js` | Storefront business facts (`window.ShopConfig`: brand, seller, address, postal code, phones, hours, Instagram, shipping/returns days, e-Namad snippet, complaint URL) — the single source of truth |
+| `site/contact.html`, `site/terms.html`, `site/privacy.html`, `site/shipping-returns.html`, `site/faq.html` | Trust/legal/FAQ shells at `/contact`, `/terms`, `/privacy`, `/shipping-returns`, `/faq` (e-Namad): `.shop-prose` pages with breadcrumb, canonical/OG; `/contact` carries LocalBusiness JSON-LD, `/faq` injects FAQPage JSON-LD once its answers render |
+| `site/shop/shop-config.js` | Storefront business facts (`window.ShopConfig`: brand, seller, address, postal code, phones, hours, Instagram, shipping/returns/refund days, payment hold, pre-order extra days, e-Namad snippet, complaint URL) - the single source of truth |
+| `site/shop/shop-faq.js` | Single-source FAQ builder used by the home accordion (first 6) and `/faq` (all 10, FAQPage JSON-LD) |
+| `site/shop/shop-backorder.js` | Pure pre-order notice helpers (verbatim single/plural sentences + Alopeyk delay note) shared by checkout and order success/lookup |
+| `site/shop/shop-locations.js`, `site/shop/shop-terms.js` | Checkout province/city + Alopeyk-city helpers; `/terms` modal source/loader |
 | `site/config.js` | Public runtime config shared by the manager and the storefront (URL + anon key only; distinct from `shop-config.js`) |
 | `site/manager.html` | The admin app shell at `/manager` (boot, login, tab bar, view hosts) |
 | `site/style.css` | Design system, RTL, light/dark themes |
@@ -158,9 +161,10 @@ and installed copies of the app.
 | `/contact` | contact details, seller block, LocalBusiness JSON‑LD | `site/contact.html` |
 | `/terms` | terms and conditions (ordering, prices, payment, tracking) | `site/terms.html` |
 | `/privacy` | privacy notice (derived from the storefront code) | `site/privacy.html` |
-| `/shipping-returns` | shipping and returns/withdrawal policy | `site/shipping-returns.html` |
+| `/shipping-returns` | shipping and returns/withdrawal policy (incl. Alopeyk Tehran pay-on-delivery) | `site/shipping-returns.html` |
+| `/faq` | storefront FAQ (10 Q&As single-sourced from `ShopConfig`, FAQPage JSON‑LD) | `site/faq.html` + `site/shop/shop-faq.js` |
 | `/robots.txt` | crawler rules (storefront allowed; `/manager`, `/track` and the transactional pages blocked) | `site/robots.txt` |
-| `/sitemap.xml` | XML sitemap of `/`, `/shop`, `/brands`, the four trust pages and every visible product/brand/category | Vercel rewrite → `storefront-sitemap` Edge Function |
+| `/sitemap.xml` | XML sitemap of `/`, `/shop`, `/brands`, `/contact`, `/faq`, `/terms`, `/privacy`, `/shipping-returns` and every visible product/brand/category | Vercel rewrite → `storefront-sitemap` Edge Function |
 | `/manager` | the admin app | `site/manager.html` |
 | `/track` | the public order tracker | `site/track.html` |
 
@@ -342,6 +346,54 @@ so `curl -I http://127.0.0.1:3000/manager` matches what production will send.
   - `storefront-sitemap` lists the four pages; `robots.txt` allows them and `sw.js` is
     unchanged. The checkout review step links `/terms` and `/shipping-returns` next to the
     pay button.
+- **Checkout/cart fixes (Phase 1)**: `/cart` flags a variant product with no variant and opens
+  an accessible in-place variant picker; checkout applies the same guard. `/cart` and the
+  mini-cart show goods subtotal only with the deferred-shipping hint. Checkout review lines
+  show one wrapping price block with mobile overflow guards. `/terms` is readable in an
+  accessible modal backed by `site/shop/shop-terms.js`.
+- **Shipping methods (Phase 2, `migrations/017_shipping_method.sql` + down)**: checkout
+  offers post (adds `post_fee`) and Alopeyk pay-on-delivery for Tehran (`alopeyk_cities`
+  setting, default `["تهران"]`, `[]` disables it; the single availability switch — no
+  separate `alopeyk_enabled`/`alopeyk_note` keys). `storefront_place_order` takes
+  `p_shipping_method` (12th arg, default `'post'`), maps `alopeyk` to
+  `orders.shipping_method = 'courier'` and `shipping_fee = 0` (courier collects its fee, so
+  it never enters total/payout/profit). The checkout selector degrades safely to post-only
+  when `storefront_settings()` lacks `alopeyk_cities`.
+- **Phantom stock / backorder (Phase 3, `migrations/018_storefront_phantom_stock.sql` +
+  down)**: `products.phantom_stock` and `product_variants.phantom_stock` (int >= 0) are the
+  extra units the storefront may pre-sell; real `stock` stays physical and never negative.
+  Storefront sellable = `stock + phantom_stock`. Order lines snapshot `backorder_qty`:
+  `real_part = min(qty, stock)` is decremented through `apply_stock_delta`, the remainder
+  from `phantom_stock` under `for update` row locks. `allow_negative_stock` remains
+  manager-only. Cancel/30-min expiry/manual cancel (and admin edit/delete/restore) restore
+  both parts symmetrically. `storefront_check_backorder(p_items)` returns only per-line
+  `{product_id, variant_id, backorder_qty}`; public payloads expose only the sellable total
+  in `stock` and never the split. Manager product/variant forms edit «موجودی کاذب
+  (پیش‌فروش)» with the receive-stock help rule, list/detail and inventory show real +
+  phantom separately, backorder orders show the badge «شامل کالای پیش‌فروش / موجود نیست در
+  انبار» with quantities, and the new-order Telegram/invoice adds a pre-order line.
+  Checkout step 2 shows the required notice (verbatim single/plural sentences + affected
+  items) above the confirm button; order summary, success and order pages repeat it; with
+  Alopeyk it adds the delay notice and softens the Alopeyk same-day copy.
+- **Home layout (Phase 4, `migrations/019_storefront_home_sections.sql` + down)**:
+  `storefront_home()` returns 16 `products` plus up to 12 `discounted` (compare_at > price)
+  and 12 `newest` (created_at desc). One call feeds the ordered sections: delivery strip
+  «ارسال فوری تهران، پست دیگر شهرها», hero, brands (2x2 mobile / one logo row desktop),
+  discounted snap row (desktop arrows), categories (2x2 mobile / one row desktop; the
+  button opens the existing `/shop#shop-categories` rail), newest snap row, all products
+  (2 columns mobile / 4 desktop, 16 cards), FAQ, footer. Empty sections hide; section
+  skeletons reserve geometry; pre-019 payloads fall back client-side.
+- **FAQ + footer (Phase 5)**: `site/shop/shop-faq.js` builds 10 answers from
+  `ShopConfig` (`shippingDays`, `returnDays`, `refundDays`, `paymentHoldMinutes: 30`,
+  `preorderExtraDays: 2`, contact fields) using only approved published facts; the home
+  shows the first 6 + «مشاهده همه سوالات» and `/faq` shows all 10 (with FAQPage JSON-LD).
+  The shared footer (`shop-chrome.js`) is a mobile-first redesign: brand card, contact
+  cards (both `tel:` phones, Instagram, address, hours, DM button), 2-column 44px link
+  groups including `/faq`, centred trust row (`#enamad-slot` + optional complaint link),
+  bottom bar and safe-area padding; desktop uses 4 columns. All 16 shells have the static
+  fallback synced with `node tools/sync-shop-footer.mjs`; header/drawer FAQ links point to
+  `/faq`. `/shipping-returns` and `/terms` include the factual Alopeyk line. Service worker
+  cache is `dium-v32`.
 
 ---
 
@@ -827,7 +879,14 @@ Notes:
    carrying the legacy hero settings into a first slide) →
    `migrations/016_storefront_search_suggest.sql` (search folding/typo helpers (revoked
    from clients), `storefront_search_suggest`, and `storefront_search` on the shared
-   haystack).
+   haystack) ->
+   `migrations/017_shipping_method.sql` (Alopeyk/post selector, `alopeyk_cities`, 12-arg
+   `storefront_place_order` with `p_shipping_method`, `alopeyk` -> courier with fee 0) ->
+   `migrations/018_storefront_phantom_stock.sql` (phantom columns, `backorder_qty`,
+   `storefront_check_backorder`, sellable-aware storefront order/cancel/restore and
+   sellable-only public payloads) ->
+   `migrations/019_storefront_home_sections.sql` (`storefront_home()` discounted/newest and
+   16-product list).
    Running one twice changes nothing.
    A fresh database needs none of them: `setup.sql` already contains everything.
    Migration 004 adds the `bulk_set_tracking` RPC (section 8.1); until it is applied the
@@ -860,7 +919,18 @@ Notes:
    Migration 016 adds smart search suggestions (`storefront_search_suggest`, the
    folding/typo helpers and the shared-haystack `storefront_search`); until it is
    applied the dropdown shows its error row and `/shop?q=` keeps the old name+brand
-   matching — run it before deploying the frontend.
+   matching - run it before deploying the frontend.
+   Migration 017 adds shipping method selection (post / Alopeyk Tehran pay-on-delivery,
+   `alopeyk_cities` default `["تهران"]`; empty array disables Alopeyk everywhere). Until it
+   is applied the checkout hides Alopeyk and falls back to post-only.
+   Migration 018 adds phantom stock/backorder (`products.phantom_stock`,
+   `product_variants.phantom_stock`, order line `backorder_qty`,
+   `storefront_check_backorder`, sellable-aware `storefront_place_order` and symmetric
+   cancel/expiry/admin restore). Until it is applied the checkout catches the missing
+   `storefront_check_backorder` RPC and simply shows no pre-order notice; manager phantom
+   fields are hidden and `save_product`/`save_variant` retry without `p_phantom_stock`.
+   Migration 019 extends `storefront_home()` with `discounted`/`newest` and 16 products;
+   until it is applied the home falls back to filtering/using the old product list.
    `migrations/001_brands.sql` adds brands as a first-class entity (section 8.2):
    `public.brands`, `products.brand_id`, the brand RPCs and `report_brands`, plus a
    metadata-only backfill of old order lines (`legacy_name = true`, name untouched).
@@ -908,22 +978,27 @@ Notes:
 | `tests/page_claims.sql` in the SQL Editor | The «طلب پیج از مغازه» ledger (rolled back): role gate, ineligible orders, partial receipts, FIFO split over two invoices, manual validation (exact sum / over-allocation / duplicates), future date, void + idempotency, `admin_delete_order` guard + restore, over-received mismatch, no outbox events, RLS reads, and a 500-combo sweep asserting the SQL functions return exactly the JS values. Ends with `ALL PASSED`. |
 | `tests/track_orders.sql` in the SQL Editor | The public tracking function (rolled back; run AFTER migration 014): phone formats (Persian/Arabic digits, `+98`, `0098`, dashes/spaces), the whole-word name rule (positives incl. ZWNJ/Arabic letters, negatives, one-letter/empty → `invalid`), newest-first, shared phone/different names, the 10-order cap, stage mapping for all 7 statuses, tracking-code rules, history-derived dates, the leak test (exact key set, no forbidden fields), anon privileges, both rate limits and housekeeping. Ends with `ALL PASSED`. |
 | SQL harness (`run.js`) | 329 checks: both installation paths, all grants and RLS, the money invariants and the notification RPCs (development only, not shipped). |
-| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — plus the name+phone look-up (`storefront_order_lookup`) and the anon surface; `tests/storefront_hero.sql`: hero slide defaults/validation/reorder/delete/enable/disable, interval validation, anon/non-member refusal; `tests/storefront_search.sql`: folding, name/brand/category/description matches, partial + typo queries, hidden/unavailable rules, limits, full-search parity, privileges and anon call), plus the SQL ↔ JS `brand_name_key` parity table. 26 checks. |
+| `node tools/run-sql-tests.mjs` | `setup.sql` (twice) + every `tests/*.sql` on **PGlite** (incl. `tests/storefront_checkout.sql`: place order, idempotency, hold/expiry, receipt submit + review + resubmit, card settings, discount codes — percent/amount/cap, per‑customer, max‑uses, min‑subtotal, release on cancel/expiry, save/archive validation — plus the name+phone look-up (`storefront_order_lookup`) and the anon surface; `tests/storefront_shipping.sql`: post/Alopeyk/Tehran-only/custom cities/old signature/discounts/idempotency/invariants; `tests/storefront_phantom_stock.sql`: stock 0 + phantom 5, exact stock, stock+1, over-limit, variant level, last-unit race, allow_negative non-use, manual/archived guards, cancel/expiry/admin restore, discounts and Alopeyk; `tests/storefront_home.sql`: 16-product cap, discounted rule, newest order, hidden/archived exclusion, empty arrays; `tests/storefront_hero.sql`: hero slide defaults/validation/reorder/delete/enable/disable, interval validation, anon/non-member refusal; `tests/storefront_search.sql`: folding, name/brand/category/description matches, partial + typo queries, hidden/unavailable rules, limits, full-search parity, privileges and anon call), plus the SQL ↔ JS `brand_name_key` parity table. 29 checks. |
 | `node tools/test-brand-migration.mjs` | The brands migration on a real pre-brand database: loads `f6369cb:setup.sql`, seeds cash/Snapp/mixed orders, a return and a cancelled order, applies `migrations/001_brands.sql`, then asserts every total, the stock, the stock movements and the visible order-line text are byte-identical, and that a second run changes nothing. 17 checks. |
 | `node tests/brands.test.js` | 51 pure brand-helper checks (name key, display labels, strip, suggestions, Persian sort, product-form brand plan). |
 | `node tests/product-brand.test.js` | 20 checks: the product form's brand payload (`brand_id` / `clear_brand`) reaches `save_product` (register-then-save, new/kept/cleared/changed brand) and `screens.js` never passes the RPC `p_*` names. |
 | `node tests/shop-cart.test.js` | 18 checks: guest cart merge/quantity/subtotal/remove/replace + wishlist toggle/remove (localStorage stubs). |
 | `node tests/shop-phone.test.js` | 22 checks: the checkout's mobile normalizer (`phoneDigits`/`isValidMobile`) — local `09…`, national `9…`, `+98`, `0098`, Persian/Arabic digits, spaces/dashes; rejects landlines, short and non‑mobile input. |
 | `node tests/storefront-stacking.test.js` | Static guard for the storefront stacking contract: `.shop-footer` stacks below `.shop-main` (so fixed/sticky bars are never painted under it), the main fade uses no `transform`, and the phone checkout bar is fixed with safe-area padding (tab bar hidden on `/checkout`). |
-| `node tests/storefront-drawer-categories.test.js` | 92 checks: every storefront shell carries the drawer categories section/header/all link/loading note; `shop.js` renders `/category/<slug>` rows with thumbnails or grid fallback, escapes names, marks only the current category, fetches once on first open, and keeps cached content on re-open. |
+| `node tests/storefront-drawer-categories.test.js` | 97 checks: every storefront shell (16) carries the drawer categories section/header/all link/loading note; `shop.js` renders `/category/<slug>` rows with thumbnails or grid fallback, escapes names, marks only the current category, fetches once on first open, and keeps cached content on re-open. |
 | `node tests/storefront-product-card.test.js` | 53 checks: the rebuilt card markup (stage/photo/placeholder, discount badge, wishlist hooks, stock pill, price/compare, enabled/disabled add CTA), escaping, wishlist mode (`data-wish-remove` / `data-wish-add`), grid/skeleton output and delegated add feedback (check icon, «اضافه شد», toast, restore timer, disabled ignore). |
 | `node tests/storefront-hero-slider.test.js` | 114 checks: hero slider static markup/CSS/admin wiring, `safeHref` sanitisation, slide normalization/escaping, interval clamping, arrow/dot/keyboard/swipe navigation, autoplay pause rules (hover, focus, touch, hidden tab, reduced motion), first-slide eager/lazy-later attributes, single-slide and fallback behaviour. |
 | `node tests/storefront-search.test.js` | 98 checks: shell wiring for the dropdown + script order, CSS gates (44–56 px rows, scroll containment, reduced motion, forced colors, print), SQL/setup mirror + privileges, Persian/Arabic folding and highlight ranges, suggestion markup/escaping (thumb, brand, price/compare/discount, unavailable, view-all, empty), debounce/cache/stale-response guard, ARIA combobox state, arrow/Enter/Escape/Tab keys, click/hover/outside-click and live-region announcements. |
 | `node tests/storefront-cart-layout.test.js` | 42 checks: the header cart icon rule is scoped and `#cart-root .shop-cart` resets its size, desktop 5-column/two-column rules preserved, compact (≤ 1099 px) area grid + in-flow 44 px remove + wrapping foot + 44 px stepper, `.shop-cart__foot` markup, and the `/cart` renderer against a DOM stub (lines, Persian digits, max-stock disable, quantity ±, remove, clear, empty state, price/stock revalidation, subtotal/total/checkout). |
-| `node tests/storefront-trust.test.js` | 283 checks: `ShopConfig` fields, footer rendering/sanitizer (one `<a>` + one `<img>`, optional complaint link), the four legal shells (canonical/OG, one `<h1>`, `.shop-prose`, JSON‑LD, facts), all 15 shells' static footer + links, hard-coded contact/owner string scans, sync-tool parity, sitemap/robots wiring and checkout links. |
-| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 15 shells, 194 script references, 374 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
-| `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs, prose/contact/footer trust surfaces and glass over the ambient blobs): 160 checks, 0 fail. |
-| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-search` captures the live suggestion dropdown (390/1280), active row and empty state; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/900/1024/1280 (+ tall 390) and probes cart width, page overflow and element overlaps; `storefront-trust` captures `/contact`, `/terms`, `/privacy`, `/shipping-returns` and the footer at 390/1280. |
+| `node tests/storefront-trust.test.js` | 317 checks: `ShopConfig` fields, footer rendering/sanitizer (one `<a>` + one `<img>`, optional complaint link), the four legal shells + `/faq` (canonical/OG, one `<h1>`, `.shop-prose`, JSON‑LD, facts, Alopeyk line), all 16 shells' static footer + links, hard-coded contact/owner string scans, sync-tool parity, sitemap/robots wiring and checkout links. |
+| `node tests/storefront-faq.test.js` | 80 checks: 10 single-source Q&As built from `ShopConfig` (facts, number drift, no owner/address), accordion escaping, FAQPage JSON‑LD only on `/faq` mount, home 6-item accordion + all-FAQ link, `/faq` shell + drawer/header/footer links in all 16 shells, footer redesign markup/features/hooks and contrast-safe CSS. |
+| `node tests/storefront-home.test.js` | 45 checks: target section order, exact titles/buttons/hrefs, mobile 2×2 brands/categories, horizontal snap rows with hidden scrollbar + desktop arrows, 2/4-column product grid, skeleton geometry, migration 019 parity, one-call home boot and pure section planner (caps, hiding, fallbacks). |
+| `node tests/storefront-phantom.test.js` | 65 checks: migration 018/setup/down parity, grant/revoke pattern, SQL matrix existence, public sellable-only payload, manager form/list/order hooks, Telegram pre-order line, notice helper verbatim sentences, single/multi mapping, checkout notice position/summary, Alopeyk delay softening and safe degradation when the RPC is missing. |
+| `node tests/storefront-shipping.test.js` | 86 checks: migration 017 parity, Alopeyk city normalisation, 12-arg RPC/gating, checkout selector/summary/Alopeyk fallback, totals and payload checks. |
+| `node tests/storefront-checkout-fixes.test.js` | 107 checks: cart variant picker, no premature shipping fee, mobile overflow CSS, terms modal open/accept/cancel and `/terms` extraction/sanitisation. |
+| `node tools/shop-hooks-check.mjs` | The storefront hook contract: 16 shells, 212 script references, 402 static hooks. It fails if a script reads an id / `data-*` / class that is neither in a shell that loads it nor created by shop JS, and if a committed baseline static hook disappears. |
+| `node tools/contrast.mjs` | WCAG pairs for both themes plus the storefront light pairs (prices, captions, discount badges, tabs, FAQ/footer contact surfaces and glass over the ambient blobs): 167 checks, 0 fail. |
+| `node tools/ui-shots.mjs storefront-viewport` | CDP screenshots of all 11 storefront pages at 390×844 and 1280×800 against harness-only Supabase RPC fixtures (no mock code in `site/`). `storefront` is the full-page variant; `storefront-interactions` covers the drawer, filter sheet, mini-cart, lightbox, checkout review, empty states and order look-up; `storefront-home` captures 390/768/1280 home; `storefront-faq` captures `/faq` and the redesigned footer at 360/390/1280; `storefront-phantom` captures the backorder notice/success at 390/1280; `storefront-e2e` exercises cart missing variant → picker → fixed, post/Alopeyk/non-Tehran checkout totals, backorder-free checkout and terms modal open/accept/cancel; `storefront-cart` renders a 3-item cart at 320/360/390/430/600/768/900/1024/1280; `storefront-trust` captures trust pages + footer; `storefront-search` the live dropdown. |
 
 **Manual checklist — run once after every deploy**
 
