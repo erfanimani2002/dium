@@ -99,7 +99,7 @@ begin
   if has_table_privilege('anon', 'public.order_payments', 'select') then raise exception 'anon must not read order_payments'; end if;
   if has_table_privilege('anon', 'public.order_storefront', 'select') then raise exception 'anon must not read order_storefront'; end if;
   if not has_function_privilege('anon',
-       'public.storefront_place_order(jsonb,text,text,text,text,text,text,text,text,boolean,text)', 'execute') then
+       'public.storefront_place_order(jsonb,text,text,text,text,text,text,text,text,boolean,text,text)', 'execute') then
     raise exception 'anon must be able to place an order';
   end if;
   if has_function_privilege('anon', 'public.admin_review_receipt(uuid,boolean,text)', 'execute') then

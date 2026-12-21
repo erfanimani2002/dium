@@ -3,6 +3,44 @@
    not listed can still be typed. Versioned static data (no build step). */
 (function (root) {
   'use strict';
+
+  /* Mirrors public.brand_name_key(text) in setup.sql: NFKC, lower case,
+     Arabic yeh/kaf -> Persian, Persian/Arabic digits -> ASCII, and ZWNJ/ZWJ,
+     tatweel, harakat and every kind of whitespace removed. */
+  var AR_TO_FA = { '\u064A': '\u06CC', '\u0643': '\u06A9' };
+  var DROP = /[\u200C\u200D\u0640\u064B-\u0652\u0670\u06D6-\u06ED\s\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+  function nameKey(value) {
+    var s = String(value == null ? '' : value).normalize('NFKC').toLowerCase();
+    s = s.replace(/[\u064A\u0643]/g, function (ch) { return AR_TO_FA[ch]; });
+    s = s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, function (ch) {
+      var c = ch.charCodeAt(0);
+      return String(c <= 0x0669 ? c - 0x0660 : c - 0x06F0);
+    });
+    return s.replace(DROP, '');
+  }
+  function own(obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); }
+
+  /* Allowed Alopeyk cities (Tehran province only). Mirrors
+     public.alopeyk_cities(): absent/bad value falls back to ["تهران"], an
+     explicit [] disables Alopeyk everywhere. */
+  function alopeykCities(settings) {
+    if (!own(settings, 'alopeyk_cities') || settings.alopeyk_cities == null) return ['تهران'];
+    var raw = settings.alopeyk_cities;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch (e) { return ['تهران']; }
+    }
+    if (!Array.isArray(raw)) return ['تهران'];
+    return raw.filter(function (x) { return typeof x === 'string' && x.trim(); })
+      .map(function (x) { return x.trim(); });
+  }
+  function hasShippingSetting(settings) { return own(settings, 'alopeyk_cities'); }
+  function alopeykAvailable(province, city, settings) {
+    var pk = nameKey(province);
+    var ck = nameKey(city);
+    if (pk !== nameKey('تهران') || !ck) return false;
+    return alopeykCities(settings).some(function (c) { return nameKey(c) === ck; });
+  }
+
   root.ShopLocations = {
     provinces: [
       { name: 'تهران', cities: ['تهران', 'اسلامشهر', 'شهریار', 'قدس', 'ملارد', 'پاکدشت', 'ورامین', 'رباط‌کریم', 'پردیس', 'دماوند', 'فیروزکوه', 'شمیرانات'] },
@@ -37,6 +75,10 @@
       { name: 'خراسان جنوبی', cities: ['بیرجند', 'قائن', 'فردوس'] },
       { name: 'کهگیلویه و بویراحمد', cities: ['یاسوج', 'دوگنبدان'] },
       { name: 'ایلام', cities: ['ایلام', 'دهلران', 'آبدانان'] }
-    ]
+    ],
+    nameKey: nameKey,
+    hasShippingSetting: hasShippingSetting,
+    alopeykCities: alopeykCities,
+    alopeykAvailable: alopeykAvailable
   };
 })(window);

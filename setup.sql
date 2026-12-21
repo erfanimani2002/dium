@@ -155,6 +155,52 @@ returns text language sql immutable set search_path = public as $$
       '\s' || chr(160) || U&'\2000-\200A\202F\205F\3000' || ']', '', 'g');
 $$;
 
+-- Alopeyk availability: allowed Tehran-province cities come from the
+-- `alopeyk_cities` setting (JSON array, default ["تهران"], [] disables it).
+-- Location comparison uses brand_name_key (NFKC/lower, Arabic yeh/kaf ->
+-- Persian, digits folded, ZWNJ/ZWJ/harakat/whitespace dropped).
+create or replace function public.alopeyk_cities()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v text;
+  j jsonb;
+  v_out jsonb := '[]'::jsonb;
+  v_i integer;
+  v_name text;
+begin
+  select value into v from public.settings where key = 'alopeyk_cities';
+  if v is null or trim(v) = '' then return '["تهران"]'::jsonb; end if;
+  begin
+    j := trim(v)::jsonb;
+  exception when others then
+    return '["تهران"]'::jsonb;
+  end;
+  if jsonb_typeof(j) <> 'array' then return '["تهران"]'::jsonb; end if;
+  for v_i in 0 .. jsonb_array_length(j) - 1 loop
+    if jsonb_typeof(j -> v_i) = 'string' then
+      v_name := trim((j -> v_i) #>> '{}');
+      if v_name <> '' then v_out := v_out || jsonb_build_array(v_name); end if;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+create or replace function public.alopeyk_available(p_province text, p_city text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.brand_name_key(coalesce(p_province, '')) = public.brand_name_key('تهران')
+     and public.brand_name_key(coalesce(p_city, '')) <> ''
+     and exists (
+       select 1
+         from jsonb_array_elements(public.alopeyk_cities()) as t(e)
+        where jsonb_typeof(e) = 'string'
+          and public.brand_name_key(e #>> '{}') = public.brand_name_key(coalesce(p_city, ''))
+     );
+$$;
+
+revoke all on function public.alopeyk_cities() from public, anon, authenticated, service_role;
+revoke all on function public.alopeyk_available(text, text) from public, anon, authenticated, service_role;
+
 create table if not exists public.brands (
   id         uuid primary key default gen_random_uuid(),
   name       text not null,
@@ -3965,7 +4011,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'card_number', coalesce((select value from public.settings where key = 'storefront_card_number'), ''),
     'card_holder', coalesce((select value from public.settings where key = 'storefront_card_holder'), ''),
     'hero_desktop', coalesce((select value from public.settings where key = 'storefront_hero_desktop'), ''),
-    'hero_mobile', coalesce((select value from public.settings where key = 'storefront_hero_mobile'), '')
+    'hero_mobile', coalesce((select value from public.settings where key = 'storefront_hero_mobile'), ''),
+    'alopeyk_cities', public.alopeyk_cities()
   );
 $$;
 revoke all on function public.storefront_settings() from public, anon, authenticated, service_role;
@@ -4020,7 +4067,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'card_number', coalesce((select value from public.settings where key = 'storefront_card_number'), ''),
     'card_holder', coalesce((select value from public.settings where key = 'storefront_card_holder'), ''),
     'hero_desktop', coalesce((select value from public.settings where key = 'storefront_hero_desktop'), ''),
-    'hero_mobile', coalesce((select value from public.settings where key = 'storefront_hero_mobile'), '')
+    'hero_mobile', coalesce((select value from public.settings where key = 'storefront_hero_mobile'), ''),
+    'alopeyk_cities', public.alopeyk_cities()
   );
 $$;
 
@@ -4778,7 +4826,15 @@ end;
 $$;
 
 -- -------------------------------------- 4. guest order placement (+code)
--- the 10-argument form (phase 4a) is replaced by the 11-argument form below
+-- the 10-argument (phase 4a), 11-argument (phase 4b) and 12-argument
+-- (phase 2 shipping method) forms: only the 12-argument form is kept
+drop function if exists public.storefront_place_order(
+  jsonb, text, text, text, text, text, text, text, text, boolean,
+  text, text);
+
+drop function if exists public.storefront_place_order(
+  jsonb, text, text, text, text, text, text, text, text, boolean, text);
+
 drop function if exists public.storefront_place_order(
   jsonb, text, text, text, text, text, text, text, text, boolean);
 
@@ -4793,7 +4849,8 @@ create or replace function public.storefront_place_order(
   p_note text default '',
   p_idempotency_key text default null,
   p_terms boolean default false,
-  p_discount_code text default ''
+  p_discount_code text default '',
+  p_shipping_method text default 'post'
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_customer text := trim(coalesce(p_customer, ''));
@@ -4804,6 +4861,8 @@ declare
   v_note text := coalesce(p_note, '');
   v_idem text := nullif(trim(coalesce(p_idempotency_key, '')), '');
   v_discount_code text := trim(coalesce(p_discount_code, ''));
+  v_shipping_method text := coalesce(nullif(lower(trim(coalesce(p_shipping_method, ''))), ''), 'post');
+  v_db_shipping text;
   v_lines jsonb;
   v_items jsonb := '[]'::jsonb;
   v_sub bigint := 0;
@@ -4870,6 +4929,14 @@ begin
   if v_province = '' or v_city = '' then
     return jsonb_build_object('ok', false, 'reason', 'location', 'message', 'استان و شهر الزامی است');
   end if;
+  if v_shipping_method not in ('post', 'alopeyk') then
+    return jsonb_build_object('ok', false, 'reason', 'shipping_method', 'message', 'روش ارسال نامعتبر است');
+  end if;
+  if v_shipping_method = 'alopeyk' and not public.alopeyk_available(v_province, v_city) then
+    return jsonb_build_object('ok', false, 'reason', 'shipping_method',
+      'message', 'ارسال با الوپیک فقط برای تهران امکان‌پذیر است');
+  end if;
+  v_db_shipping := case when v_shipping_method = 'alopeyk' then 'courier' else 'post' end;
   if v_idem is not null then
     select s.*, o.total as order_total into v_existing
       from public.order_storefront s join public.orders o on o.id = s.order_id
@@ -5011,7 +5078,7 @@ begin
   v_post_fee := public.setting_int('post_fee', 190000);
   v_mult := public.setting_num('snapp_multiplier', 1.15);
   v_step := public.setting_int('rounding_step', 5000);
-  v_ship_fee := v_post_fee;
+  v_ship_fee := case when v_shipping_method = 'alopeyk' then 0 else v_post_fee end;
   select a.o_net, a.o_total, a.o_payout, a.o_profit, a.o_snapp_charge,
          a.o_cash_charge, a.o_snapp_deposit, a.o_snapp_fee
     into v_net, v_total, v_payout, v_profit, v_snapp_charge, v_cash_charge, v_snapp_deposit, v_snapp_fee
@@ -5029,7 +5096,7 @@ begin
     fee_in_snapp, status, status_history, note, last_actor)
   values (
     v_customer, v_phone, v_province || '، ' || v_city || '، ' || trim(p_address), v_postal,
-    v_items, 'cash', 'post', 'cash', v_ship_fee, v_mult, v_step,
+    v_items, 'cash', v_db_shipping, 'cash', v_ship_fee, v_mult, v_step,
     v_discount, v_sub, v_net, v_cogs, v_profit, v_total, v_payout,
     0, v_snapp_charge, v_cash_charge, v_snapp_fee, v_snapp_deposit,
     true, 'new', v_hist, left(v_note, 1000), null)
@@ -5195,10 +5262,10 @@ revoke all on function public.storefront_check_discount(text, text, bigint) from
 revoke all on function public.admin_discount_codes() from public, anon, authenticated, service_role;
 revoke all on function public.save_discount_code(uuid, text, text, bigint, bigint, integer, integer, timestamptz, timestamptz, boolean, text) from public, anon, authenticated, service_role;
 revoke all on function public.archive_discount_code(uuid, boolean) from public, anon, authenticated, service_role;
-revoke all on function public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean, text) from public, anon, authenticated, service_role;
+revoke all on function public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean, text, text) from public, anon, authenticated, service_role;
 
 grant execute on function public.storefront_check_discount(text, text, bigint) to anon, authenticated, service_role;
-grant execute on function public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean, text) to anon, authenticated, service_role;
+grant execute on function public.storefront_place_order(jsonb, text, text, text, text, text, text, text, text, boolean, text, text) to anon, authenticated, service_role;
 grant execute on function public.admin_discount_codes() to authenticated;
 grant execute on function public.save_discount_code(uuid, text, text, bigint, bigint, integer, integer, timestamptz, timestamptz, boolean, text) to authenticated;
 grant execute on function public.archive_discount_code(uuid, boolean) to authenticated;
@@ -5402,7 +5469,16 @@ where (
 
 create or replace function public.set_setting(p_key text, p_value text)
 returns void language plpgsql security definer set search_path = public as $$
-declare v text := trim(coalesce(p_value, ''));
+declare
+  v text := trim(coalesce(p_value, ''));
+  v_json jsonb;
+  v_out jsonb;
+  v_elem jsonb;
+  v_i integer;
+  v_name text;
+  v_key text;
+  v_keys text[];
+  v_count integer := 0;
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
   if p_key is null then raise exception 'کلید تنظیم نامعتبر است'; end if;
@@ -5431,6 +5507,39 @@ begin
       raise exception 'فاصله چرخش باید بین ۰ تا ۶۰ ثانیه باشد';
     end if;
     v := v::int::text;
+  elsif p_key = 'alopeyk_cities' then
+    begin
+      v_json := v::jsonb;
+    exception when others then
+      raise exception 'فهرست شهرهای الوپیک نامعتبر است';
+    end;
+    if jsonb_typeof(v_json) <> 'array' then
+      raise exception 'فهرست شهرهای الوپیک باید آرایه باشد';
+    end if;
+    if jsonb_array_length(v_json) > 200 then
+      raise exception 'حداکثر ۲۰۰ شهر مجاز است';
+    end if;
+    v_out := '[]'::jsonb;
+    v_keys := '{}'::text[];
+    for v_i in 0 .. jsonb_array_length(v_json) - 1 loop
+      v_elem := v_json -> v_i;
+      if jsonb_typeof(v_elem) <> 'string' then
+        raise exception 'نام شهر باید متن باشد';
+      end if;
+      v_name := trim(v_elem #>> '{}');
+      if v_name = '' or char_length(v_name) > 80 then
+        raise exception 'نام شهر نامعتبر است';
+      end if;
+      v_key := public.brand_name_key(v_name);
+      if v_key = '' then
+        raise exception 'نام شهر نامعتبر است';
+      end if;
+      if v_key = any(v_keys) then continue; end if;
+      v_keys := array_append(v_keys, v_key);
+      v_out := v_out || jsonb_build_array(v_name);
+      v_count := v_count + 1;
+    end loop;
+    v := v_out::text;
   else
     raise exception 'کلید تنظیم ناشناخته است';
   end if;

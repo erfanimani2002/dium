@@ -2493,6 +2493,90 @@
   .shop-checkout__summary { display: grid; min-inline-size: 0; }
   @media (min-width: 1000px) { .shop-checkout__summary { display: none; } }
 
+  /* checkout shipping method selector */
+  .shop-ship {
+    display: grid;
+    gap: var(--s-2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .shop-ship__legend {
+    padding: 0;
+    margin-block-end: var(--s-1);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: 700;
+  }
+  .shop-ship__options { display: grid; gap: var(--s-2); }
+  @media (min-width: 720px) {
+    .shop-ship__options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .shop-ship__option {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s-3);
+    min-block-size: 44px;
+    cursor: pointer;
+  }
+  .shop-ship__option.is-disabled { cursor: not-allowed; }
+  .shop-ship__radio {
+    inline-size: 20px;
+    block-size: 20px;
+    margin-block: 15px 0;
+    margin-inline: 0;
+    accent-color: var(--accent);
+  }
+  .shop-ship__body {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+    min-block-size: 52px;
+    padding: var(--s-3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-control);
+    background: var(--shop-surface-inset);
+    transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+  }
+  .shop-ship__option:hover:not(.is-disabled) .shop-ship__body { border-color: var(--line-strong); }
+  .shop-ship__radio:checked + .shop-ship__body {
+    border-color: var(--accent);
+    background: var(--shop-accent-soft);
+  }
+  .shop-ship__radio:focus-visible + .shop-ship__body {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .shop-ship__option.is-disabled .shop-ship__body { opacity: .58; }
+  .shop-ship__title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1.6;
+  }
+  .shop-ship__tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px var(--s-2);
+    border-radius: var(--r-full);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+  }
+  .shop-ship__hint {
+    color: var(--text-muted);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
   /* checkout terms modal */
   .shop-pay-links__btn {
     display: inline-flex;

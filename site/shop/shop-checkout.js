@@ -4,6 +4,7 @@
   'use strict';
   var host;
   var state = { step: 1, data: {}, lines: [], settings: {}, error: '',
+    shipping: 'post',
     discount: { input: '', code: '', amount: 0 }, discountMsg: '' };
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
@@ -65,7 +66,45 @@
   }
   function valid() { return state.lines.filter(function (l) { return !l._invalid; }); }
   function subtotal() { return root.ShopCart.subtotal(valid()); }
-  function shipping() { return Number(state.settings.post_fee) || 0; }
+  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function shippingReady() { return !!(state.settings && hasOwn(state.settings, 'alopeyk_cities')); }
+  function alopeykAllowed() {
+    var loc = root.ShopLocations;
+    if (!shippingReady() || !loc || typeof loc.alopeykAvailable !== 'function') return false;
+    return !!loc.alopeykAvailable(state.data.province, state.data.city, state.settings);
+  }
+  function syncShipping() {
+    if (state.shipping !== 'alopeyk' || !alopeykAllowed()) state.shipping = 'post';
+  }
+  function postFee() { return Number(state.settings.post_fee) || 0; }
+  function shippingFee() { return state.shipping === 'alopeyk' ? 0 : postFee(); }
+  function shippingLabel() {
+    return state.shipping === 'alopeyk' ? 'هزینه ارسال (الوپیک، پرداخت در محل)' : 'هزینه ارسال (پست)';
+  }
+  function shipHtml() {
+    var post = '<label class="shop-ship__option">' +
+      '<input class="shop-ship__radio" type="radio" name="co-shipping" id="co-ship-post" value="post"' +
+        (state.shipping === 'post' ? ' checked' : '') + '>' +
+      '<span class="shop-ship__body"><span class="shop-ship__title">پست</span>' +
+        '<span class="shop-ship__hint">هزینه ارسال: ' + esc(root.ShopUI.price(postFee())) + '</span>' +
+      '</span></label>';
+    if (!shippingReady()) {
+      return '<fieldset class="shop-ship"><legend class="shop-ship__legend">روش ارسال</legend>' +
+        '<div class="shop-ship__options">' + post + '</div></fieldset>';
+    }
+    var ok = alopeykAllowed();
+    var alo = '<label class="shop-ship__option' + (ok ? '' : ' is-disabled') + '">' +
+      '<input class="shop-ship__radio" type="radio" name="co-shipping" id="co-ship-alopeyk" value="alopeyk"' +
+        (state.shipping === 'alopeyk' && ok ? ' checked' : '') +
+        (ok ? '' : ' disabled aria-disabled="true"') + '>' +
+      '<span class="shop-ship__body"><span class="shop-ship__title">الوپیک ' +
+        '<span class="shop-ship__tag">' + (ok ? 'پرداخت در محل' : 'فقط برای تهران') + '</span></span>' +
+        '<span class="shop-ship__hint">' +
+          (ok ? 'هزینه ارسال هنگام تحویل به پیک پرداخت می‌شود.' : 'ارسال با الوپیک برای این استان و شهر فعال نیست.') +
+        '</span></span></label>';
+    return '<fieldset class="shop-ship"><legend class="shop-ship__legend">روش ارسال</legend>' +
+      '<div class="shop-ship__options">' + post + alo + '</div></fieldset>';
+  }
 
   function stepsHtml() {
     return '<ol class="shop-steps">' + ['اطلاعات', 'بررسی و تأیید'].map(function (s, i) {
@@ -89,7 +128,7 @@
     }).join('') + '</div>';
   }
   function discountAmount() { return Number(state.discount.amount) || 0; }
-  function grandTotal() { return subtotal() + shipping() - discountAmount(); }
+  function grandTotal() { return subtotal() + shippingFee() - discountAmount(); }
 
   function summaryHtml() {
     var disc = discountAmount();
@@ -98,8 +137,14 @@
       (disc > 0 ? '<div class="shop-cart__row shop-cart__row--discount"><span>تخفیف' +
         (state.discount.code ? ' (' + esc(state.discount.code) + ')' : '') + '</span><b>−' +
         esc(root.ShopUI.price(disc)) + '</b></div>' : '') +
-      '<div class="shop-cart__row"><span>هزینه ارسال (پست)</span><b>' + esc(root.ShopUI.price(shipping())) + '</b></div>' +
+      '<div class="shop-cart__row"><span>' + shippingLabel() + '</span><b>' + esc(root.ShopUI.price(shippingFee())) + '</b></div>' +
       '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(grandTotal())) + '</b></div></div>';
+  }
+  function refreshSummaries() {
+    var html = summaryHtml();
+    Array.prototype.forEach.call(host.querySelectorAll('.shop-checkout__summary, .shop-checkout-aside'), function (el) {
+      el.innerHTML = html;
+    });
   }
 
   function discountHtml() {
@@ -164,8 +209,7 @@
 
   function step2Html() {
     return '<section class="shop-form card"><h2>۲. بررسی و تأیید سفارش</h2>' +
-      '<p>روش ارسال: <b>پست</b></p>' +
-      itemsHtml() + '<div class="shop-checkout__summary">' + summaryHtml() + '</div>' + discountHtml() +
+      shipHtml() + itemsHtml() + '<div class="shop-checkout__summary">' + summaryHtml() + '</div>' + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-form__actions">' + errorHtml() +
@@ -178,6 +222,7 @@
   }
 
   function render() {
+    syncShipping();
     if (!state.lines.length) {
       host.innerHTML = pageHead() + '<div class="shop-empty">سبد خرید خالی است.<a class="btn btn--primary btn--sm" href="/shop">دیدن محصولات</a></div>';
       return;
@@ -201,8 +246,18 @@
       cities.innerHTML = (p ? p.cities : []).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('');
     }
     if (province) { province.addEventListener('change', fillCities); fillCities(); }
+    Array.prototype.forEach.call(host.querySelectorAll('input[name="co-shipping"]'), function (radio) {
+      radio.addEventListener('change', function () {
+        if (radio.disabled) return;
+        var next = radio.value === 'alopeyk' && alopeykAllowed() ? 'alopeyk' : 'post';
+        if (next === state.shipping) return;
+        state.shipping = next;
+        state.error = '';
+        refreshSummaries();
+      });
+    });
     var back = $('#co-back');
-    if (back) back.addEventListener('click', function () { state.error = ''; state.step = Math.max(1, state.step - 1); render(); });
+    if (back) back.addEventListener('click', function () { state.error = ''; state.shipping = 'post'; state.step = Math.max(1, state.step - 1); render(); });
     var next = $('#co-next');
     if (next) next.addEventListener('click', function () {
       state.error = '';
@@ -250,29 +305,55 @@
       var typed = $('#co-discount') ? val('co-discount') : '';
       place.disabled = true;
       place.textContent = 'در حال ثبت…';
+      function resetPlace() { place.disabled = false; place.textContent = 'ثبت سفارش'; }
       var ready = (typed === (state.discount.input || ''))
         ? Promise.resolve(state.discount.amount > 0)
         : applyDiscount(typed);
       ready.then(function (appliedOK) {
         if (typed && !appliedOK) {
-          place.disabled = false; place.textContent = 'ثبت سفارش';
-          state.error = state.discountMsg || 'کد تخفیف نامعتبر است.'; render(); return;
+          resetPlace();
+          state.error = state.discountMsg || 'کد تخفیف نامعتبر است.'; render(); return null;
         }
         var d = state.data;
-        return root.ShopDB.placeOrder({
+        var method = alopeykAllowed() && state.shipping === 'alopeyk' ? 'alopeyk' : 'post';
+        state.shipping = method;
+        var payload = {
           p_items: valid().map(function (l) { return { product_id: l.product_id, variant_id: l.variant_id, qty: l.qty }; }),
           p_customer: d.name, p_phone: d.phone, p_address: d.address, p_postal_code: d.postal,
           p_province: d.province, p_city: d.city, p_note: d.note || '',
           p_idempotency_key: idem(), p_terms: true,
           p_discount_code: state.discount.amount > 0 ? state.discount.code : ''
-        }).then(function (res) {
-          if (!res || !res.ok) { place.disabled = false; place.textContent = 'ثبت سفارش'; state.error = (res && res.message) || 'ثبت سفارش ناموفق بود.'; render(); return; }
-          try { root.sessionStorage.setItem('dium-order-phone', d.phone); root.sessionStorage.removeItem('dium-checkout-idem'); } catch (e2) {}
-          root.ShopCart.clear();
-          root.location.href = '/order/success?code=' + encodeURIComponent(res.public_code);
+        };
+        var sentShipping = shippingReady();
+        if (sentShipping) payload.p_shipping_method = method;
+        return root.ShopDB.placeOrder(payload).catch(function (err) {
+          if (sentShipping && method === 'post') {
+            /* Older RPC without p_shipping_method: retry once as post. */
+            var legacy = {};
+            Object.keys(payload).forEach(function (k) { if (k !== 'p_shipping_method') legacy[k] = payload[k]; });
+            return root.ShopDB.placeOrder(legacy);
+          }
+          if (sentShipping && method === 'alopeyk') {
+            state.shipping = 'post';
+            state.error = 'ارسال با الوپیک در حال حاضر در دسترس نیست؛ لطفاً دوباره با روش پست ثبت کنید.';
+            return { _rejected: true };
+          }
+          throw err;
         });
+      }).then(function (res) {
+        if (!res) return;
+        resetPlace();
+        if (res._rejected) { render(); return; }
+        if (!res.ok) {
+          if (res.reason === 'shipping_method' && state.shipping !== 'post') state.shipping = 'post';
+          state.error = res.message || 'ثبت سفارش ناموفق بود.'; render(); return;
+        }
+        var d = state.data;
+        try { root.sessionStorage.setItem('dium-order-phone', d.phone); root.sessionStorage.removeItem('dium-checkout-idem'); } catch (e2) {}
+        root.ShopCart.clear();
+        root.location.href = '/order/success?code=' + encodeURIComponent(res.public_code);
       }).catch(function () {
-        place.disabled = false; place.textContent = 'ثبت سفارش';
+        resetPlace();
         state.error = 'ثبت سفارش ناموفق بود؛ اتصال را بررسی کنید.'; render();
       });
     });

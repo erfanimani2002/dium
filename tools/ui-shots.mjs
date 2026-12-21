@@ -250,7 +250,7 @@ function storefrontFixtures() {
       { name: 'کرم پودر سبک', brand: 'گلو', variant_name: '', qty: 2, sale: 320000 }
     ]
   };
-  const settings = { post_fee: 190000, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم', hero_desktop: '', hero_mobile: '' };
+  const settings = { post_fee: 190000, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم', hero_desktop: '', hero_mobile: '', alopeyk_cities: ['تهران'] };
   return { cats, brands, products, details, cart, wishlist, summary, settings };
 }
 

@@ -33,15 +33,17 @@ var swJs = read('site/sw.js');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
 
 /* --------------------------------------------------------- static checks */
-ok('sw: cache bumped to dium-v28', /CACHE = 'dium-v28'/.test(swJs));
+ok('sw: cache bumped to dium-v29', /CACHE = 'dium-v29'/.test(swJs));
 ok('checkout.html: terms helper loads before checkout', /<script src="\/shop\/shop-terms\.js"><\/script>\s*<script src="\/shop\/shop-checkout\.js">/.test(checkoutHtml));
 
 ok('checkout js: dedicated checkout line markup, not cart lines', /class="shop-checkout-lines"/.test(checkoutJs) &&
   /class="shop-checkout-line/.test(checkoutJs) && checkoutJs.indexOf('class="shop-cart__lines"') < 0 &&
   /'<div class="shop-cart__line'/.test(checkoutJs) === false);
-ok('checkout js: inline summary wrapped, shipping paragraph has no fee', /<div class="shop-checkout__summary">' \+ summaryHtml\(\) \+ '<\/div>/.test(checkoutJs) &&
-  /<p>روش ارسال: <b>پست<\/b><\/p>/.test(checkoutJs) &&
-  checkoutJs.indexOf("روش ارسال: <b>پست</b> — هزینه") < 0);
+ok('checkout js: inline summary wrapped, shipping selector, p_shipping_method gating', /<div class="shop-checkout__summary">' \+ summaryHtml\(\) \+ '<\/div>/.test(checkoutJs) &&
+  /<fieldset class="shop-ship">/.test(checkoutJs) &&
+  /name="co-shipping"/.test(checkoutJs) &&
+  /payload\.p_shipping_method = method/.test(checkoutJs) &&
+  checkoutJs.indexOf('روش ارسال: <b>پست</b>') < 0);
 ok('checkout js: terms opener is a button, returns link stays an anchor', /<button type="button" class="shop-pay-links__btn" id="co-terms-open" data-terms-open>/.test(checkoutJs) &&
   /href="\/shipping-returns" target="_blank" rel="noopener noreferrer"/.test(checkoutJs) &&
   checkoutJs.indexOf('href="/terms"') < 0 && checkoutJs.indexOf('openModal({ trigger: btn, checkbox') >= 0);
@@ -781,10 +783,14 @@ function loadTermsModule(fetchImpl, doc) {
     step2Html.indexOf('نوع محصول را انتخاب کنید') >= 0 &&
     step2Html.indexOf('رژ لب مات') >= 0);
   ok('checkout: pre-existing banner lists blocked lines', cdoc._host.innerHTML.indexOf('برخی اقلام سبد دیگر موجود یا قابل سفارش نیستند.') >= 0);
-  ok('checkout step 2: shipping paragraph no repeated fee, summary keeps fee row',
-    step2Html.indexOf('<p>روش ارسال: <b>پست</b></p>') >= 0 &&
-    step2Html.indexOf('روش ارسال: <b>پست</b> — هزینه') < 0 &&
+  ok('checkout step 2: shipping selector defaults to post with its fee (no old paragraph)',
+    step2Html.indexOf('<fieldset class="shop-ship">') >= 0 &&
+    /id="co-ship-post" value="post" checked/.test(step2Html) &&
+    step2Html.indexOf('هزینه ارسال: ' + priceText(190000)) >= 0 &&
+    step2Html.indexOf('<p>روش ارسال:') < 0 &&
     step2Html.indexOf('هزینه ارسال (پست)') >= 0 && step2Html.indexOf(priceText(190000)) >= 0);
+  ok('checkout step 2: settings without alopeyk_cities hides Alopeyk and degrades to post',
+    step2Html.indexOf('co-ship-alopeyk') < 0 && step2Html.indexOf('الوپیک') < 0);
   ok('checkout step 2: terms button opener + returns link, no /terms anchor',
     /<div class="shop-pay-links"><button type="button" class="shop-pay-links__btn" id="co-terms-open" data-terms-open>قوانین و مقررات<\/button>[\s\S]*?<a href="\/shipping-returns" target="_blank" rel="noopener noreferrer">/.test(step2Html) &&
     step2Html.indexOf('href="/terms"') < 0 &&
