@@ -156,7 +156,7 @@ ok('bulk variant parser: missing name reports an error', !!I.parseVariantLines('
 ok('manager loads inventory.js before screens.js',
   manager.indexOf('src="inventory.js"') >= 0 && manager.indexOf('src="inventory.js"') < manager.indexOf('src="screens.js"'));
 ok('service worker shell includes inventory.js', sw.indexOf("./inventory.js") >= 0 &&
-  /CACHE = 'dium-v37'/.test(sw));
+  /CACHE = 'dium-v38'/.test(sw));
 ok('inventoryList: sticky toolbar/header + row table + save bar',
   screens.indexOf("class: 'inv-toolbar'") >= 0 && screens.indexOf("class: 'inv-thead'") >= 0 &&
   screens.indexOf("class: 'inv-table'") >= 0 && screens.indexOf("class: 'inv-row'") >= 0 &&

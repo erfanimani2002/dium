@@ -1,3 +1,36 @@
+## storefront bug-fix batch (unreleased) / 2026-12-22
+
+Frontend-only storefront fixes (`site/shop/`, `site/shop.html`; no schema, RPC or migration changes):
+
+- **Checkout review lines (#1)**: each line now shows thumb | brand/name/variant | unit price × qty |
+  line total in a 4-column grid on desktop (mobile keeps the 2-column area grid); brand is
+  rendered from the RPC payload and long names wrap without overlap from 768 to 1920.
+- **Terms row + inline link (#2, #3)**: the sentence is wrapped in `.shop-terms__text`; the
+  «قوانین و مقررات» link is a true inline control (inherit font/line-height, baseline, underline)
+  with a 44 px `::after` hit area, while the checkbox is 24×24 in a flex row with proper
+  wrapping on 360–412 px; activating the link opens the terms modal without toggling the
+  checkbox and the rest of the label still toggles it.
+- **Categories + brands reachability (#4)**: desktop (≥1024 px) uses a wrapping
+  `repeat(auto-fill, minmax(150px, 1fr))` grid on home (max 2 rows), `/shop` and `/brands`
+  instead of clipped horizontal rails; compact rails get overflow-only RTL prev/next arrows
+  (disabled at ends, hidden when nothing overflows), wheel + pointer-drag scrolling, edge
+  fades and focus scroll-into-view.
+- **Brand cards (#5)**: `.shop-brand-card` and `.shop-brand-chip` share the product-card
+  language — edge-to-edge square media stage, soft inset ground, transparent logos
+  `contain` + 12 % padding, raster photos `cover`, initial-letter fallback filling the
+  media area, name (and muted description on `/brands`) below in equal-height cards.
+- **Mobile auto-hiding header (#6)**: below 1024 px the sticky `.shop-header` slides out
+  (`translateY(-100%)` + opacity 0) on scroll down and returns on scroll up / at the top /
+  while a header control, drawer, filter sheet, terms modal, quick picker, lightbox,
+  mini-cart or search suggestions are open; pure `ShopHeaderScroll.step` helper, one passive
+  rAF scroll listener, transform/opacity only, reduced-motion instant, desktop unchanged,
+  and scroll-locked overlays keep the header pinned.
+- **QA / assets**: `tools/ui-shots.mjs storefront-bugfixes` fixture preset + probes
+  (`cats`/`brands`/`qa` params), before/after screenshots under
+  `docs/screens/bugfixes/before|after` (390/768/1024/1280/1440), new Node suites
+  `storefront-rails`, `storefront-brand-cards`, `storefront-header-autohide`; SW cache
+  `dium-v38`.
+
 ## manager fixes, native storefront pickers, gallery and fast inventory (Phases 1–4, unreleased) / 2026-12-21
 
 ### Phase 1 — checkout, price-save and stock privacy

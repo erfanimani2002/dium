@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const ROOT = path.resolve(process.cwd());
-const OUT = path.join(ROOT, 'docs', 'screens');
+const OUT = process.env.UI_SHOTS_OUT ? path.resolve(process.env.UI_SHOTS_OUT) : path.join(ROOT, 'docs', 'screens');
 fs.mkdirSync(OUT, { recursive: true });
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
@@ -287,6 +287,45 @@ function storefrontMockSource() {
     var CATS = F.cats.map(function(c){ return P(c, {image: A(c.image)}); });
     var CART = F.cart.map(function(l){ return P(l, {image: A(l.image)}); });
     var WISH = F.wishlist.map(function(l){ return P(l, {image: A(l.image)}); });
+    var Q = {};
+    try {
+      (location.search || '').replace(/^\\?/, '').split('&').forEach(function(kv){
+        if (!kv) return;
+        var parts = kv.split('=');
+        Q[decodeURIComponent(parts[0])] = decodeURIComponent(parts.slice(1).join('=') || '');
+      });
+    } catch (e0) {}
+    function qaCats(n) {
+      var out = [], names = ['آرایش چشم', 'رژ و لب', 'کرم و پودر', 'رایحه و عطر', 'مراقبت پوست', 'پاک‌کننده', 'ماسک', 'مو', 'ناخن', 'ابزار'];
+      var imgs = ['cream', 'cleanser', 'lotion', 'mask', 'oil', 'serum'];
+      for (var i = 0; i < n; i++) out.push({ id: 'cq' + i, name: names[i % names.length] + ' ' + (i + 1), slug: 'qa-cat-' + (i + 1), image: A('/tools/fixtures/shop-media/' + imgs[i % imgs.length] + '.svg'), image_kind: 'media', icon: null });
+      return out;
+    }
+    function qaBrands(n) {
+      var out = [], names = ['دیوم', 'گلو', 'نیلا', 'لومینا', 'آرتا', 'مونا', 'رزا', 'ویرا', 'سِلِن', 'نورا'];
+      var logos = ['/assets/logos/dium-tache-avatar.svg', '/tools/fixtures/shop-media/cream.svg', '/assets/logos/dium-tache-icon.svg', '/tools/fixtures/shop-media/oil.svg'];
+      for (var i = 0; i < n; i++) out.push({ id: 'bq' + i, name: names[i % names.length] + ' ' + (i + 1), slug: 'qa-brand-' + (i + 1), logo: i % 4 === 3 ? null : A(logos[i % logos.length]), description: 'معرفی کوتاه برند آزمایشی شماره ' + (i + 1) });
+      return out;
+    }
+    if (Q.cats) CATS = qaCats(Math.max(0, Number(Q.cats) || 0));
+    if (Q.brands) BRANDS = qaBrands(Math.max(0, Number(Q.brands) || 0));
+    var QA_LONG = {
+      id: 'qa-long', slug: 'qa-long',
+      name: 'کرم پودر بسیار حرفه‌ای با پوشش کامل و ماندگاری طولانی برای استفادهٔ روزانه',
+      brand: 'دیوم', price: 1234567, compare_at: null, available: true, in_stock: true,
+      image: A('/tools/fixtures/shop-media/cream.svg'),
+      short_description: 'محصول آزمایشی با نام بلند برای بررسی چیدمان.',
+      categories: [CATS[0]], discount_pct: 0
+    };
+    if (Q.qa) {
+      PRODUCTS.push(QA_LONG);
+      F.details[QA_LONG.slug] = {
+        description: QA_LONG.short_description,
+        seo_title: QA_LONG.name + ' | دیوم',
+        seo_description: QA_LONG.short_description,
+        details: {}, images: [{ path: QA_LONG.image, alt: QA_LONG.name, kind: 'image' }], variants: []
+      };
+    }
 
     function fullProduct(p){
       if (!p) return null;
@@ -397,7 +436,27 @@ function storefrontMockSource() {
       if (empty) {
         try { localStorage.removeItem('dium-shop-cart'); localStorage.removeItem('dium-shop-wishlist'); } catch (e0) {}
       }
-      if (!empty && path === '/checkout' && (location.search.indexOf('backorder=1') >= 0 || location.search.indexOf('e2e=1') >= 0)) {
+      if (!empty && path === '/checkout' && Q.qa) {
+        var qaCart = [];
+        if (Q.qa === '5') {
+          qaCart = [
+            { product_id: 'p2', variant_id: 'w1', slug: 'foundation-light', name: 'کرم پودر سبک', variant_name: '۳۰ میلی‌لیتر', price: 640000, image: A('/tools/fixtures/shop-media/cream.svg'), qty: 2 },
+            { product_id: 'p3', variant_id: null, slug: 'eyeliner-pencil', name: 'خط چشم مدادی', variant_name: '', price: 420000, image: A('/tools/fixtures/shop-media/cleanser.svg'), qty: 1 },
+            { product_id: 'p5', variant_id: null, slug: 'floral-perfume', name: 'عطر گلی روزانه', variant_name: '', price: 760000, image: A('/tools/fixtures/shop-media/oil.svg'), qty: 1 },
+            { product_id: 'p6', variant_id: null, slug: 'night-cologne', name: 'ادکلن شب', variant_name: '', price: 290000, image: A('/tools/fixtures/shop-media/mask.svg'), qty: 3 },
+            { product_id: 'p7', variant_id: null, slug: 'volumizing-mascara', name: 'ریمل حجم‌دهنده', variant_name: '', price: 720000, image: A('/tools/fixtures/shop-media/serum.svg'), qty: 1 }
+          ];
+        } else if (Q.qa === 'long') {
+          qaCart = [
+            { product_id: 'qa-long', variant_id: null, slug: 'qa-long', name: QA_LONG.name, variant_name: 'رنگ بژ روشن با بسته‌بندی ویژه و درب طلایی محدود', price: 1234567, image: QA_LONG.image, qty: 2 }
+          ];
+        } else {
+          qaCart = [
+            { product_id: 'p3', variant_id: null, slug: 'eyeliner-pencil', name: 'خط چشم مدادی', variant_name: '', price: 420000, image: A('/tools/fixtures/shop-media/cleanser.svg'), qty: 1 }
+          ];
+        }
+        localStorage.setItem('dium-shop-cart', JSON.stringify(qaCart));
+      } else if (!empty && path === '/checkout' && (location.search.indexOf('backorder=1') >= 0 || location.search.indexOf('e2e=1') >= 0)) {
         localStorage.setItem('dium-shop-cart', JSON.stringify(CART.slice(1)));
       } else if (!empty && (path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) {
         localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
@@ -658,9 +717,113 @@ PRESETS['storefront-trust'] = (function () {
   return shots;
 })();
 
+PRESETS['storefront-bugfixes'] = (function () {
+  function checkoutEval(opts) {
+    opts = opts || {};
+    return "(async function(){" +
+      "await __wait('#co-name');" +
+      "var set=function(id,v){var e=document.getElementById(id);if(e)e.value=v;};" +
+      "set('co-name','مریم احمدی');set('co-phone','09121234567');" +
+      "set('co-province','تهران');set('co-city','تهران');" +
+      "set('co-address','خیابان نمونه، پلاک ۱');set('co-postal','1234567890');" +
+      "document.getElementById('co-next').click();" +
+      "await __wait('#co-terms');" +
+      (opts.discount ? "var d=document.getElementById('co-discount');if(d){d.value='DIUM10';document.getElementById('co-discount-apply').click();await __sleep(350);}" : "") +
+      (opts.alopeyk ? "var r=document.getElementById('co-ship-alopeyk');if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));await __sleep(120);}" : "") +
+      (opts.scrollTerms ? "var t=document.querySelector('.shop-terms');if(t)t.scrollIntoView({block:'center'});await __sleep(260);" : "") +
+      "})()";
+  }
+  const termsClickEval = "(async function(){" +
+    "await __wait('#co-name');" +
+    "var set=function(id,v){var e=document.getElementById(id);if(e)e.value=v;};" +
+    "set('co-name','مریم احمدی');set('co-phone','09121234567');" +
+    "set('co-province','تهران');set('co-city','تهران');" +
+    "set('co-address','خیابان نمونه، پلاک ۱');set('co-postal','1234567890');" +
+    "document.getElementById('co-next').click();" +
+    "await __wait('#co-terms');" +
+    "var t=document.querySelector('.shop-terms');if(t)t.scrollIntoView({block:'center'});await __sleep(200);" +
+    "var cb=document.getElementById('co-terms');var link=document.getElementById('co-terms-link');var text=document.querySelector('.shop-terms__text');" +
+    "var out={initial:cb.checked};" +
+    "link.click();await __sleep(350);" +
+    "out.modalOpen=!!document.getElementById('shop-terms-modal');out.checkedAfterLink=cb.checked;" +
+    "var close=document.querySelector('[data-terms-close]');if(close)close.click();await __sleep(150);" +
+    "out.modalClosed=!document.getElementById('shop-terms-modal');" +
+    "text.click();await __sleep(150);out.checkedAfterLabel=cb.checked;" +
+    "window.__tc=out;})()";
+  const termsClickProbe = "(function(){return window.__tc||null;})()";
+  const checkoutProbe = "(()=>{var lines=Array.prototype.slice.call(document.querySelectorAll('.shop-checkout-line'));function R(e){if(!e)return null;var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),r:Math.round(r.right),b:Math.round(r.bottom)}}function O(a,b){if(!a||!b)return false;var x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return !(x.right<=y.left||y.right<=x.left||x.bottom<=y.top||y.bottom<=x.top)}var overlaps=0;lines.forEach(function(l){var kids=['.shop-checkout-line__thumb','.shop-checkout-line__body','.shop-checkout-line__total'].map(function(s){return l.querySelector(s)});for(var i=0;i<kids.length;i++)for(var j=i+1;j<kids.length;j++)if(O(kids[i],kids[j]))overlaps++;});return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,lines:lines.length,overlaps:overlaps,grid:lines[0]?getComputedStyle(lines[0]).gridTemplateColumns:null,first:lines[0]?R(lines[0]):null,thumb:lines[0]?R(lines[0].querySelector('.shop-checkout-line__thumb')):null,body:lines[0]?R(lines[0].querySelector('.shop-checkout-line__body')):null,total:lines[0]?R(lines[0].querySelector('.shop-checkout-line__total')):null,notice:!!document.querySelector('[data-backorder-notice]'),alopeyk:!!(document.getElementById('co-ship-alopeyk')&&document.getElementById('co-ship-alopeyk').checked),discount:!!document.querySelector('.shop-cart__row--discount')};})()";
+  const termsProbe = "(()=>{var lab=document.querySelector('.shop-terms');var inp=document.querySelector('#co-terms');var link=document.querySelector('.shop-terms__link');var txt=document.querySelector('.shop-terms__text');function R(e){if(!e)return null;var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top),bottom:Math.round(r.bottom)}}var cs=link?getComputedStyle(link):null;return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,label:R(lab),input:R(inp),link:R(link),text:R(txt),linkDisplay:cs?cs.display:null,linkMinHeight:cs?cs.minHeight:null,linkLineHeight:cs?cs.lineHeight:null,labelDisplay:lab?getComputedStyle(lab).display:null,labelAlign:lab?getComputedStyle(lab).alignItems:null,linkVertical:cs?cs.verticalAlign:null};})()";
+  const homeCatsProbe = "(()=>{var cats=document.querySelectorAll('#home-categories .shop-cat');var brands=document.querySelectorAll('#home-brands .shop-brand-chip');var cg=document.getElementById('home-categories');var bg=document.getElementById('home-brands');function vis(list){return Array.prototype.filter.call(list,function(e){return getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0}).length}return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,cats:cats.length,catsVisible:vis(cats),brands:brands.length,brandsVisible:vis(brands),catsGrid:cg?getComputedStyle(cg).gridTemplateColumns:null,catsOverflow:cg?cg.scrollWidth>cg.clientWidth+1:null,brandsGrid:bg?getComputedStyle(bg).gridTemplateColumns:null,brandsOverflow:bg?bg.scrollWidth>bg.clientWidth+1:null,catsMore:!!document.querySelector('#home-categories-section .shop-home-more a'),brandsMore:!!document.querySelector('#home-brands-section .shop-home-more a')};})()";
+  const shopRailProbe = "(()=>{var cats=document.querySelectorAll('#shop-categories .shop-cat');var brands=document.querySelectorAll('#shop-brands .shop-brand-chip');var cg=document.getElementById('shop-categories');var bg=document.getElementById('shop-brands');function vis(list){return Array.prototype.filter.call(list,function(e){return getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().width>0}).length}function nav(id){var n=document.querySelector('[data-rail-nav=\"'+id+'\"]');if(!n)return null;var bs=n.querySelectorAll('button');return {hidden:!!n.hidden,count:bs.length,prev:bs[0]?!!bs[0].disabled:null,next:bs[1]?!!bs[1].disabled:null}}return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,cats:cats.length,catsVisible:vis(cats),brands:brands.length,brandsVisible:vis(brands),catsOverflowX:cg?cg.scrollWidth>cg.clientWidth+1:null,brandsOverflowX:bg?bg.scrollWidth>bg.clientWidth+1:null,catsDisplay:cg?getComputedStyle(cg).display:null,brandsDisplay:bg?getComputedStyle(bg).display:null,catsNav:nav('shop-categories'),brandsNav:nav('shop-brands')};})()";
+  const brandProbe = "(()=>{var cards=Array.prototype.slice.call(document.querySelectorAll('.shop-brand-card,.shop-brand-chip'));var first=cards[0];var media=first?first.querySelector('.shop-brand-card__media,.shop-brand-chip__media'):null;var img=first?first.querySelector('img'):null;function R(e){if(!e)return null;var r=e.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)}}return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,cards:cards.length,card:R(first),media:media?R(media):null,cardPad:first?getComputedStyle(first).padding:null,imgFit:img?getComputedStyle(img).objectFit:null,imgPad:img?getComputedStyle(img).padding:null,imgClass:img?img.className:null,heights:cards.slice(0,8).map(function(c){return Math.round(c.getBoundingClientRect().height)})};})()";
+  const headerProbe = "(()=>{var h=document.getElementById('shop-header');var r=h.getBoundingClientRect();var cs=getComputedStyle(h);return {vw:innerWidth,scrollY:Math.round(scrollY),cls:h.className,transform:cs.transform,opacity:cs.opacity,top:Math.round(r.top),height:Math.round(r.height),ariaHidden:h.getAttribute('aria-hidden'),inert:h.hasAttribute('inert'),visible:cs.opacity!=='0'&&r.bottom>0};})()";
+  const scrollDown = "(async function(){await __wait('#shop-header');window.scrollTo(0,760);await __sleep(420);})()";
+  const scrollUp = "(async function(){await __wait('#shop-header');window.scrollTo(0,760);await __sleep(360);window.scrollBy(0,-90);await __sleep(360);})()";
+  const searchFocus = "(async function(){await __wait('#shop-header');window.scrollTo(0,760);await __sleep(360);var i=document.querySelector('#shop-search input[name=q]');if(i)i.focus();await __sleep(200);})()";
+  const shots = [];
+  function addCheckout(name, w, path, opts, wait) {
+    shots.push({ name: name, path: path, w: w, h: w >= 900 ? 900 : 844, viewportOnly: true, eval: checkoutEval(opts), wait: wait || '#co-terms', probe: checkoutProbe });
+  }
+  addCheckout('checkout-1024-1line-post', 1024, '/checkout?qa=1');
+  addCheckout('checkout-390-5lines-backorder', 390, '/checkout?qa=5&backorder=1');
+  addCheckout('checkout-768-5lines-backorder', 768, '/checkout?qa=5&backorder=1');
+  addCheckout('checkout-1280-5lines-backorder', 1280, '/checkout?qa=5&backorder=1');
+  addCheckout('checkout-1440-long-discount-alopeyk', 1440, '/checkout?qa=long&discount=1&ship=alopeyk', { discount: true, alopeyk: true });
+  [360, 390, 412].forEach(function (w) {
+    shots.push({ name: 'terms-' + w, path: '/checkout?qa=1', w: w, h: 844, viewportOnly: true, eval: checkoutEval({ scrollTerms: true }), wait: '#co-terms', probe: termsProbe });
+  });
+  shots.push({ name: 'terms-1280', path: '/checkout?qa=1', w: 1280, h: 900, viewportOnly: true, eval: checkoutEval({ scrollTerms: true }), wait: '#co-terms', probe: termsProbe });
+  shots.push({
+    name: 'terms-click-390', path: '/checkout?qa=1', w: 390, h: 844, viewportOnly: true, wait: '#co-terms',
+    eval: termsClickEval, probe: termsClickProbe
+  });
+  const railClickEval = "(async function(){" +
+    "await __wait('#shop-categories .shop-cat');" +
+    "var nav=document.querySelector('[data-rail-nav=\\\"shop-categories\\\"]');" +
+    "var rail=document.getElementById('shop-categories');" +
+    "var next=nav?nav.querySelector('[data-rail-scroll=\\\"next\\\"]'):null;" +
+    "var prev=nav?nav.querySelector('[data-rail-scroll=\\\"prev\\\"]'):null;" +
+    "var out={max:rail.scrollWidth-rail.clientWidth,startLeft:rail.scrollLeft,startPos:nav?prev.disabled:null};" +
+    "if(next)next.click();await __sleep(700);" +
+    "out.afterNextLeft=rail.scrollLeft;out.afterNextPrevDisabled=prev?!!prev.disabled:null;out.afterNextNextDisabled=next?!!next.disabled:null;" +
+    "var wrap=rail.parentNode;" +
+    "out.wrapClasses=wrap.className;" +
+    "if(prev)prev.click();await __sleep(700);" +
+    "out.afterPrevLeft=rail.scrollLeft;" +
+    "window.__rc=out;})()";
+  const railClickProbe = "(function(){return window.__rc||null;})()";
+  shots.push({
+    name: 'shop-rail-click-390', path: '/shop?cats=8&brands=8', w: 390, h: 844, viewportOnly: true, wait: '#shop-brands .shop-brand-chip',
+    eval: railClickEval, probe: railClickProbe
+  });
+  [3, 8, 30].forEach(function (n) {
+    shots.push({ name: 'home-' + n + '-390', path: '/?cats=' + n + '&brands=' + n, w: 390, h: 844, viewportOnly: true, wait: '#home-brands .shop-brand-chip', probe: homeCatsProbe });
+    shots.push({ name: 'home-' + n + '-1280', path: '/?cats=' + n + '&brands=' + n, w: 1280, h: 900, viewportOnly: true, wait: '#home-brands .shop-brand-chip', probe: homeCatsProbe });
+    shots.push({ name: 'shop-' + n + '-390', path: '/shop?cats=' + n + '&brands=' + n, w: 390, h: 844, viewportOnly: true, wait: '#shop-brands .shop-brand-chip', probe: shopRailProbe });
+    shots.push({ name: 'shop-' + n + '-1280', path: '/shop?cats=' + n + '&brands=' + n, w: 1280, h: 900, viewportOnly: true, wait: '#shop-brands .shop-brand-chip', probe: shopRailProbe });
+  });
+  [390, 1280].forEach(function (w) {
+    shots.push({ name: 'brands-home-' + w, path: '/?brands=8', w: w, h: w >= 900 ? 900 : 844, viewportOnly: true, wait: '#home-brands .shop-brand-chip', probe: brandProbe });
+    shots.push({ name: 'brands-page-' + w, path: '/brands?brands=8', w: w, h: w >= 900 ? 900 : 844, viewportOnly: true, wait: '.shop-brand-card', probe: brandProbe });
+  });
+  shots.push({ name: 'header-390-top', path: '/?cats=30&brands=30', w: 390, h: 844, viewportOnly: true, wait: '#shop-header', probe: headerProbe });
+  shots.push({ name: 'header-390-hidden', path: '/?cats=30&brands=30', w: 390, h: 844, viewportOnly: true, eval: scrollDown, wait: '#shop-header', probe: headerProbe });
+  shots.push({ name: 'header-390-up', path: '/?cats=30&brands=30', w: 390, h: 844, viewportOnly: true, eval: scrollUp, wait: '#shop-header', probe: headerProbe });
+  shots.push({ name: 'header-390-search', path: '/?cats=30&brands=30', w: 390, h: 844, viewportOnly: true, eval: searchFocus, wait: '#shop-header', probe: headerProbe });
+  shots.push({
+    name: 'header-390-drawer', path: '/?cats=30&brands=30', w: 390, h: 844, viewportOnly: true, wait: '#shop-header',
+    eval: "(async function(){await __wait('#shop-header');window.scrollTo(0,760);await __sleep(360);var b=document.getElementById('shop-menu-btn');if(b)b.click();await __sleep(260);})()",
+    probe: "(function(){var h=document.getElementById('shop-header');var r=h.getBoundingClientRect();var cs=getComputedStyle(h);var d=document.getElementById('shop-drawer');return {scrollY:Math.round(scrollY),cls:h.className,opacity:cs.opacity,top:Math.round(r.top),visible:cs.opacity!=='0'&&r.bottom>0,drawerOpen:!!d&&!d.hidden,htmlCls:document.documentElement.className};})()"
+  });
+  shots.push({ name: 'header-1280-top', path: '/?cats=30&brands=30', w: 1280, h: 900, viewportOnly: true, wait: '#shop-header', probe: headerProbe });
+  shots.push({ name: 'header-1280-scrolled', path: '/?cats=30&brands=30', w: 1280, h: 900, viewportOnly: true, eval: scrollDown, wait: '#shop-header', probe: headerProbe });
+  return shots;
+})();
+
 const preset = process.argv[2] || 'kit';
-const SHOTS = PRESETS[preset];
-if (!SHOTS) { console.error('unknown preset: ' + preset); process.exit(1); }
+if (!PRESETS[preset]) { console.error('unknown preset: ' + preset); process.exit(1); }
+const ONLY = process.env.UI_SHOTS_ONLY ? process.env.UI_SHOTS_ONLY.split(',') : null;
+const SHOTS = ONLY ? PRESETS[preset].filter((s) => ONLY.some((o) => s.name.indexOf(o) >= 0)) : PRESETS[preset];
 
 const server = await serve();
 const base = 'http://127.0.0.1:' + server.address().port;

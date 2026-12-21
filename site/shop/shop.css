@@ -3295,10 +3295,11 @@
     .shop-main, .shop-tabbar__lens, .shop-drawer, .shop-sheet, .shop-sheet-scrim,
     .shop-icon-btn, .shop-card, .shop-card__photo img, .shop-card__wish, .shop-card__add, .shop-skip, .shop-brand-card,
     .shop-cat, .shop-brand-chip, .shop-service, .shop-drawer__cat, .shop-drawer__cats-retry,
-    .shop-hero__slide, .shop-hero__nav, .shop-hero__dot-mark, .shop-header {
+    .shop-hero__slide, .shop-hero__nav, .shop-hero__dot-mark {
       animation: none !important;
       transition: none !important;
     }
+    .shop-header { animation: none !important; transition: none !important; }
     .shop-suggest, .shop-suggest__spinner, .shop-suggest__item, .shop-suggest__all {
       animation: none !important;
       transition: none !important;

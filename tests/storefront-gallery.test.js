@@ -266,6 +266,6 @@ ok('ui-shots: gallery preset covers 1/3/8 images at 390/1280',
   /name: 'gallery\/390-' \+ n, path: '\/product\/gallery-' \+ n/.test(shots) &&
   /name: 'gallery\/1280-' \+ n, path: '\/product\/gallery-' \+ n/.test(shots) &&
   shots.indexOf('/^gallery-') >= 0);
-ok('SW cache bumped for the gallery deploy', /CACHE = 'dium-v37'/.test(read('site/sw.js')));
+ok('SW cache bumped for the gallery deploy', /CACHE = 'dium-v38'/.test(read('site/sw.js')));
 
 console.log('\n' + passed + ' checks passed');

@@ -82,7 +82,7 @@ ok('css: desktop is never hidden by the scroll rule (rule scoped to max-width 10
   (cssFlat.match(/\.shop-header\.is-hidden/g) || []).length === 1 &&
   cssFlat.indexOf('.shop-header.is-hidden') > cssFlat.indexOf('@media (max-width: 1023px)'));
 ok('css: reduced motion disables the header transition (instant hide/show)',
-  /prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.shop-hero__dot-mark,\s*\.shop-header\s*\{\s*animation:\s*none !important;\s*transition:\s*none !important;/.test(cssFlat));
+  /prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.shop-header\s*\{\s*animation:\s*none !important;\s*transition:\s*none !important;\s*\}/.test(cssFlat));
 ok('css: scroll-locked overlays keep the header pinned even when sticky breaks',
   /html\.shop-drawer-open \.shop-header,\s*html\.shop-quick-open \.shop-header,\s*html\.shop-terms-open \.shop-header\s*\{\s*position:\s*fixed;\s*inset-inline:\s*0;\s*inset-block-start:\s*0;\s*\}/.test(cssFlat));
 ok('css: tab bar rules are untouched by the header hide', !/shop-tabbar[^}]*is-hidden/.test(cssFlat));
