@@ -331,6 +331,15 @@ function storefrontMockSource() {
       storefront_search: search,
       storefront_search_suggest: suggest,
       storefront_product: function(p){
+        if (p && /^gallery-\\d+$/.test(p.p_slug)) {
+          var count = Number(p.p_slug.slice(8));
+          var names = ['serum', 'cream', 'oil', 'mask', 'cleanser', 'lotion'];
+          var imgs = [];
+          for (var i = 0; i < count; i++) {
+            imgs.push({ path: A('/tools/fixtures/shop-media/' + names[i % names.length] + '.svg'), alt: 'تصویر ' + (i + 1), kind: 'image' });
+          }
+          return { id: 'g' + count, slug: p.p_slug, name: 'محصول گالری ' + count, brand: 'دیوم', price: 640000, compare_at: null, available: true, in_stock: true, image: imgs[0].path, short_description: 'گالری آزمایشی محصول.', categories: [CATS[2]], images: imgs, variants: [] };
+        }
         if (p && p.p_slug === 'many-variants') {
           var img = A('/tools/fixtures/shop-media/cream.svg');
           var many = { id: 'p44', slug: 'many-variants', name: 'کرم پودر حرفه‌ای', brand: 'دیوم', price: 640000, compare_at: null, available: true, in_stock: true, image: img, short_description: 'کرم پودر با ۴۴ سایز برای انتخاب سریع.', categories: [CATS[2]], images: [{ path: img, alt: 'کرم پودر حرفه‌ای', kind: 'image' }], variants: [] };
@@ -427,6 +436,16 @@ function storefrontPreset(prefix, viewportOnly) {
   }
   return shots;
 }
+
+PRESETS['storefront-gallery'] = (function () {
+  const probe = "(()=>{var de=document.documentElement;var main=document.getElementById('shop-gallery-main');var img=main?main.querySelector('img'):null;var navs=document.querySelectorAll('.shop-gallery__nav');var thumbs=document.querySelectorAll('.shop-gallery__thumb');var count=document.getElementById('shop-gallery-count');var cs=main?getComputedStyle(main):null;var r=main?main.getBoundingClientRect():null;var first=img?getComputedStyle(img):null;return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,hasMain:!!main,img:!!img,aspect:cs?cs.aspectRatio:null,fit:first?first.objectFit:null,width:r?Math.round(r.width):0,height:r?Math.round(r.height):0,navs:navs.length,thumbs:thumbs.length,active:document.querySelectorAll('.shop-gallery__thumb.is-active').length,count:count?count.textContent:null,firstPriority:img?img.getAttribute('fetchpriority'):null};})()";
+  const shots = [];
+  [1, 3, 8].forEach(function (n) {
+    shots.push({ name: 'gallery/390-' + n, path: '/product/gallery-' + n, w: 390, h: 844, viewportOnly: true, wait: '#shop-gallery-main img', probe: probe });
+    shots.push({ name: 'gallery/1280-' + n, path: '/product/gallery-' + n, w: 1280, h: 800, viewportOnly: true, wait: '#shop-gallery-main img', probe: probe });
+  });
+  return shots;
+})();
 
 PRESETS['storefront-variants'] = (function () {
   const probe = "(()=>{var de=document.documentElement;var s=document.querySelector('#pdp-variants select');var l=document.querySelector('#pdp-variants label');var o=s?s.options:[];var r=s?s.getBoundingClientRect():null;return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,hasSelect:!!s,tag:s?s.tagName:null,label:l?l.textContent:null,aria:s?s.getAttribute('aria-label'):null,dir:s?s.getAttribute('dir'):null,height:r?Math.round(r.height):0,width:r?Math.round(r.width):0,options:o.length,placeholder:o.length?o[0].textContent:null,placeholderDisabled:o.length?o[0].disabled:false,unavailable:s?s.querySelectorAll('option[disabled]').length:0,unavailableText:s&&s.querySelector('option[disabled]:not([value=\"\"])')?s.querySelector('option[disabled]:not([value=\"\"])').textContent:null};})()";

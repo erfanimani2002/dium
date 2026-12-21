@@ -2042,23 +2042,76 @@
  .shop-pdp__actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
   .shop-pdp__desc { border-block-start: 1px solid var(--line); padding-block-start: var(--s-4); color: var(--text-muted); line-height: var(--lh-body); }
 
-  .shop-gallery { display: grid; gap: var(--s-3); }
+  .shop-gallery { display: grid; gap: var(--s-3); min-inline-size: 0; }
   .shop-gallery__main {
     position: relative;
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 4 / 5;
     border: 1px solid var(--line);
     border-radius: var(--r-card);
     overflow: hidden;
-    background: var(--shop-surface-inset);
+    background: radial-gradient(circle at 50% 32%,
+      color-mix(in srgb, var(--surface) 72%, transparent) 0%,
+      var(--shop-surface-inset) 72%);
   }
-  .shop-gallery__main img, .shop-gallery__main video { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+  .shop-gallery__main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .shop-gallery__media { inline-size: 100%; block-size: 100%; }
+  .shop-gallery__media img, .shop-gallery__media video {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .shop-gallery__media img { cursor: zoom-in; }
   .shop-gallery__main--empty { background: var(--shop-surface-inset); }
+  .shop-gallery__nav {
+    position: absolute;
+    inset-block-start: 50%;
+    z-index: 2;
+    transform: translateY(-50%);
+    inline-size: 44px;
+    block-size: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color var(--dur) var(--ease), opacity var(--dur) var(--ease);
+  }
+  .shop-gallery__nav--prev { inset-inline-start: var(--s-2); }
+  .shop-gallery__nav--next { inset-inline-end: var(--s-2); }
+  .shop-gallery__nav:hover:not(:disabled) { background: var(--surface); }
+  .shop-gallery__nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .shop-gallery__nav:disabled { opacity: .38; cursor: not-allowed; }
+  .shop-gallery__count {
+    position: absolute;
+    inset-block-end: var(--s-2);
+    inset-inline-start: var(--s-2);
+    z-index: 2;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-full);
+    background: color-mix(in srgb, var(--surface) 84%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    color: var(--text);
+    font-size: var(--fs-caption);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
   .shop-gallery__thumbs {
     display: flex;
     gap: var(--s-2);
     overflow-x: auto;
+    padding-block-end: 2px;
     scrollbar-width: none;
     scroll-snap-type: inline mandatory;
+    scroll-behavior: smooth;
   }
   .shop-gallery__thumbs::-webkit-scrollbar { display: none; }
   .shop-gallery__thumb {
@@ -2071,14 +2124,15 @@
     background: var(--surface);
     overflow: hidden;
     cursor: pointer;
-    scroll-snap-align: start;
+    scroll-snap-align: center;
+    transition: border-color var(--dur) var(--ease);
   }
   .shop-gallery__thumb img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
   .shop-gallery__thumb.is-active { border-color: var(--accent); }
   .shop-gallery__play { display: grid; place-items: center; block-size: 100%; color: var(--text); }
-  .shop-gallery__dots { display: flex; justify-content: center; gap: 6px; }
-  .shop-gallery__dot { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--line-strong); border: 0; padding: 0; }
-  .shop-gallery__dot.is-active { background: var(--accent-text); inline-size: 18px; border-radius: var(--r-full); }
+  @media (min-width: 900px) {
+    .shop-gallery__main { aspect-ratio: 1 / 1; }
+  }
 
   .shop-lightbox {
     position: fixed;

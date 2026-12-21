@@ -69,7 +69,7 @@
         '<button type="button" class="btn btn--primary" id="pdp-sticky-add">افزودن به سبد</button>' +
       '</div>';
 
-    root.ShopUI.gallery(p, $('#pdp-gallery'));
+    var gallery = root.ShopUI.gallery(p, $('#pdp-gallery'));
     $('#pdp-details').innerHTML = root.ShopUI.details(p.details);
 
     var selected = null;
@@ -103,6 +103,7 @@
 
     root.ShopUI.variants(p, $('#pdp-variants'), function (v) {
       selected = v;
+      if (v && v.swatch_image && gallery && gallery.showImage) gallery.showImage(v.swatch_image);
       if (qty > maxQty()) setQty(maxQty());
       paintPrice();
     });
