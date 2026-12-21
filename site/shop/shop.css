@@ -2609,22 +2609,51 @@
     background: color-mix(in srgb, var(--success) 16%, transparent);
     color: var(--success-text);
   }
-  .shop-terms { align-items: flex-start; }
+  .shop-terms {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-2);
+    min-height: 0;
+    padding-block: 10px;
+  }
+  .shop-terms input[type="checkbox"] {
+    flex: none;
+    inline-size: 24px;
+    block-size: 24px;
+    margin: 0;
+    margin-block-start: 1px;
+    accent-color: var(--accent-strong);
+    cursor: pointer;
+  }
+  .shop-terms__text {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+  }
   .shop-terms a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
   .shop-terms__link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 2px;
+    position: relative;
+    display: inline;
+    padding: 0;
+    margin: 0;
     border: 0;
     background: transparent;
     color: var(--accent-text);
     font: inherit;
     font-weight: 700;
+    line-height: inherit;
+    vertical-align: baseline;
     text-decoration: underline;
     text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
     cursor: pointer;
+  }
+  .shop-terms__link::after {
+    content: "";
+    position: absolute;
+    inset: -11px -6px;
+    border-radius: 6px;
   }
   .shop-terms__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   .shop-pay-links {

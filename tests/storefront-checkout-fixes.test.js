@@ -94,7 +94,12 @@ ok('css: terms modal sheet <720px, centered dialog ≥720px + scroll lock', /htm
   /\.shop-prose\.shop-terms-modal__body\s*\{[\s\S]*?overflow:\s*auto;/.test(cssFlat) &&
   /@media \(min-width: 720px\)\s*\{\s*\.shop-terms-modal\s*\{\s*align-items:\s*center;/.test(cssFlat) &&
   /\.shop-pay-links__btn\s*\{[\s\S]*?min-height:\s*44px;/.test(cssFlat) &&
-  /\.shop-terms__link\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?min-height:\s*44px;[\s\S]*?border:\s*0;/.test(cssFlat) &&
+  /\.shop-terms\s*\{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*flex-start;[\s\S]*?padding-block:\s*10px;/.test(cssFlat) &&
+  /\.shop-terms input\[type="checkbox"\]\s*\{[\s\S]*?inline-size:\s*24px;[\s\S]*?block-size:\s*24px;/.test(cssFlat) &&
+  /\.shop-terms__text\s*\{[\s\S]*?min-inline-size:\s*0;[\s\S]*?overflow-wrap:\s*anywhere;[\s\S]*?line-height:\s*1\.7;/.test(cssFlat) &&
+  /\.shop-terms__link\s*\{[\s\S]*?display:\s*inline;[\s\S]*?vertical-align:\s*baseline;[\s\S]*?text-decoration:\s*underline;/.test(cssFlat) &&
+  /\.shop-terms__link\s*\{[^}]*min-height:\s*44px/.test(cssFlat) === false &&
+  /\.shop-terms__link::after\s*\{[^}]*position:\s*absolute;[\s\S]*?inset:\s*-11px -6px;/.test(cssFlat) &&
   /\.shop-terms__link:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/.test(cssFlat));
 
 /* ------------------------------------------- ShopCart.changeVariant pure */
@@ -807,7 +812,7 @@ function loadTermsModule(fetchImpl, doc) {
   ok('checkout step 2: settings without alopeyk_cities hides Alopeyk and degrades to post',
     step2Html.indexOf('co-ship-alopeyk') < 0 && step2Html.indexOf('الوپیک') < 0);
   ok('checkout step 2: terms is an interactive button inside the checkbox label (no /terms anchor)',
-    /<label class="checkbox shop-terms"><input type="checkbox" id="co-terms">\s*<button type="button" class="shop-terms__link" id="co-terms-link" data-terms-open>قوانین و شرایط خرید<\/button>\s*را می‌پذیرم[\s\S]*?<\/label>/.test(step2Html) &&
+    /<label class="checkbox shop-terms"><input type="checkbox" id="co-terms">\s*<span class="shop-terms__text"><button type="button" class="shop-terms__link" id="co-terms-link" data-terms-open>قوانین و شرایط خرید<\/button>\s*را می‌پذیرم[\s\S]*?<\/span><\/label>/.test(step2Html) &&
     /<div class="shop-pay-links"><button type="button" class="shop-pay-links__btn" id="co-terms-open" data-terms-open>قوانین و مقررات<\/button>[\s\S]*?<a href="\/shipping-returns" target="_blank" rel="noopener noreferrer">/.test(step2Html) &&
     step2Html.indexOf('href="/terms"') < 0 &&
     step2Html.indexOf('id="co-terms"') >= 0 && step2Html.indexOf('id="co-place"') >= 0 && step2Html.indexOf('id="co-back"') >= 0);

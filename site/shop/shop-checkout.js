@@ -274,8 +274,8 @@
     return '<section class="shop-form card"><h2>۲. بررسی و تأیید سفارش</h2>' +
       shipHtml() + itemsHtml() + '<div class="shop-checkout__summary">' + summaryHtml() + '</div>' + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> ' +
-        '<button type="button" class="shop-terms__link" id="co-terms-link" data-terms-open>قوانین و شرایط خرید</button>' +
-        ' را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
+        '<span class="shop-terms__text"><button type="button" class="shop-terms__link" id="co-terms-link" data-terms-open>قوانین و شرایط خرید</button>' +
+        ' را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</span></label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-backorder-slot" id="co-backorder" aria-live="polite">' + backorderHtml() + '</div>' +
       '<div class="shop-form__actions">' + errorHtml() +
