@@ -17,10 +17,17 @@
     host.innerHTML = '<header class="shop-page-head shop-page-head--catalog"><div>' +
       '<span class="shop-eyebrow">DIUM · COSMETICS</span><h1>برندها</h1></div></header>' +
       '<div class="shop-brand-grid">' + list.map(function (b) {
+      var photo = root.ShopUI.logoIsPhoto(b.logo);
       return '<a class="shop-brand-card" href="/brand/' + encodeURIComponent(b.slug) + '">' +
-        (b.logo ? '<img src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name) + '" width="88" height="88" loading="lazy">' : '<span class="shop-brand-card__mark" aria-hidden="true">' + esc(String(b.name || '?').trim().charAt(0)) + '</span>') +
-        '<b>' + esc(b.name) + '</b>' +
-        (b.description ? '<span>' + esc(b.description) + '</span>' : '') +
+        '<span class="shop-brand-card__media">' +
+          (b.logo
+            ? '<img class="shop-brand-card__logo' + (photo ? ' shop-brand-card__logo--cover' : '') + '" src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="" width="160" height="160" loading="lazy">'
+            : '<span class="shop-brand-card__mark" aria-hidden="true">' + esc(String(b.name || '?').trim().charAt(0)) + '</span>') +
+        '</span>' +
+        '<span class="shop-brand-card__body">' +
+          '<b class="shop-brand-card__name">' + esc(b.name) + '</b>' +
+          (b.description ? '<span class="shop-brand-card__desc">' + esc(b.description) + '</span>' : '') +
+        '</span>' +
       '</a>';
     }).join('') + '</div>';
     root.ShopUI.setMeta({ title: 'برندها | دیوم', canonical: root.location.origin + '/brands' });

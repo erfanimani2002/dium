@@ -135,15 +135,19 @@
       '</span></a>';
   }
 
+  function logoIsPhoto(path) {
+    return /\.(jpe?g|gif)(\?|#|$)/i.test(String(path || ''));
+  }
+
   function brandChip(b) {
+    var photo = logoIsPhoto(b && b.logo);
     var logo = b && b.logo
-      ? '<img class="shop-brand-chip__logo" src="' + esc(media(b.logo)) + '" alt="" width="80" height="80" loading="lazy">'
+      ? '<img class="shop-brand-chip__logo' + (photo ? ' shop-brand-chip__logo--cover' : '') + '" src="' + esc(media(b.logo)) + '" alt="" width="160" height="160" loading="lazy">'
       : '<span class="shop-brand-chip__mark" aria-hidden="true">' + esc(String((b && b.name) || '?').trim().charAt(0)) + '</span>';
     return '<a class="shop-brand-chip" href="/brand/' + encodeURIComponent((b && b.slug) || '') + '">' +
       '<span class="shop-brand-chip__media">' + logo + '</span>' +
       '<span class="shop-brand-chip__body">' +
         '<span class="shop-brand-chip__name">' + esc((b && b.name) || '') + '</span>' +
-        '<span class="shop-brand-chip__more">مشاهده' + icon('chevron-start') + '</span>' +
       '</span></a>';
   }
 
@@ -633,7 +637,7 @@
   root.ShopUI = {
     esc: esc, price: price, fa: fa, discountPct: discountPct,
     card: card, grid: grid, empty: empty, error: error, skeleton: skeleton,
-    categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip,
+    categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip, logoIsPhoto: logoIsPhoto,
     gallery: gallery, variants: variants, variantLabel: variantLabel,
     variantOptions: variantOptions, openVariantPicker: openVariantPicker,
     closeVariantPicker: closeVariantPicker, details: details, toast: toast, share: share,
