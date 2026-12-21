@@ -322,7 +322,11 @@ function storefrontMockSource() {
       { id: 'h2', desktop: A('/tools/fixtures/shop-media/oil.svg'), mobile: A('/tools/fixtures/shop-media/oil.svg'), cta_label: 'دیدن برندها', cta_href: '/brands' }
     ];
     var RPC = {
-      storefront_home: function(){ return {categories: CATS, brands: BRANDS, products: search({p_limit: 8}).items, hero_interval: 5, hero_slides: HERO_SLIDES}; },
+      storefront_home: function(){
+        var all = search({p_limit: 60}).items;
+        var disc = all.filter(function(p){ return Number(p.compare_at) > Number(p.price); });
+        return {categories: CATS, brands: BRANDS, products: all.slice(0, 16), discounted: disc.slice(0, 12), newest: all.slice(0, 12), hero_interval: 5, hero_slides: HERO_SLIDES};
+      },
       storefront_catalog: function(){ var s = search({p_limit: 60}); return s.items; },
       storefront_search: search,
       storefront_search_suggest: suggest,
@@ -451,6 +455,16 @@ PRESETS['storefront-search'] = [
     eval: "(function f(){var i=document.querySelector('#shop-search input[name=q]');if(!i||!window.ShopSearch){setTimeout(f,100);return;}i.focus();i.value='zzzz';i.dispatchEvent(new Event('input',{bubbles:true}));})()",
     wait: '#shop-suggest:not([hidden]) .shop-suggest__empty' }
 ];
+
+PRESETS['storefront-home'] = (function () {
+  const probe = "(()=>{var de=document.documentElement;var secs=['home-delivery','shop-hero','home-brands-section','home-discounted-section','home-categories-section','home-new-section','home-all-section'];var r=document.getElementById('home-new');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,scrollW:de.scrollWidth,sections:secs.map(function(id){var e=document.getElementById(id);return e?{id:id,hidden:e.hidden}:null;}),brands:document.querySelectorAll('#home-brands .shop-brand-chip').length,cats:document.querySelectorAll('#home-categories .shop-cat').length,disc:document.querySelectorAll('#home-discounted .shop-card:not(.shop-card--skeleton)').length,newest:document.querySelectorAll('#home-new .shop-card:not(.shop-card--skeleton)').length,all:document.querySelectorAll('#home-grid .shop-card:not(.shop-card--skeleton)').length,row:r?{sw:r.scrollWidth,cw:r.clientWidth}:null,gridCols:getComputedStyle(document.getElementById('home-grid')).gridTemplateColumns};})()";
+  return [390, 768, 1280].map(function (w) {
+    return {
+      name: 'home/' + w + '-home', path: '/', w: w, h: w >= 1024 ? 900 : 844,
+      viewportOnly: false, wait: '#home-grid .shop-card:not(.shop-card--skeleton)', probe: probe
+    };
+  });
+})();
 
 PRESETS['storefront-phantom'] = (function () {
   const fill = "(function f(){var n=document.getElementById('co-name');if(!n){setTimeout(f,100);return;}" +

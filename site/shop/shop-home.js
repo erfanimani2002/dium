@@ -309,24 +309,123 @@
     return true;
   }
 
-  function renderCategories(cats) {
-    var host = $('#home-categories');
-    if (!host) return;
-    host.innerHTML = cats && cats.length
-      ? cats.map(function (c) { return root.ShopUI.categoryCard(c); }).join('')
-      : '<div class="shop-empty">دسته‌بندی‌ای ثبت نشده است.</div>';
+  var SECTION_ORDER = [
+    'home-delivery', 'shop-hero', 'home-brands-section', 'home-discounted-section',
+    'home-categories-section', 'home-new-section', 'home-all-section', 'home-faq'
+  ];
+  var SECTION_LIMITS = { brands: 8, categories: 6, discounted: 12, newest: 12, all: 16 };
+
+  function cleanList(value) {
+    return Array.isArray(value) ? value.filter(function (x) { return x && typeof x === 'object'; }) : [];
   }
 
-  function renderBrands(brands) {
+  /* Pure section planner: slices the single storefront_home() payload and
+     decides which sections have content. Works with the pre-019 payload too
+     (missing discounted/newest fall back to the products list). */
+  function buildSections(home) {
+    home = home || {};
+    var brands = cleanList(home.brands);
+    var categories = cleanList(home.categories);
+    var all = cleanList(home.products);
+    var discountedRaw = Array.isArray(home.discounted)
+      ? cleanList(home.discounted)
+      : all.filter(function (p) { return Number(p.compare_at) > Number(p.price); });
+    var newestRaw = Array.isArray(home.newest) ? cleanList(home.newest) : all.slice();
+    var discounted = discountedRaw.slice(0, SECTION_LIMITS.discounted);
+    var newest = newestRaw.slice(0, SECTION_LIMITS.newest);
+    var allList = all.slice(0, SECTION_LIMITS.all);
+    var brandList = brands.slice(0, SECTION_LIMITS.brands);
+    var categoryList = categories.slice(0, SECTION_LIMITS.categories);
+    return {
+      brands: brandList, brandsVisible: brandList.length > 0,
+      discounted: discounted, discountedVisible: discounted.length > 0,
+      categories: categoryList, categoriesVisible: categoryList.length > 0,
+      newest: newest, newestVisible: newest.length > 0,
+      all: allList, allVisible: allList.length > 0
+    };
+  }
+
+  function scrollDelta(direction, step, rtl) {
+    var amount = Math.max(1, Math.round(Number(step) || 0));
+    if (direction === 'prev') return rtl ? amount : -amount;
+    return rtl ? -amount : amount;
+  }
+
+  function rowStep(row) {
+    var card = row && row.querySelector ? row.querySelector('.shop-card') : null;
+    var w = card && card.getBoundingClientRect ? card.getBoundingClientRect().width : 0;
+    var gap = 12;
+    try {
+      var cs = root.getComputedStyle ? root.getComputedStyle(row) : null;
+      if (cs) gap = parseFloat(cs.columnGap || cs.gap) || gap;
+    } catch (e) { /* keep default */ }
+    return (w || 220) + gap;
+  }
+
+  function wireRowScrolling() {
+    if (!doc.querySelectorAll) return;
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-home-scroll]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-home-target');
+        var row = target && doc.getElementById ? doc.getElementById(target) : null;
+        if (!row || !row.scrollBy) return;
+        var dir = btn.getAttribute('data-home-scroll');
+        var reduced = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        var rtl = true;
+        try {
+          rtl = !doc.documentElement || doc.documentElement.dir !== 'ltr';
+        } catch (e) { rtl = true; }
+        var delta = scrollDelta(dir, rowStep(row), rtl);
+        try {
+          row.scrollBy({ left: delta, behavior: reduced ? 'auto' : 'smooth' });
+        } catch (e) {
+          row.scrollLeft += delta;
+        }
+      });
+    });
+  }
+
+  function setSection(id, visible) {
+    var el = doc.getElementById ? doc.getElementById(id) : $(id);
+    if (el) el.hidden = !visible;
+  }
+
+  function paintBrands(items, visible) {
     var host = $('#home-brands');
+    setSection('home-brands-section', visible);
     if (!host) return;
-    host.innerHTML = brands && brands.length
-      ? brands.map(function (b) { return root.ShopUI.brandChip(b); }).join('')
-      : '<div class="shop-empty">برندی ثبت نشده است.</div>';
+    if (!visible) { host.innerHTML = ''; return; }
+    host.innerHTML = items.map(function (b) { return root.ShopUI.brandChip(b); }).join('');
   }
 
-  function renderProducts(items) {
-    root.ShopUI.grid(items || [], $('#home-grid'));
+  function paintCategories(items, visible) {
+    var host = $('#home-categories');
+    setSection('home-categories-section', visible);
+    if (!host) return;
+    if (!visible) { host.innerHTML = ''; return; }
+    host.innerHTML = items.map(function (c) { return root.ShopUI.categoryCard(c); }).join('');
+  }
+
+  function paintRow(sectionId, hostId, items, visible) {
+    var host = doc.getElementById ? doc.getElementById(hostId) : $('#' + hostId);
+    setSection(sectionId, visible);
+    if (!host) return;
+    if (!visible) { host.innerHTML = ''; return; }
+    host.innerHTML = items.map(function (it) { return root.ShopUI.card(it); }).join('');
+  }
+
+  function paintAll(items, visible) {
+    var host = $('#home-grid');
+    setSection('home-all-section', visible);
+    if (!host) return;
+    if (!visible) { host.innerHTML = ''; return; }
+    root.ShopUI.grid(items, host);
+  }
+
+  function hideLoadingSections() {
+    ['home-brands-section', 'home-discounted-section', 'home-categories-section', 'home-new-section']
+      .forEach(function (id) { setSection(id, false); });
+    setSection('home-all-section', true);
   }
 
   function boot() {
@@ -352,22 +451,26 @@
       }
     });
 
-    root.ShopUI.skeleton($('#home-grid'), 4);
+    wireRowScrolling();
     root.ShopDB.home().then(function (home) {
-      renderCategories((home && home.categories) || []);
-      renderBrands((home && home.brands) || []);
-      var slides = home && home.hero_slides;
+      home = home || {};
+      var sections = buildSections(home);
+      paintBrands(sections.brands, sections.brandsVisible);
+      paintRow('home-discounted-section', 'home-discounted', sections.discounted, sections.discountedVisible);
+      paintCategories(sections.categories, sections.categoriesVisible);
+      paintRow('home-new-section', 'home-new', sections.newest, sections.newestVisible);
+      paintAll(sections.all, sections.allVisible);
+      if (root.ShopWishlist) root.ShopWishlist.paint();
+
+      var slides = home.hero_slides;
       if (Array.isArray(slides)) {
-        root.ShopHome.mount(slides, home && home.hero_interval);
+        root.ShopHome.mount(slides, home.hero_interval);
       } else {
         /* pre-migration fallback: the single legacy hero image settings */
         root.ShopDB.settings().then(applyHero).catch(function (e) { console.error(e); });
       }
-    }).catch(function (e) { console.error(e); });
-
-    root.ShopDB.search({ p_sort: 'newest', p_limit: 8 }).then(function (r) {
-      renderProducts((r && r.items) || []);
     }).catch(function (e) {
+      hideLoadingSections();
       root.ShopUI.error($('#home-grid'), 'دریافت محصولات ناموفق بود. اتصال را بررسی کنید.');
       console.error(e);
     });
@@ -385,6 +488,10 @@
     stepIndex: stepIndex,
     swipeStep: swipeStep,
     shouldAutoplay: shouldAutoplay,
+    SECTION_ORDER: SECTION_ORDER,
+    SECTION_LIMITS: SECTION_LIMITS,
+    buildSections: buildSections,
+    scrollDelta: scrollDelta,
     mount: mountHero
   };
 

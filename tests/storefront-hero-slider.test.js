@@ -65,7 +65,7 @@ ok('admin: interval field saves storefront_hero_interval', screensJs.indexOf("DB
 ok('admin: legacy hero settings save removed from settings screen', screensJs.indexOf("DB.setSetting('storefront_hero_desktop'") < 0 &&
   screensJs.indexOf("DB.setSetting('storefront_hero_mobile'") < 0);
 
-ok('sw: cache bumped to dium-v30', /CACHE = 'dium-v30'/.test(swJs));
+ok('sw: cache bumped to dium-v31', /CACHE = 'dium-v31'/.test(swJs));
 
 ok('migration: table, policy, grants, seed', /create table if not exists public\.storefront_hero_slides/.test(migration) &&
   /enable row level security/.test(migration) && /grant select on public\.storefront_hero_slides to authenticated/.test(migration) &&

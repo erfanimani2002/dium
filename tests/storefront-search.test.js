@@ -67,7 +67,7 @@ ok('css: reduced motion disables suggestion animation', /\.shop-suggest,\s*\.sho
 ok('css: forced colors + print gate', /\.shop-suggest\s*\{\s*border:\s*1px solid CanvasText/.test(shopCss) &&
   /\.shop-suggest\s*\{\s*display:\s*none\s*!important/.test(shopCss));
 
-ok('sw: cache bumped to dium-v30', /CACHE = 'dium-v30'/.test(swJs));
+ok('sw: cache bumped to dium-v31', /CACHE = 'dium-v31'/.test(swJs));
 
 ok('migration: helpers + suggest RPC + full search redefinition', ['search_fold(', 'search_tokens(',
   'search_levenshtein(', 'search_tokens_match(', 'storefront_search_suggest(',

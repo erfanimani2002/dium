@@ -68,7 +68,7 @@ ok('js: line markup wraps qty + total in .shop-cart__foot', /'<div class="shop-c
 ok('js: cart actions preserved (qty/remove/clear/checkout)', ['data-cart-minus', 'data-cart-plus', 'data-cart-remove', 'cart-clear', 'cart-checkout', 'setQty', 'remove(', 'clear(', "'/checkout'"]
   .every(function (s) { return cartPageJs.indexOf(s) >= 0; }));
 
-ok('sw: cache bumped to dium-v30', /CACHE = 'dium-v30'/.test(swJs));
+ok('sw: cache bumped to dium-v31', /CACHE = 'dium-v31'/.test(swJs));
 ok('ui-shots: cart preset covers 320-1280 + tall 390', /PRESETS\['storefront-cart'\]/.test(shotsJs) &&
   /\[320, 360, 390, 430, 600, 768, 900, 1024, 1280\]/.test(shotsJs) && /390-cart-full/.test(shotsJs));
 

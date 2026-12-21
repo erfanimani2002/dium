@@ -124,6 +124,11 @@
 </aside>
 
 <main class="shop-main shop-container" id="shop-main">
+  <section class="shop-delivery-strip" id="home-delivery" aria-label="ارسال و تحویل">
+    <span class="shop-delivery-strip__icon icon-slot" data-shop-icon="truck" aria-hidden="true"></span>
+    <span class="shop-delivery-strip__text">ارسال فوری تهران، پست دیگر شهرها</span>
+  </section>
+
   <section class="shop-hero is-fallback" id="shop-hero" role="region" aria-roledescription="carousel" aria-label="دیوم">
     <div class="shop-hero__slides" id="shop-hero-slides">
       <div class="shop-hero__slide is-active" data-hero-slide role="group" aria-roledescription="slide" aria-label="اسلاید ۱">
@@ -145,44 +150,89 @@
     <div class="shop-hero__dots" id="shop-hero-dots" role="group" aria-label="انتخاب اسلاید" hidden></div>
   </section>
 
-  <section class="shop-services" aria-label="دسترسی سریع">
-    <a class="shop-service" href="/brands">
-      <span class="shop-service__icon icon-slot" data-shop-icon="tag" aria-hidden="true"></span>
-      <span><b>برندها</b><small>همهٔ برندها</small></span>
-    </a>
-    <a class="shop-service" href="/shop#shop-categories">
-      <span class="shop-service__icon icon-slot" data-shop-icon="grid" aria-hidden="true"></span>
-      <span><b>دسته‌بندی‌ها</b><small>خرید بر اساس دسته</small></span>
-    </a>
-    <a class="shop-service" href="/track">
-      <span class="shop-service__icon icon-slot" data-shop-icon="receipt" aria-hidden="true"></span>
-      <span><b>پیگیری سفارش</b><small>وضعیت سفارش</small></span>
-    </a>
-  </section>
-
   <div id="home-root">
-    <section class="shop-section" aria-labelledby="home-categories-title">
-      <div class="shop-section__head">
-        <h2 class="shop-section__title" id="home-categories-title" data-i18n="categories">دسته‌بندی‌ها</h2>
-        <a class="shop-section__link" href="/shop">همهٔ محصولات</a>
-      </div>
-      <div class="shop-cats" id="home-categories"><div class="shop-empty">در حال بارگذاری…</div></div>
-    </section>
-
-    <section class="shop-section" aria-labelledby="home-brands-title">
+    <section class="shop-section shop-home-section" id="home-brands-section" aria-labelledby="home-brands-title">
       <div class="shop-section__head">
         <h2 class="shop-section__title" id="home-brands-title" data-i18n="brands">برندها</h2>
-        <a class="shop-section__link" href="/brands">همهٔ برندها</a>
       </div>
-      <div class="shop-brands" id="home-brands"><div class="shop-empty">در حال بارگذاری…</div></div>
+      <div class="shop-home-brands" id="home-brands">
+        <div class="shop-home-skel shop-home-skel--brand" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+        <div class="shop-home-skel shop-home-skel--brand" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+        <div class="shop-home-skel shop-home-skel--brand" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+        <div class="shop-home-skel shop-home-skel--brand" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+      </div>
+      <div class="shop-home-more"><a class="btn btn--secondary shop-home-more__btn" href="/brands">مشاهده برندها</a></div>
     </section>
 
-    <section class="shop-section" aria-labelledby="home-new-title">
+    <section class="shop-section shop-home-section" id="home-discounted-section" aria-labelledby="home-discounted-title">
       <div class="shop-section__head">
-        <h2 class="shop-section__title" id="home-new-title">جدیدترین محصولات</h2>
-        <a class="shop-section__link" href="/shop">همهٔ محصولات</a>
+        <h2 class="shop-section__title" id="home-discounted-title">تخفیف‌ها</h2>
+        <div class="shop-home-row__nav" aria-label="پیمایش تخفیف‌ها">
+          <button type="button" class="shop-home-row__btn" data-home-scroll="prev" data-home-target="home-discounted" aria-label="محصولات قبلی" aria-controls="home-discounted">
+            <span class="icon-slot" data-shop-icon="chevron-start" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="shop-home-row__btn" data-home-scroll="next" data-home-target="home-discounted" aria-label="محصولات بعدی" aria-controls="home-discounted">
+            <span class="icon-slot" data-shop-icon="chevron-end" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
-      <div class="shop-grid" id="home-grid"></div>
+      <div class="shop-home-row" id="home-discounted" tabindex="0" role="region" aria-label="محصولات تخفیف‌دار">
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+      </div>
+    </section>
+
+    <section class="shop-section shop-home-section" id="home-categories-section" aria-labelledby="home-categories-title">
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-categories-title" data-i18n="categories">دسته‌بندی‌ها</h2>
+      </div>
+      <div class="shop-home-cats" id="home-categories">
+        <div class="shop-home-skel shop-home-skel--cat" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+        <div class="shop-home-skel shop-home-skel--cat" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+        <div class="shop-home-skel shop-home-skel--cat" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+        <div class="shop-home-skel shop-home-skel--cat" aria-hidden="true"><span class="skeleton"></span><span class="skeleton skeleton--line"></span></div>
+      </div>
+      <div class="shop-home-more"><a class="btn btn--secondary shop-home-more__btn" href="/shop#shop-categories">مشاهده دسته‌بندی‌ها</a></div>
+    </section>
+
+    <section class="shop-section shop-home-section" id="home-new-section" aria-labelledby="home-new-title">
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-new-title">جدیدترین‌ها</h2>
+        <div class="shop-home-row__nav" aria-label="پیمایش جدیدترین‌ها">
+          <button type="button" class="shop-home-row__btn" data-home-scroll="prev" data-home-target="home-new" aria-label="محصولات قبلی" aria-controls="home-new">
+            <span class="icon-slot" data-shop-icon="chevron-start" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="shop-home-row__btn" data-home-scroll="next" data-home-target="home-new" aria-label="محصولات بعدی" aria-controls="home-new">
+            <span class="icon-slot" data-shop-icon="chevron-end" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+      <div class="shop-home-row" id="home-new" tabindex="0" role="region" aria-label="جدیدترین محصولات">
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+      </div>
+    </section>
+
+    <section class="shop-section shop-home-section" id="home-all-section" aria-labelledby="home-all-title">
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-all-title">همهٔ محصولات</h2>
+      </div>
+      <div class="shop-grid shop-home-all" id="home-grid">
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+        <div class="shop-card shop-card--skeleton" aria-hidden="true"><span class="shop-card__stage skeleton"></span><span class="shop-card__body"><span class="skeleton skeleton--line skeleton--short"></span><span class="skeleton skeleton--line"></span><span class="skeleton skeleton--line skeleton--short"></span></span><span class="shop-card__actions"><span class="skeleton skeleton--line"></span></span></div>
+      </div>
+      <div class="shop-home-more"><a class="btn btn--primary shop-home-more__btn" href="/shop">مشاهده همه</a></div>
+    </section>
+
+    <section class="shop-section shop-home-faq" id="home-faq" aria-labelledby="home-faq-title" hidden>
+      <div class="shop-section__head">
+        <h2 class="shop-section__title" id="home-faq-title">سوالات متداول</h2>
+      </div>
+      <div id="home-faq-list"></div>
     </section>
   </div>
 
