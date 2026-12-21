@@ -182,16 +182,30 @@
     return int(product.stock);
   }
 
+  /* Phantom (pre-order) stock: the extra units the storefront may sell.
+     Variant products keep it on the variants, like stock. */
+  function productPhantomStock(product, variants) {
+    if (!product) return 0;
+    var all = variants || [];
+    var active = activeVariants(all);
+    if (all.length > 0) {
+      return active.reduce(function (sum, v) { return sum + int(v.phantom_stock); }, 0);
+    }
+    return int(product.phantom_stock);
+  }
+
   /* Available mirrors the SQL trigger: a manual switch wins; a variant
-     product needs at least one active stocked variant; a simple product
-     needs its own stock. */
+     product needs at least one active sellable variant; a simple product
+     needs its own sellable (real + phantom) stock. */
   function productAvailable(product, variants) {
     if (!product || product.archived || product.manual_unavailable) return false;
     var active = activeVariants(variants);
     if (active.length > 0) {
-      return active.some(function (v) { return v.available !== false && int(v.stock) > 0; });
+      return active.some(function (v) {
+        return v.available !== false && (int(v.stock) + int(v.phantom_stock)) > 0;
+      });
     }
-    return int(product.stock) > 0;
+    return (int(product.stock) + int(product.phantom_stock)) > 0;
   }
 
   function isNullPrice(v) {
@@ -647,6 +661,7 @@
     activeVariants: activeVariants,
     variantMode: variantMode,
     productStock: productStock,
+    productPhantomStock: productPhantomStock,
     productAvailable: productAvailable,
     resolvePrice: resolvePrice,
     resolveLine: resolveLine,

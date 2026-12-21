@@ -228,6 +228,16 @@ Deno.test('invoice lines carry the brand; pre-brand snapshots keep their text', 
   ]));
   includes(evil, '• کرم &lt;b&gt;خطر&lt;/b&gt; ×', 'the brand is html escaped');
   clean(evil, 'branded invoice');
+
+  const normal = buildInvoice(withItems([
+    { product_id: 'p5', variant_id: null, name: 'کرم', brand: 'دیوم', legacy_name: false, qty: 1, sale: 500000, cost: 300000, backorder_qty: 0 },
+  ]));
+  excludes(normal, 'پیش‌فروش', 'an in-stock line has no pre-order line');
+  const backordered = buildInvoice(withItems([
+    { product_id: 'p6', variant_id: null, name: 'کرم', brand: 'دیوم', legacy_name: false, qty: 4, sale: 500000, cost: 300000, backorder_qty: 2 },
+  ]));
+  includes(backordered, '⚠️ پیش‌فروش: کرم دیوم × ۲', 'the invoice adds one pre-order line with the backorder qty');
+  clean(backordered, 'pre-order invoice');
 });
 
 /* ------------------------------------------------------- recipient rules --- */

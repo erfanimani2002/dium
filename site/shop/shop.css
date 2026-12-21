@@ -2576,6 +2576,51 @@
     line-height: 1.6;
     overflow-wrap: anywhere;
   }
+  .shop-ship__promise { color: var(--accent-text); font-weight: 600; }
+
+  /* pre-order / backorder notice (checkout + order view) */
+  .shop-backorder-slot { display: block; }
+  .shop-backorder {
+    display: grid;
+    gap: var(--s-2);
+    min-inline-size: 0;
+    margin-block: var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    border: 1px solid color-mix(in srgb, var(--warning) 38%, var(--line));
+    border-radius: var(--r-control);
+    background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+    color: var(--text);
+    text-align: start;
+  }
+  .shop-backorder__title {
+    color: var(--warning-text);
+    font-size: var(--fs-small);
+    font-weight: 800;
+  }
+  .shop-backorder__items {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-inline-start: 1.1em;
+    font-size: var(--fs-small);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .shop-backorder__message {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    color: var(--text);
+  }
+  .shop-backorder__ship {
+    margin: 0;
+    font-size: var(--fs-small);
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    color: var(--warning-text);
+    font-weight: 600;
+  }
 
   /* checkout terms modal */
   .shop-pay-links__btn {

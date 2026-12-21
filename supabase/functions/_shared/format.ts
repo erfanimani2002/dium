@@ -17,6 +17,8 @@ export type OrderItem = {
   sale: number;
   /** the resolved purchase price per unit, snapshot in the order line */
   cost?: number;
+  /** units of this line that were not in real stock (phantom / pre-order) */
+  backorder_qty?: number;
 };
 
 /**
@@ -310,6 +312,13 @@ export function buildInvoice(order: Order): string {
   for (const it of order.items) {
     const variant = it.variant_name ? ` / ${escapeHtml(it.variant_name)}` : '';
     lines.push(`• ${escapeHtml(itemLabel(it))}${variant} × ${faNum(it.qty)} — ${money(it.sale)} تومان`);
+  }
+  const backorderItems = order.items.filter((it) => Number(it.backorder_qty ?? 0) > 0);
+  if (backorderItems.length) {
+    lines.push(`⚠️ پیش‌فروش: ${backorderItems.map((it) => {
+      const variant = it.variant_name ? ` / ${escapeHtml(it.variant_name)}` : '';
+      return `${escapeHtml(itemLabel(it))}${variant} × ${faNum(Number(it.backorder_qty ?? 0))}`;
+    }).join('، ')}`);
   }
   lines.push(`🧮 جمع کالاها: ${money(order.sub)} تومان`);
   if (Number(order.discount ?? 0) > 0) {

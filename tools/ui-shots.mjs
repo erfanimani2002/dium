@@ -331,9 +331,20 @@ function storefrontMockSource() {
       storefront_brand: function(p){ return brandBySlug(p && p.p_slug); },
       storefront_category: function(p){ return categoryBySlug(p && p.p_slug); },
       storefront_settings: function(){ return F.settings; },
-      storefront_order_summary: function(){ return F.summary; },
+      storefront_order_summary: function(){
+        if (location.search.indexOf('backorder=1') >= 0) {
+          return P(F.summary, { items: F.summary.items.map(function(i, idx){ return P(i, idx === 0 ? { backorder_qty: 1 } : {}); }) });
+        }
+        return F.summary;
+      },
       storefront_order_lookup: function(){ return F.summary; },
-      storefront_check_discount: function(){ return {ok: true, code_id: 'd1', code: 'DIUM10', kind: 'percent', value: 10, amount: 139000}; }
+      storefront_check_discount: function(){ return {ok: true, code_id: 'd1', code: 'DIUM10', kind: 'percent', value: 10, amount: 139000}; },
+      storefront_check_backorder: function(p){
+        if (location.search.indexOf('backorder=1') < 0) return [];
+        var items = (p && p.p_items) || [];
+        return items.filter(function(x){ return x && x.product_id === 'p2'; })
+          .map(function(x){ return { product_id: x.product_id, variant_id: x.variant_id || null, backorder_qty: 2 }; });
+      }
     };
     try {
       var path = location.pathname;
@@ -341,7 +352,11 @@ function storefrontMockSource() {
       if (empty) {
         try { localStorage.removeItem('dium-shop-cart'); localStorage.removeItem('dium-shop-wishlist'); } catch (e0) {}
       }
-      if (!empty && (path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
+      if (!empty && path === '/checkout' && location.search.indexOf('backorder=1') >= 0) {
+        localStorage.setItem('dium-shop-cart', JSON.stringify(CART.slice(1)));
+      } else if (!empty && (path === '/cart' || path === '/checkout') && !localStorage.getItem('dium-shop-cart')) {
+        localStorage.setItem('dium-shop-cart', JSON.stringify(CART));
+      }
       if (!empty && path === '/wishlist' && !localStorage.getItem('dium-shop-wishlist')) localStorage.setItem('dium-shop-wishlist', JSON.stringify(WISH));
       if (path === '/order/success' || location.search.indexOf('result=1') >= 0) sessionStorage.setItem('dium-order-phone', '9121234567');
     } catch (e) {}
@@ -409,7 +424,7 @@ PRESETS['storefront-interactions'] = [
       "document.getElementById('co-next').click();" +
       "setTimeout(function(){var b=document.getElementById('co-next');if(b)b.click();},400);})()",
     wait: '#co-terms',
-    probe: "(()=>{var de=document.documentElement;var R=function(e){if(!e)return null;var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),r:Math.round(r.right)}};var items=Array.prototype.slice.call(document.querySelectorAll('.shop-checkout-line'));return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,scrollW:de.scrollWidth,inlineSummary:getComputedStyle(document.querySelector('.shop-checkout__summary')).display,aside:getComputedStyle(document.querySelector('.shop-checkout-aside')).display,items:items.map(function(i){return {rect:R(i),bad:i.classList.contains('is-bad'),note:!!i.querySelector('.shop-checkout-line__note')}}),summary:R(document.querySelector('.shop-checkout__summary')),actions:R(document.querySelector('.shop-form__actions'))};})()"
+    probe: "(()=>{var de=document.documentElement;var R=function(e){if(!e)return null;var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),r:Math.round(r.right)}};var items=Array.prototype.slice.call(document.querySelectorAll('.shop-checkout-line'));return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,scrollW:de.scrollWidth,notice:!!document.querySelector('[data-backorder-notice]'),inlineSummary:getComputedStyle(document.querySelector('.shop-checkout__summary')).display,aside:getComputedStyle(document.querySelector('.shop-checkout-aside')).display,items:items.map(function(i){return {rect:R(i),bad:i.classList.contains('is-bad'),note:!!i.querySelector('.shop-checkout-line__note')}}),summary:R(document.querySelector('.shop-checkout__summary')),actions:R(document.querySelector('.shop-form__actions'))};})()"
   },
   { name: 'interactions/390-cart-empty', path: '/cart?empty=1', w: 390, h: 844, viewportOnly: true, wait: '#cart-root .shop-empty' },
   { name: 'interactions/390-wishlist-empty', path: '/wishlist?empty=1', w: 390, h: 844, viewportOnly: true, wait: '#wishlist-root .shop-empty' },
@@ -436,6 +451,25 @@ PRESETS['storefront-search'] = [
     eval: "(function f(){var i=document.querySelector('#shop-search input[name=q]');if(!i||!window.ShopSearch){setTimeout(f,100);return;}i.focus();i.value='zzzz';i.dispatchEvent(new Event('input',{bubbles:true}));})()",
     wait: '#shop-suggest:not([hidden]) .shop-suggest__empty' }
 ];
+
+PRESETS['storefront-phantom'] = (function () {
+  const fill = "(function f(){var n=document.getElementById('co-name');if(!n){setTimeout(f,100);return;}" +
+    "n.value='مریم احمدی';document.getElementById('co-phone').value='09121234567';" +
+    "document.getElementById('co-province').value='تهران';document.getElementById('co-city').value='تهران';" +
+    "document.getElementById('co-address').value='خیابان نمونه، پلاک ۱';document.getElementById('co-postal').value='1234567890';" +
+    "document.getElementById('co-next').click();" +
+    "setTimeout(function(){var n=document.querySelector('#co-backorder [data-backorder-notice]');if(n)n.scrollIntoView({block:'center'});},500);})()";
+  const probe = "(()=>{var de=document.documentElement;var n=document.querySelector('#co-backorder [data-backorder-notice]');" +
+    "var b=n?n.getBoundingClientRect():null;var a=document.getElementById('co-place');" +
+    "return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,notice:!!n,text:n?n.textContent:null," +
+    "aboveConfirm:!!(n&&a&&b.top<a.getBoundingClientRect().top)};})()";
+  return [
+    { name: 'interactions/390-checkout-backorder', path: '/checkout?backorder=1', w: 390, h: 844, viewportOnly: true, eval: fill, wait: '[data-backorder-notice]', probe: probe },
+    { name: 'interactions/1280-checkout-backorder', path: '/checkout?backorder=1', w: 1280, h: 800, viewportOnly: true, eval: fill, wait: '[data-backorder-notice]', probe: probe },
+    { name: 'interactions/390-success-backorder', path: '/order/success?code=DM-8F3K2&backorder=1', w: 390, h: 844, viewportOnly: false, wait: '[data-backorder-notice]' },
+    { name: 'interactions/1280-success-backorder', path: '/order/success?code=DM-8F3K2&backorder=1', w: 1280, h: 800, viewportOnly: false, wait: '[data-backorder-notice]' }
+  ];
+})();
 
 PRESETS['storefront-cart'] = (function () {
   const probe = "(()=>{var host=document.getElementById('cart-root');var cart=host?host.querySelector('.shop-cart'):null;" +

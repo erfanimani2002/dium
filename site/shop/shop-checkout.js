@@ -5,7 +5,8 @@
   var host;
   var state = { step: 1, data: {}, lines: [], settings: {}, error: '',
     shipping: 'post',
-    discount: { input: '', code: '', amount: 0 }, discountMsg: '' };
+    discount: { input: '', code: '', amount: 0 }, discountMsg: '',
+    backorder: null, backorderKey: null, backorderPending: false };
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
   function pageHead() {
@@ -81,6 +82,57 @@
   function shippingLabel() {
     return state.shipping === 'alopeyk' ? 'هزینه ارسال (الوپیک، پرداخت در محل)' : 'هزینه ارسال (پست)';
   }
+  function hasBackorder() { return !!(state.backorder && state.backorder.count > 0); }
+  function alopeykSelected() { return state.shipping === 'alopeyk' && alopeykAllowed(); }
+  function backorderItemsPayload() {
+    return valid().map(function (l) {
+      return { product_id: l.product_id, variant_id: l.variant_id || null, qty: l.qty };
+    });
+  }
+  function backorderHtml() {
+    if (!root.ShopBackorder) return '';
+    return root.ShopBackorder.html(state.backorder, {
+      alopeykNote: hasBackorder() && alopeykSelected()
+    });
+  }
+  function loadBackorder() {
+    if (!root.ShopDB || typeof root.ShopDB.checkBackorder !== 'function') {
+      state.backorder = null;
+      state.backorderKey = null;
+      return Promise.resolve(null);
+    }
+    var items = backorderItemsPayload();
+    var key = JSON.stringify(items);
+    if (state.backorderKey === key) {
+      return state._backorderPromise || Promise.resolve(state.backorder);
+    }
+    state.backorderKey = key;
+    state.backorderPending = true;
+    var p = root.ShopDB.checkBackorder(items).then(function (res) {
+      if (state.backorderKey === key) {
+        state.backorder = root.ShopBackorder ? root.ShopBackorder.forCheck(state.lines, res) : null;
+      }
+      state.backorderPending = false;
+      return state.backorder;
+    }).catch(function () {
+      if (state.backorderKey === key) state.backorder = null;
+      state.backorderPending = false;
+      return null;
+    });
+    state._backorderPromise = p;
+    return p;
+  }
+  function paintBackorder() {
+    var box = $('#co-backorder');
+    if (box) box.innerHTML = backorderHtml();
+    var promise = $('#co-ship-alo-promise');
+    if (promise) {
+      promise.textContent = hasBackorder()
+        ? 'ارسال امروز ممکن است با تأخیر انجام شود.'
+        : 'ارسال امروز · قبل از ارسال با شما تماس می‌گیریم.';
+    }
+    refreshSummaries();
+  }
   function shipHtml() {
     var post = '<label class="shop-ship__option">' +
       '<input class="shop-ship__radio" type="radio" name="co-shipping" id="co-ship-post" value="post"' +
@@ -101,7 +153,11 @@
         '<span class="shop-ship__tag">' + (ok ? 'پرداخت در محل' : 'فقط برای تهران') + '</span></span>' +
         '<span class="shop-ship__hint">' +
           (ok ? 'هزینه ارسال هنگام تحویل به پیک پرداخت می‌شود.' : 'ارسال با الوپیک برای این استان و شهر فعال نیست.') +
-        '</span></span></label>';
+        '</span>' +
+        (ok ? '<span class="shop-ship__hint shop-ship__promise" id="co-ship-alo-promise">' +
+          (hasBackorder() ? 'ارسال امروز ممکن است با تأخیر انجام شود.' : 'ارسال امروز · قبل از ارسال با شما تماس می‌گیریم.') +
+        '</span>' : '') +
+        '</span></label>';
     return '<fieldset class="shop-ship"><legend class="shop-ship__legend">روش ارسال</legend>' +
       '<div class="shop-ship__options">' + post + alo + '</div></fieldset>';
   }
@@ -138,6 +194,7 @@
         (state.discount.code ? ' (' + esc(state.discount.code) + ')' : '') + '</span><b>−' +
         esc(root.ShopUI.price(disc)) + '</b></div>' : '') +
       '<div class="shop-cart__row"><span>' + shippingLabel() + '</span><b>' + esc(root.ShopUI.price(shippingFee())) + '</b></div>' +
+      backorderHtml() +
       '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(grandTotal())) + '</b></div></div>';
   }
   function refreshSummaries() {
@@ -212,6 +269,7 @@
       shipHtml() + itemsHtml() + '<div class="shop-checkout__summary">' + summaryHtml() + '</div>' + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
+      '<div class="shop-backorder-slot" id="co-backorder" aria-live="polite">' + backorderHtml() + '</div>' +
       '<div class="shop-form__actions">' + errorHtml() +
         '<div class="shop-pay-links"><button type="button" class="shop-pay-links__btn" id="co-terms-open" data-terms-open>قوانین و مقررات</button>' +
           '<span aria-hidden="true">·</span>' +
@@ -253,7 +311,7 @@
         if (next === state.shipping) return;
         state.shipping = next;
         state.error = '';
-        refreshSummaries();
+        paintBackorder();
       });
     });
     var back = $('#co-back');
@@ -282,6 +340,7 @@
         saveData();
       }
       state.step = Math.min(2, state.step + 1); render();
+      if (state.step === 2) loadBackorder().then(function () { if (state.step === 2) paintBackorder(); });
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-terms-open]'), function (btn) {
       btn.addEventListener('click', function () {
@@ -309,7 +368,10 @@
       var ready = (typed === (state.discount.input || ''))
         ? Promise.resolve(state.discount.amount > 0)
         : applyDiscount(typed);
-      ready.then(function (appliedOK) {
+      Promise.resolve(loadBackorder()).then(function () {
+        if (state.step === 2) paintBackorder();
+        return ready;
+      }).then(function (appliedOK) {
         if (typed && !appliedOK) {
           resetPlace();
           state.error = state.discountMsg || 'کد تخفیف نامعتبر است.'; render(); return null;
@@ -366,6 +428,7 @@
     Promise.all([revalidate(), root.ShopDB.settings().catch(function () { return {}; })]).then(function (r) {
       state.settings = r[1] || {};
       render();
+      if (state.lines.length) loadBackorder().then(function () { if (state.step === 2) paintBackorder(); });
     }).catch(function (e) { root.ShopUI.error(host, 'خطا در آماده‌سازی پرداخت.'); console.error(e); });
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);

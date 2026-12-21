@@ -193,6 +193,11 @@
         return '<li>' + esc(i.name) + (i.brand ? ' ' + esc(i.brand) : '') +
           (i.variant_name ? ' / ' + esc(i.variant_name) : '') + ' × ' + root.ShopUI.fa(i.qty) + '</li>';
       }).join('');
+      var backorder = root.ShopBackorder ? root.ShopBackorder.forOrderItems(s.items) : null;
+      var backorderNotice = backorder ? root.ShopBackorder.html(backorder) : '';
+      var shipLabel = s.shipping_method === 'courier'
+        ? 'هزینه ارسال (پس‌کرایه — پرداخت هنگام تحویل)'
+        : 'هزینه ارسال (پست)';
       host.innerHTML =
         '<section class="shop-form card">' +
           '<div class="shop-success__head">' +
@@ -204,11 +209,12 @@
             '<button type="button" class="btn btn--quiet btn--sm" id="su-copy">کپی</button></p>' +
           (s.expires_at && canSubmit ? '<p class="shop-countdown" id="su-countdown" aria-live="polite"></p>' : '') +
           '<ul class="shop-success__items">' + items + '</ul>' +
+          backorderNotice +
           '<div class="shop-cart__row"><span>جمع کالاها</span><b>' + esc(root.ShopUI.price(s.sub)) + '</b></div>' +
           (Number(s.discount) > 0 ? '<div class="shop-cart__row shop-cart__row--discount"><span>تخفیف' +
             (s.discount_code ? ' (' + esc(s.discount_code) + ')' : '') + '</span><b>−' +
             esc(root.ShopUI.price(s.discount)) + '</b></div>' : '') +
-          '<div class="shop-cart__row"><span>هزینه ارسال</span><b>' + esc(root.ShopUI.price(s.shipping_fee)) + '</b></div>' +
+          '<div class="shop-cart__row"><span>' + esc(shipLabel) + '</span><b>' + esc(root.ShopUI.price(s.shipping_fee)) + '</b></div>' +
           '<div class="shop-cart__row shop-cart__total"><span>مبلغ قابل پرداخت</span><b>' + esc(root.ShopUI.price(s.total)) + '</b></div>' +
           '<div class="shop-pay-note"><p>مبلغ را به کارت زیر واریز کنید و سپس رسید را ثبت کنید:</p>' +
             (card.bank_name ? '<p><b>' + esc(card.bank_name) + '</b></p>' : '') +

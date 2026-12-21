@@ -53,6 +53,9 @@
     checkDiscount: function (code, phone, subtotal) {
       return rpc('storefront_check_discount', { p_code: code, p_phone: phone, p_subtotal: subtotal });
     },
+    checkBackorder: function (items) {
+      return rpc('storefront_check_backorder', { p_items: items || [] });
+    },
     placeOrder: function (payload) { return rpc('storefront_place_order', payload || {}); },
     orderSummary: function (code, phone) { return rpc('storefront_order_summary', { p_code: code, p_phone: phone }); },
     submitReceipt: function (code, phone, kind, text, path) {

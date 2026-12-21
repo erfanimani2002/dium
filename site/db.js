@@ -219,8 +219,25 @@
     return DB.rpc('undo_brand_batch', { p_audit_id: auditId == null ? null : auditId });
   };
 
+  function phantomParam(obj) {
+    if (!obj || !Object.prototype.hasOwnProperty.call(obj, 'phantom_stock') ||
+        obj.phantom_stock === undefined || obj.phantom_stock === null) return null;
+    var n = Number(obj.phantom_stock);
+    return isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+  /* Degrade safely before migration 018: if the deployed DB does not know
+     p_phantom_stock yet, retry once without it so ordinary edits still save. */
+  function rpcWithOptionalPhantom(name, params, hasPhantom) {
+    return DB.rpc(name, params).catch(function (err) {
+      if (!hasPhantom || !/p_phantom_stock|schema cache/i.test(String(err && err.message))) throw err;
+      var legacy = {};
+      Object.keys(params).forEach(function (k) { if (k !== 'p_phantom_stock') legacy[k] = params[k]; });
+      return DB.rpc(name, legacy);
+    });
+  }
+
   DB.saveProduct = function (p) {
-    return DB.rpc('save_product', {
+    var params = {
       p_id: p.id || null,
       p_name: p.name,
       p_photo_path: p.photo_path == null ? '' : p.photo_path,
@@ -234,11 +251,14 @@
          archive toggle) can never wipe it. The form clears it explicitly. */
       p_brand_id: p.brand_id || null,
       p_clear_brand: !!p.clear_brand
-    });
+    };
+    var phantom = phantomParam(p);
+    if (phantom !== null) params.p_phantom_stock = phantom;
+    return rpcWithOptionalPhantom('save_product', params, phantom !== null);
   };
 
   DB.saveVariant = function (v) {
-    return DB.rpc('save_variant', {
+    var params = {
       p_id: v.id || null,
       p_product_id: v.product_id,
       p_name: v.name,
@@ -247,7 +267,10 @@
       p_initial_stock: Number(v.initial_stock) || 0,
       p_archived: !!v.archived,
       p_sort: Number(v.sort_order) || 0
-    });
+    };
+    var phantom = phantomParam(v);
+    if (phantom !== null) params.p_phantom_stock = phantom;
+    return rpcWithOptionalPhantom('save_variant', params, phantom !== null);
   };
 
   DB.updatePrices = function (items) {
