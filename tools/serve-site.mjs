@@ -139,7 +139,7 @@ const server = http.createServer((req, res) => {
     const origin = `http://${HOST}:${PORT}`;
     const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-      ['/', '/shop', '/brands', '/contact', '/shipping-returns', '/terms', '/privacy'].map((p) => `  <url><loc>${origin}${p}</loc></url>`).join('\n') +
+      ['/', '/shop', '/brands', '/contact', '/faq', '/shipping-returns', '/terms', '/privacy'].map((p) => `  <url><loc>${origin}${p}</loc></url>`).join('\n') +
       '\n</urlset>\n';
     const body = Buffer.from(xml, 'utf8');
     res.writeHead(200, { ...GLOBAL_HEADERS, 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': String(body.length) });

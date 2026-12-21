@@ -115,6 +115,13 @@ for (const [name, t] of Object.entries(themes)) {
   test('light-shop', 'footer link muted on surface', L.textMuted, L.surface, body);
   test('light-shop', 'footer heading on surface', L.text, L.surface, body);
   test('light-shop', 'footer complaint link on surface', L.accentText, L.surface, body);
+  test('light-shop', 'footer contact number on surface', L.text, L.surface, body);
+  test('light-shop', 'footer contact label muted on surface', L.textMuted, L.surface, body);
+  test('light-shop', 'footer contact icon accent on accent-soft', L.accentText, accentSoft, large);
+  test('light-shop', 'footer brand note accent on soft surface', L.accentText, pillMix(hex('#F6D8D6'), .14, L.surface), large);
+  test('light-shop', 'faq question text on surface', L.text, L.surface, body);
+  test('light-shop', 'faq answer text on surface', L.text, L.surface, body);
+  test('light-shop', 'faq muted marker on surface', L.textMuted, L.surface, large);
   test('light-shop', 'prose body text on prose card', L.text, L.surface, body);
   test('light-shop', 'prose heading cocoa on prose card', hex('#604734'), L.surface, body);
   test('light-shop', 'prose muted text on prose card', L.textMuted, L.surface, body);

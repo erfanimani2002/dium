@@ -33,6 +33,7 @@ Deno.serve(async () => {
     { loc: `${base}/shop`, priority: '0.9' },
     { loc: `${base}/brands`, priority: '0.6' },
     { loc: `${base}/contact`, priority: '0.5' },
+    { loc: `${base}/faq`, priority: '0.5' },
     { loc: `${base}/shipping-returns`, priority: '0.5' },
     { loc: `${base}/terms`, priority: '0.4' },
     { loc: `${base}/privacy`, priority: '0.3' },

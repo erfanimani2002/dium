@@ -33,7 +33,7 @@ var swJs = read('site/sw.js');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
 
 /* --------------------------------------------------------- static checks */
-ok('sw: cache bumped to dium-v31', /CACHE = 'dium-v31'/.test(swJs));
+ok('sw: cache bumped to dium-v32', /CACHE = 'dium-v32'/.test(swJs));
 ok('checkout.html: terms helper loads before checkout', /<script src="\/shop\/shop-terms\.js"><\/script>\s*<script src="\/shop\/shop-checkout\.js">/.test(checkoutHtml));
 
 ok('checkout js: dedicated checkout line markup, not cart lines', /class="shop-checkout-lines"/.test(checkoutJs) &&

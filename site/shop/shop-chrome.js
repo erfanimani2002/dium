@@ -325,8 +325,14 @@
       return root.ShopI18n && root.ShopI18n.t ? root.ShopI18n.t(key, fallback) : fallback;
     };
     var phones = (cfg.phones || []).map(function (p) {
-      return '<p class="shop-footer__phone"><span class="shop-footer__phone-label">' + escHtml(p.label) +
-        ':</span> <a class="ltr" dir="ltr" href="tel:' + escHtml(p.tel) + '">' + escHtml(p.display) + '</a></p>';
+      return '<a class="shop-footer__contact-card shop-footer__phone" href="tel:' + escHtml(p.tel) + '">' +
+        '<span class="shop-footer__contact-icon" aria-hidden="true">' + svg('phone') + '</span>' +
+        '<span class="shop-footer__contact-main">' +
+          '<span class="shop-footer__phone-label">' + escHtml(p.label) + '</span>' +
+          '<b class="shop-footer__phone-number ltr" dir="ltr">' + escHtml(p.display) + '</b>' +
+        '</span>' +
+        '<span class="shop-footer__contact-arrow" aria-hidden="true">' + svg('chevron-start') + '</span>' +
+      '</a>';
     }).join('');
     var ig = safeHttpUrl(cfg.instagramUrl);
     var dm = safeHttpUrl(cfg.instagramDm);
@@ -336,33 +342,53 @@
     try {
       year = new Intl.DateTimeFormat('fa-IR', { year: 'numeric' }).format(new Date());
     } catch (e) { year = ''; }
+    var contactCards = phones +
+      (ig ? '<a class="shop-footer__contact-card shop-footer__ig" href="' + escHtml(ig) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="shop-footer__contact-icon" aria-hidden="true">' + svg('instagram') + '</span>' +
+        '<span class="shop-footer__contact-main">' +
+          '<span class="shop-footer__phone-label">اینستاگرام</span>' +
+          '<b class="shop-footer__phone-number ltr" dir="ltr">' + escHtml(cfg.instagram) + '</b>' +
+        '</span>' +
+        '<span class="shop-footer__contact-arrow" aria-hidden="true">' + svg('external') + '</span>' +
+      '</a>' : '') +
+      '<div class="shop-footer__contact-card shop-footer__contact-card--static">' +
+        '<span class="shop-footer__contact-icon" aria-hidden="true">' + svg('pin') + '</span>' +
+        '<span class="shop-footer__contact-main">' +
+          '<span class="shop-footer__phone-label">نشانی</span>' +
+          '<span class="shop-footer__address">' + escHtml(cfg.address) + '</span>' +
+        '</span>' +
+      '</div>';
     return '' +
       '<div class="shop-container shop-footer__grid">' +
         '<div class="shop-footer__col shop-footer__brand">' +
           '<img src="/assets/logos/dium-tache-stacked.svg" alt="' + escHtml(cfg.brand || 'دیوم') + '" width="170" height="68">' +
           '<p data-i18n="heroLede">' + escHtml(t('heroLede', 'لوازم آرایشی دیوم؛ انتخابی ساده برای هر روز.')) + '</p>' +
+          '<p class="shop-footer__ship-note">ارسال فوری تهران، پست دیگر شهرها</p>' +
         '</div>' +
-        '<nav class="shop-footer__col" aria-label="فروشگاه">' +
-          '<h2>فروشگاه</h2>' +
-          '<a href="/shop#shop-categories">دسته‌ها</a>' +
-          '<a href="/brands">برندها</a>' +
-          '<a href="/order">پیگیری سفارش</a>' +
-        '</nav>' +
-        '<nav class="shop-footer__col" aria-label="راهنما و قوانین">' +
-          '<h2>راهنما و قوانین</h2>' +
-          '<a href="/contact">تماس با ما</a>' +
-          '<a href="/terms">قوانین و مقررات</a>' +
-          '<a href="/privacy">حریم خصوصی</a>' +
-          '<a href="/shipping-returns">ارسال و بازگشت کالا</a>' +
-        '</nav>' +
         '<div class="shop-footer__col shop-footer__contact">' +
           '<h2>ارتباط با ما</h2>' +
-          '<p class="shop-footer__address">' + escHtml(cfg.address) + '</p>' +
-          phones +
-          '<p class="shop-footer__hours">' + escHtml(cfg.days) + '، ' + escHtml(cfg.hours) + '</p>' +
-          (ig ? '<a class="shop-footer__ig" href="' + escHtml(ig) + '" target="_blank" rel="noopener noreferrer">اینستاگرام: ' + escHtml(cfg.instagram) + '</a>' : '') +
-          (dm ? '<a class="shop-footer__dm" href="' + escHtml(dm) + '" target="_blank" rel="noopener noreferrer">پیام در اینستاگرام</a>' : '') +
+          '<div class="shop-footer__contact-list">' + contactCards + '</div>' +
+          '<p class="shop-footer__hours"><span class="shop-footer__hours-icon" aria-hidden="true">' + svg('clock') + '</span><span>' + escHtml(cfg.days) + '، ' + escHtml(cfg.hours) + '</span></p>' +
+          (dm ? '<a class="shop-footer__dm" href="' + escHtml(dm) + '" target="_blank" rel="noopener noreferrer">' + svg('instagram') + '<span>پیام در اینستاگرام</span></a>' : '') +
         '</div>' +
+        '<nav class="shop-footer__col shop-footer__links" aria-label="فروشگاه">' +
+          '<h2>فروشگاه</h2>' +
+          '<div class="shop-footer__links-list">' +
+            '<a href="/shop#shop-categories">دسته‌ها</a>' +
+            '<a href="/brands">برندها</a>' +
+            '<a href="/order">پیگیری سفارش</a>' +
+          '</div>' +
+        '</nav>' +
+        '<nav class="shop-footer__col shop-footer__links" aria-label="راهنما و قوانین">' +
+          '<h2>راهنما و قوانین</h2>' +
+          '<div class="shop-footer__links-list">' +
+            '<a href="/contact">تماس با ما</a>' +
+            '<a href="/faq">سوالات متداول</a>' +
+            '<a href="/terms">قوانین و مقررات</a>' +
+            '<a href="/privacy">حریم خصوصی</a>' +
+            '<a href="/shipping-returns">ارسال و بازگشت کالا</a>' +
+          '</div>' +
+        '</nav>' +
       '</div>' +
       '<div class="shop-container shop-footer__trust">' +
         '<div id="enamad-slot" class="shop-footer__enamad">' + enamad + '</div>' +

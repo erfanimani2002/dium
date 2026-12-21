@@ -466,6 +466,19 @@ PRESETS['storefront-home'] = (function () {
   });
 })();
 
+PRESETS['storefront-faq'] = (function () {
+  const probe = "(()=>{var de=document.documentElement;var items=document.querySelectorAll('#faq-list [data-faq-item]');var ld=document.getElementById('ld-faq');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,scrollW:de.scrollWidth,items:items.length,jsonLd:!!ld,ldType:ld?JSON.parse(ld.textContent)['@type']:null};})()";
+  const footerProbe = "(()=>{var de=document.documentElement;var f=document.getElementById('shop-footer');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,scrollW:de.scrollWidth,footer:!!f,cards:document.querySelectorAll('.shop-footer__contact-card').length,links:document.querySelectorAll('.shop-footer__links-list a').length,trust:!!document.querySelector('.shop-footer__trust #enamad-slot'),complaintSlot:!!document.querySelector('.shop-footer__complaint'),owner:document.body.textContent.indexOf('عرفان ایمانی')>=0};})()";
+  return [
+    { name: 'faq/390-faq', path: '/faq', w: 390, h: 844, viewportOnly: false, wait: '#faq-list [data-faq-item]', probe: probe },
+    { name: 'faq/360-faq', path: '/faq', w: 360, h: 800, viewportOnly: false, wait: '#faq-list [data-faq-item]', probe: probe },
+    { name: 'faq/1280-faq', path: '/faq', w: 1280, h: 900, viewportOnly: false, wait: '#faq-list [data-faq-item]', probe: probe },
+    { name: 'faq/390-footer', path: '/faq', w: 390, h: 1100, viewportOnly: true, wait: '#shop-footer .shop-footer__contact-card', eval: "document.getElementById('shop-footer').scrollIntoView({block:'start'})", probe: footerProbe },
+    { name: 'faq/360-footer', path: '/faq', w: 360, h: 1000, viewportOnly: true, wait: '#shop-footer .shop-footer__contact-card', eval: "document.getElementById('shop-footer').scrollIntoView({block:'start'})", probe: footerProbe },
+    { name: 'faq/1280-footer', path: '/faq', w: 1280, h: 800, viewportOnly: true, wait: '#shop-footer .shop-footer__contact-card', eval: "document.getElementById('shop-footer').scrollIntoView({block:'start'})", probe: footerProbe }
+  ];
+})();
+
 PRESETS['storefront-phantom'] = (function () {
   const fill = "(function f(){var n=document.getElementById('co-name');if(!n){setTimeout(f,100);return;}" +
     "n.value='مریم احمدی';document.getElementById('co-phone').value='09121234567';" +

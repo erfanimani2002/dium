@@ -61,6 +61,8 @@ eq('instagram DM', CFG.instagramDm, 'https://ig.me/m/dium.co');
 eq('shipping days', CFG.shippingDays, '۳ تا ۵ روز کاری');
 eq('return days', CFG.returnDays, 7);
 eq('refund days', CFG.refundDays, 3);
+eq('payment hold minutes', CFG.paymentHoldMinutes, 30);
+eq('pre-order extra days', CFG.preorderExtraDays, 2);
 eq('enamadHtml starts empty', CFG.enamadHtml, '');
 eq('complaintUrl starts empty', CFG.complaintUrl, '');
 
@@ -135,7 +137,7 @@ ok('footer renders sanitized enamadHtml inside #enamad-slot', /<div id="enamad-s
 /* ------------------------------------------------------- shells */
 var htmlFiles = walk(path.join(rootDir, 'site')).filter(function (p) { return p.endsWith('.html'); });
 var shells = htmlFiles.filter(function (p) { return /class="[^"]*shop-body/.test(fs.readFileSync(p, 'utf8')); });
-eq('15 storefront shells (11 + 4 trust pages)', shells.length, 15);
+eq('16 storefront shells (11 + 4 trust pages + FAQ)', shells.length, 16);
 
 var NEW_PAGES = [
   {
@@ -157,6 +159,11 @@ var NEW_PAGES = [
     path: '/shipping-returns', file: 'site/shipping-returns.html',
     title: 'ارسال و بازگشت کالا | فروشگاه اینترنتی دیوم',
     description: 'شرایط ارسال با پست، زمان تحویل، هزینهٔ ارسال و شرایط انصراف و بازگشت کالا در فروشگاه اینترنتی دیوم.'
+  },
+  {
+    path: '/faq', file: 'site/faq.html',
+    title: 'سوالات متداول | فروشگاه اینترنتی دیوم',
+    description: 'پاسخ پرسش‌های رایج دربارهٔ ارسال، پرداخت کارت‌به‌کارت، مهلت پرداخت، لغو سفارش، بازگشت کالا، بازپرداخت و پیگیری سفارش در فروشگاه اینترنتی دیوم.'
   }
 ];
 
@@ -184,14 +191,16 @@ NEW_PAGES.forEach(function (pg) {
     var a = html.indexOf('/shop/shop-config.js'), b = html.indexOf('/shop/shop-chrome.js');
     return a >= 0 && b > a;
   })());
-  ok(pg.path + ': drawer keeps about/faq as data-soon', (html.match(/href="#shop-notice" data-soon>دربارهٔ دیوم<\/a>/g) || []).length >= 2 &&
-    (html.match(/href="#shop-notice" data-soon>سوالات متداول<\/a>/g) || []).length >= 2);
+  ok(pg.path + ': nav/drawer keep about as data-soon and link FAQ to /faq',
+    (html.match(/href="#shop-notice" data-soon>دربارهٔ دیوم<\/a>/g) || []).length >= 2 &&
+    (html.match(/href="\/faq">سوالات متداول<\/a>/g) || []).length >= 2 &&
+    html.indexOf('data-soon>سوالات متداول') < 0);
   ok(pg.path + ': drawer has the four legal links', ['/contact', '/terms', '/privacy', '/shipping-returns'].every(function (h) {
     return new RegExp('href="' + h + '"').test(html);
   }));
 });
-eq('four unique titles', Object.keys(titles).length, 4);
-eq('four unique descriptions', Object.keys(descriptions).length, 4);
+eq('five unique titles', Object.keys(titles).length, 5);
+eq('five unique descriptions', Object.keys(descriptions).length, 5);
 
 /* .shop-prose CSS contract */
 var shopCss = read('site/shop/shop.css');
@@ -204,8 +213,15 @@ ok('.shop-prose uses solid surface card + brand tokens only', /\.shop-prose\s*\{
   !/#[0-9a-fA-F]{3,8}\b/.test(proseCss.split('/*')[0] || ''));
 ok('.shop-prose headings are anchored (scroll-margin)', /\.shop-prose h2,\s*\.shop-prose h3\s*\{[\s\S]*?scroll-margin-top:/.test(shopCss));
 ok('mobile footer is stacked, desktop is columns', /\.shop-footer__grid\s*\{[\s\S]*?grid-template-columns:\s*1fr;/.test(shopCss) &&
-  /@media \(min-width: 900px\)\s*\{[\s\S]*?\.shop-footer__grid\s*\{[^}]*grid-template-columns:/.test(shopCss));
-ok('footer trust row + enamad slot styles exist', /\.shop-footer__trust\s*\{/.test(shopCss) && /\.shop-footer__enamad:empty\s*\{\s*display:\s*none;\s*\}/.test(shopCss));
+  /@media \(min-width: 900px\)\s*\{[\s\S]*?\.shop-footer__grid\s*\{[^}]*grid-template-columns:/.test(shopCss) &&
+  /grid-template-areas:\s*"brand shop help contact"/.test(shopCss));
+ok('mobile footer redesign: contact cards, 44px link rows, trust row and safe-area padding', /\.shop-footer__contact-card\s*\{[\s\S]*?min-block-size:\s*52px/.test(shopCss) &&
+  /\.shop-footer__links-list\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(shopCss) &&
+  /\.shop-footer \.shop-footer__links-list a\s*\{[\s\S]*?min-height:\s*44px/.test(shopCss) &&
+  /padding-block-end:\s*env\(safe-area-inset-bottom\)/.test(shopCss) &&
+  /\.shop-footer__dm\s*\{[\s\S]*?min-block-size:\s*44px/.test(shopCss));
+ok('footer trust row + enamad slot styles exist', /\.shop-footer__trust\s*\{/.test(shopCss) && /\.shop-footer__enamad:empty\s*\{\s*display:\s*none;\s*\}/.test(shopCss) &&
+  /\.shop-footer \.shop-footer__trust\s*\{[\s\S]*?flex-direction:\s*column/.test(shopCss));
 
 /* ------------------------------------------------------- page content */
 var contact = read('site/contact.html');
@@ -257,6 +273,8 @@ ok('privacy: deletion via contact page', /حذف/.test(privacy) && privacy.index
 var returns = read('site/shipping-returns.html');
 ok('returns: post shipping + 3-5 working days from payment confirmation', /با پست/.test(returns) &&
   returns.indexOf(CFG.shippingDays) >= 0 && /از لحظهٔ تأیید پرداخت/.test(returns));
+ok('returns: factual Alopeyk Tehran pay-on-delivery line', /الوپیک/.test(returns) &&
+  /برای تهران/.test(returns) && /پس‌کرایه/.test(returns) && /هنگام تحویل به پیک/.test(returns));
 ok('returns: 7 working days withdrawal + 3 working days refund', /۷ روز کاری/.test(returns) && /۳ روز کاری/.test(returns));
 ok('returns: unused + packaging/seal + invoice condition', /استفاده نشده/.test(returns) && /پلمب/.test(returns) && /فاکتور/.test(returns));
 ok('returns: hygiene exception + defective/wrong/damaged transit', /بهداشتی/.test(returns) && /معیوب/.test(returns) &&
@@ -267,7 +285,7 @@ ok('returns: refund to same card/account + request by phone/Instagram DM with or
   /تلفن یا دایرکت اینستاگرام/.test(returns) && /شمارهٔ سفارش/.test(returns));
 
 /* ------------------------------------------------------- footer + links */
-var REQUIRED_LINKS = ['/contact', '/terms', '/privacy', '/shipping-returns', '/order', '/brands', '/shop#shop-categories'];
+var REQUIRED_LINKS = ['/contact', '/faq', '/terms', '/privacy', '/shipping-returns', '/order', '/brands', '/shop#shop-categories'];
 shells.forEach(function (file) {
   var rel = path.relative(rootDir, file).replace(/\\/g, '/');
   var html = fs.readFileSync(file, 'utf8');
@@ -282,6 +300,7 @@ shells.forEach(function (file) {
 });
 var footerTargets = {
   '/contact': 'site/contact.html',
+  '/faq': 'site/faq.html',
   '/terms': 'site/terms.html',
   '/privacy': 'site/privacy.html',
   '/shipping-returns': 'site/shipping-returns.html',
@@ -333,12 +352,13 @@ eq('owner name appears only in shop-config.js + /contact + /terms', ownerFiles.s
 /* ------------------------------------- sync tool + sitemap + robots */
 var check = cp.spawnSync(process.execPath, [path.join(rootDir, 'tools', 'sync-shop-footer.mjs'), '--check'], { encoding: 'utf8' });
 eq('static footer fallback in sync with shop-config.js', check.status, 0);
-ok('sync check reports 15 shells', /15 shells/.test(check.stdout || ''));
+ok('sync check reports 16 shells', /16 shells/.test(check.stdout || ''));
 
 var sitemap = read('supabase/functions/storefront-sitemap/index.ts');
-['/contact', '/terms', '/privacy', '/shipping-returns'].forEach(function (p) {
+['/contact', '/faq', '/terms', '/privacy', '/shipping-returns'].forEach(function (p) {
   ok('sitemap source lists ' + p, sitemap.indexOf('${base}' + p + '`') >= 0);
 });
+ok('serve-site fallback sitemap lists /faq', read('tools/serve-site.mjs').indexOf("'/faq'") >= 0);
 var robots = read('site/robots.txt');
 ok('robots.txt allows the legal pages', /Allow: \//.test(robots) &&
   !/^Disallow:\s*\/(contact|terms|privacy|shipping-returns)/m.test(robots));

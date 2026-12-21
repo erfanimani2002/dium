@@ -34,6 +34,8 @@
     shippingDays: '۳ تا ۵ روز کاری',
     returnDays: 7,
     refundDays: 3,
+    paymentHoldMinutes: 30,
+    preorderExtraDays: 2,
     enamadHtml: '',
     complaintUrl: ''
   };

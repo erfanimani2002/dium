@@ -24,15 +24,16 @@ var shells = [
   'site/index.html', 'site/shop.html', 'site/product.html', 'site/brand.html', 'site/brands.html',
   'site/category.html', 'site/cart.html', 'site/wishlist.html', 'site/checkout.html',
   'site/order.html', 'site/order/success.html',
-  'site/contact.html', 'site/terms.html', 'site/privacy.html', 'site/shipping-returns.html'
+  'site/contact.html', 'site/terms.html', 'site/privacy.html', 'site/shipping-returns.html',
+  'site/faq.html'
 ];
 var shellSrc = shells.map(function (f) { return { file: f, html: read(f) }; });
-ok('all 15 shells load shop-search.js before shop.js', shellSrc.every(function (s) {
+ok('all 16 shells load shop-search.js before shop.js', shellSrc.every(function (s) {
   var a = s.html.indexOf('/shop/shop-search.js');
   var b = s.html.indexOf('/shop/shop.js');
   return a >= 0 && b > a;
 }));
-ok('all 15 shells keep the #shop-suggest host', shellSrc.every(function (s) {
+ok('all 16 shells keep the #shop-suggest host', shellSrc.every(function (s) {
   return /id="shop-suggest"[^>]*hidden/.test(s.html);
 }));
 
@@ -67,7 +68,7 @@ ok('css: reduced motion disables suggestion animation', /\.shop-suggest,\s*\.sho
 ok('css: forced colors + print gate', /\.shop-suggest\s*\{\s*border:\s*1px solid CanvasText/.test(shopCss) &&
   /\.shop-suggest\s*\{\s*display:\s*none\s*!important/.test(shopCss));
 
-ok('sw: cache bumped to dium-v31', /CACHE = 'dium-v31'/.test(swJs));
+ok('sw: cache bumped to dium-v32', /CACHE = 'dium-v32'/.test(swJs));
 
 ok('migration: helpers + suggest RPC + full search redefinition', ['search_fold(', 'search_tokens(',
   'search_levenshtein(', 'search_tokens_match(', 'storefront_search_suggest(',
