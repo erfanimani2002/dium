@@ -2528,6 +2528,22 @@
   }
   .shop-terms { align-items: flex-start; }
   .shop-terms a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+  .shop-terms__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .shop-terms__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
   .shop-pay-links {
     flex: 1 1 100%;
     display: flex;

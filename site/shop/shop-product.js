@@ -8,15 +8,25 @@
     var parts = root.location.pathname.replace(/\/+$/, '').split('/');
     return decodeURIComponent(parts[parts.length - 1] || '');
   }
+  function maxQtyFrom(settings) {
+    if (root.ShopDB && typeof root.ShopDB.maxQtyPerLine === 'function') return root.ShopDB.maxQtyPerLine(settings);
+    var n = Number(settings && settings.max_qty_per_line);
+    if (!isFinite(n) || n < 1) n = 10;
+    return Math.max(1, Math.min(999, Math.floor(n)));
+  }
+  function isAvailable(item) {
+    return !!item && item.available !== false && item.in_stock !== false;
+  }
 
   function notFound(host) {
     host.innerHTML = '<div class="shop-empty shop-empty--error">محصول پیدا نشد یا دیگر در فروشگاه نیست.' +
       '<a class="btn btn--primary btn--sm" href="/shop">بازگشت به فروشگاه</a></div>';
   }
 
-  function render(host, p) {
+  function render(host, p, settings) {
     var categories = p.categories || [];
     var cat0 = categories[0];
+    var maxPerLine = maxQtyFrom(settings);
     host.innerHTML =
       '<nav class="shop-breadcrumb" aria-label="مسیر صفحه">' +
         '<a href="/">خانه</a>' + root.ShopIcons.svg('chevron-start', { rtl: false }) +
@@ -67,23 +77,14 @@
     var qtyInput = $('#pdp-qty');
 
     function variantPrice() { return selected ? selected.price : p.price; }
-    function available() { return selected ? selected.available : p.available; }
-    function stockOf() {
-      var s = selected ? selected.stock : p.stock;
-      if (s === null || s === undefined || s === '') return null;
-      var n = Number(s);
-      return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
-    }
-    function maxQty() {
-      var s = stockOf();
-      return s === null ? 99 : Math.max(1, Math.min(99, s));
-    }
+    function available() { return isAvailable(selected || p); }
+    function maxQty() { return maxPerLine; }
     function paintQty() {
       var plus = $('#pdp-plus'), minus = $('#pdp-minus'), note = $('#pdp-stock-note');
-      var m = maxQty(), s = stockOf();
+      var m = maxQty();
       if (plus) plus.disabled = !available() || qty >= m;
       if (minus) minus.disabled = qty <= 1;
-      if (note) note.textContent = available() && s !== null ? ('موجودی: ' + root.ShopI18n.faNum(s) + ' عدد') : '';
+      if (note) note.textContent = '';
     }
     function paintPrice() {
       var price = variantPrice();
@@ -126,17 +127,17 @@
     function add() {
       if ((p.variants || []).length && !selected) { root.ShopUI.toast('ابتدا نوع محصول را انتخاب کنید.'); return; }
       if (!available()) { root.ShopUI.toast('این محصول موجود نیست.'); return; }
-      var stock = stockOf(), max = maxQty(), requested = readQty();
+      var max = maxQty(), requested = readQty();
       var existing = root.ShopCart.read().filter(function (x) {
         return x.product_id === p.id && (x.variant_id || null) === (selected ? selected.id : null);
       })[0];
       var have = existing ? (Number(existing.qty) || 0) : 0;
-      if (stock !== null && have >= max) {
-        root.ShopUI.toast('حداکثر موجودی در سبد خرید است.');
+      if (have >= max) {
+        root.ShopUI.toast('حداکثر تعداد مجاز برای هر قلم در سبد خرید است.');
         return;
       }
       var qtyToAdd = requested;
-      if (stock !== null && have + qtyToAdd > max) qtyToAdd = Math.max(1, max - have);
+      if (have + qtyToAdd > max) qtyToAdd = Math.max(1, max - have);
       root.ShopCart.add({
         product_id: p.id,
         variant_id: selected ? selected.id : null,
@@ -148,7 +149,7 @@
         qty: qtyToAdd,
         max: max
       });
-      root.ShopUI.toast(qtyToAdd < requested ? 'تعداد به موجودی محدود شد.' : 'به سبد خرید اضافه شد.');
+      root.ShopUI.toast(qtyToAdd < requested ? 'تعداد به حداکثر مجاز هر قلم محدود شد.' : 'به سبد خرید اضافه شد.');
     }
     $('#pdp-add').addEventListener('click', add);
     $('#pdp-sticky-add').addEventListener('click', add);
@@ -214,8 +215,11 @@
     var slug = slugFromPath();
     if (!slug) { notFound(host); return; }
     root.ShopDB.product(slug).then(function (p) {
-      if (!p) notFound(host);
-      else render(host, p);
+      if (!p) { notFound(host); return null; }
+      var settingsP = root.ShopDB && typeof root.ShopDB.settings === 'function'
+        ? root.ShopDB.settings().catch(function () { return {}; })
+        : Promise.resolve({});
+      return settingsP.then(function (s) { render(host, p, s || {}); });
     }).catch(function (e) {
       root.ShopUI.error(host, 'دریافت محصول ناموفق بود. اتصال را بررسی کنید.');
       console.error(e);

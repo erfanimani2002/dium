@@ -102,21 +102,26 @@ ok('migration 018: cancellation/admin restore split real and phantom symmetrical
   })());
 
 ['refresh_product_availability', 'trg_products_availability', 'trg_variants_availability',
- 'save_product', 'save_variant', 'storefront_product', 'storefront_check_backorder',
- 'storefront_place_order', 'storefront_order_summary', 'cancel_order_internal',
- 'admin_update_order', 'admin_delete_order', 'admin_restore_order']
+ 'save_product', 'save_variant',
+ 'cancel_order_internal', 'admin_update_order', 'admin_delete_order', 'admin_restore_order']
   .forEach(function (name) {
     var m = lastDef(mig, name);
     var s = lastDef(setupSql, name);
     ok('migration 018: ' + name + ' body mirrored in setup.sql', !!m && m === s);
   });
+['storefront_product', 'storefront_check_backorder', 'storefront_place_order', 'storefront_order_summary']
+  .forEach(function (name) {
+    var m = lastDef(read('migrations/021_storefront_hide_stock.sql'), name);
+    var s = lastDef(setupSql, name);
+    ok('migration 021: ' + name + ' body (supersedes 018) mirrored in setup.sql', !!m && m === s);
+  });
 
-ok('setup.sql: public product payload exposes sellable total only; no phantom keys',
+ok('setup.sql: public product payload exposes booleans only; no numeric inventory keys',
   (function () {
     var body = lastDef(setupSql, 'storefront_product');
-    return /pv\.stock \+ pv\.phantom_stock/.test(body) &&
-      /p\.stock \+ p\.phantom_stock/.test(body) &&
-      body.indexOf("'phantom_stock'") < 0;
+    return /'available', v\.available/.test(body) && /'in_stock', v\.available/.test(body) &&
+      body.indexOf("'stock'") < 0 && body.indexOf('phantom_stock') < 0 &&
+      body.indexOf('backorder_qty') < 0;
   })());
 ok('setup.sql: old save_product/save_variant grants removed from the early grant block, new grants present',
   !/grant execute on function public\.save_product\(uuid, text, text, bigint, bigint, boolean, boolean, integer, integer, uuid, boolean\) to authenticated/.test(setupSql) &&
@@ -186,9 +191,12 @@ ok('manager: phantom fields on product + variant forms, label + business-rule he
   screensJs.indexOf('«موجودی» را افزایش و «موجودی کاذب» را کاهش دهید') >= 0 &&
   /phantomI\s*\?\s*UI\.field\('موجودی کاذب \(پیش‌فروش\)'/.test(screensJs) &&
   /phantom \? UI\.field\('موجودی کاذب \(پیش‌فروش\)'/.test(screensJs));
-ok('manager: list/detail show real stock and phantom separately',
-  /productPhantomStock/.test(screensJs) && screensJs.indexOf('پیش‌فروش ') >= 0 &&
-  screensJs.indexOf('موجودی واقعی') >= 0 && screensJs.indexOf('موجودی کاذب') >= 0);
+ok('manager: list/detail show real stock and phantom separately with colon label',
+  /productPhantomStock/.test(screensJs) && screensJs.indexOf('پیش‌فروش: ') >= 0 &&
+  screensJs.indexOf('موجودی واقعی') >= 0 && screensJs.indexOf('موجودی کاذب') >= 0 &&
+  screensJs.indexOf('هرگز به آن اضافه نمی‌شود') >= 0 &&
+  !/productStock\([^)]*\)\s*\+\s*Calc\.productPhantomStock/.test(screensJs) &&
+  !/stockOf\([^)]*\)\s*\+\s*phantomOf/.test(screensJs));
 ok('manager: order list/detail pre-order badge with quantities',
   screensJs.indexOf('شامل کالای پیش‌فروش / موجود نیست در انبار') >= 0 &&
   /function backorderBadge/.test(screensJs) && /backorderBadge\(o\)/.test(screensJs) &&
@@ -219,22 +227,24 @@ ok('ShopBackorder: exported helpers + verbatim sentences',
   typeof B.forCheck === 'function' && typeof B.forOrderItems === 'function' &&
   B.SINGLE_MESSAGE === SINGLE && B.PLURAL_MESSAGE === PLURAL);
 eq('ShopBackorder.build: no affected items -> null', B.build([]), null);
-eq('ShopBackorder.build: zero/negative ignored', B.build([{ name: 'x', backorder_qty: 0 }]), null);
+eq('ShopBackorder.build: non-backorder ignored', B.build([{ name: 'x', backorder: false }]), null);
 (function () {
-  var one = B.build([{ product_id: 'p1', variant_id: null, name: 'کرم', variant_name: '۵۰ میلی‌لیتر', qty: 4, backorder_qty: 2 }]);
+  var one = B.build([{ product_id: 'p1', variant_id: null, name: 'کرم', variant_name: '۵۰ میلی‌لیتر', qty: 4, backorder: true }]);
   eq('single product -> singular sentence', one.message, SINGLE);
   eq('single product -> singular flag', one.singular, true);
-  eq('single product -> line text', one.lines, ['۲ عدد از «کرم (۵۰ میلی‌لیتر)»']);
-  eq('single product -> count/totalQty', [one.count, one.totalQty], [1, 2]);
+  eq('single product -> line text uses own ordered qty only', one.lines, ['۴ عدد از «کرم (۵۰ میلی‌لیتر)»']);
+  eq('single product -> count/totalQty use own qty', [one.count, one.totalQty], [1, 4]);
+  eq('single product -> no numeric backorder field exposed', hasOwn(one.items[0], 'backorder_qty'), false);
 
   var two = B.build([
-    { product_id: 'p1', name: 'کرم', backorder_qty: 1 },
-    { product_id: 'p2', name: 'رژ', variant_name: 'قرمز', backorder_qty: 3 }
+    { product_id: 'p1', name: 'کرم', qty: 1, backorder: true },
+    { product_id: 'p2', name: 'رژ', variant_name: 'قرمز', qty: 3, backorder: true }
   ]);
   eq('multi product -> plural sentence', two.message, PLURAL);
   eq('multi product -> plural flag', two.singular, false);
   eq('multi product -> lines', two.lines, ['۱ عدد از «کرم»', '۳ عدد از «رژ (قرمز)»']);
-  eq('multi product -> totalQty', two.totalQty, 4);
+  eq('multi product -> totalQty sums own qty', two.totalQty, 4);
+  eq('line without own qty shows only the label', B.build([{ name: 'کرم', backorder: true }]).lines, ['«کرم»']);
 })();
 (function () {
   var lines = [
@@ -242,21 +252,25 @@ eq('ShopBackorder.build: zero/negative ignored', B.build([{ name: 'x', backorder
     { product_id: 'p2', variant_id: 'v2', name: 'رژ', variant_name: 'قرمز', qty: 2 }
   ];
   var res = B.forCheck(lines, [
-    { product_id: 'p1', variant_id: null, backorder_qty: 1 },
-    { product_id: 'p2', variant_id: 'v2', backorder_qty: 2 },
-    { product_id: 'unknown', variant_id: null, backorder_qty: 9 }
+    { product_id: 'p1', variant_id: null, backorder: true },
+    { product_id: 'p2', variant_id: 'v2', backorder: true },
+    { product_id: 'unknown', variant_id: null, backorder: true }
   ]);
-  eq('forCheck maps server lines to cart names', res.lines, ['۱ عدد از «کرم»', '۲ عدد از «رژ (قرمز)»']);
+  eq('forCheck maps server boolean flags to cart lines using own qty', res.lines, ['۴ عدد از «کرم»', '۲ عدد از «رژ (قرمز)»']);
   eq('forCheck uses plural for two lines', res.message, PLURAL);
   eq('forCheck empty result -> null', B.forCheck(lines, []), null);
-  var one = B.forCheck([lines[1]], [{ product_id: 'p2', variant_id: 'v2', backorder_qty: 2 }]);
+  var one = B.forCheck([lines[1]], [{ product_id: 'p2', variant_id: 'v2', backorder: true }]);
   eq('forCheck variant match -> singular', [one.singular, one.lines[0]], [true, '۲ عدد از «رژ (قرمز)»']);
+  var legacy = B.forCheck([lines[0]], [{ product_id: 'p1', variant_id: null, backorder_qty: 1 }]);
+  eq('forCheck pre-021 payload still uses own qty (never the old count)', legacy.lines, ['۴ عدد از «کرم»']);
 
   var ord = B.forOrderItems([
-    { name: 'کرم', brand: 'دیوم', variant_name: '۵۰', qty: 4, backorder_qty: 1 },
-    { name: 'رژ', brand: 'دیوم', qty: 1, backorder_qty: 0 }
+    { name: 'کرم', brand: 'دیوم', variant_name: '۵۰', qty: 4, backorder: true },
+    { name: 'رژ', brand: 'دیوم', qty: 1, backorder: false }
   ]);
-  eq('forOrderItems reads backorder_qty from summary items', ord.lines, ['۱ عدد از «کرم دیوم (۵۰)»']);
+  eq('forOrderItems reads boolean backorder from summary items (own qty only)', ord.lines, ['۴ عدد از «کرم دیوم (۵۰)»']);
+  var legacyOrd = B.forOrderItems([{ name: 'کرم', qty: 4, backorder_qty: 1 }]);
+  eq('forOrderItems pre-021 payload still uses own qty', legacyOrd.lines, ['۴ عدد از «کرم»']);
   var html = B.html(ord);
   ok('notice html carries title, line, verbatim message and aria hook',
     html.indexOf('data-backorder-notice') >= 0 && html.indexOf('اطلاعیه پیش‌فروش') >= 0 &&
@@ -266,7 +280,7 @@ eq('ShopBackorder.build: zero/negative ignored', B.build([{ name: 'x', backorder
   ok('notice html adds the Alopeyk delay note only when requested',
     withAlo.indexOf(esc(B.ALOPEYK_NOTE)) >= 0 &&
     B.ALOPEYK_NOTE.indexOf('ارسال امروز') >= 0);
-  var escaped = B.html(B.build([{ name: '<b>x</b>', backorder_qty: 1 }]));
+  var escaped = B.html(B.build([{ name: '<b>x</b>', qty: 1, backorder: true }]));
   ok('notice html escapes product names', escaped.indexOf('&lt;b&gt;x&lt;/b&gt;') >= 0 && escaped.indexOf('<b>x</b>') < 0);
 })();
 
@@ -306,7 +320,7 @@ async function bootCheckout(opts) {
   var products = opts.products || {};
   function productFor(slug) {
     if (products[slug]) return products[slug];
-    return { slug: slug, name: lines[0].name, price: 100000, available: true, stock: 10, image: 'x/c.webp', variants: [] };
+    return { slug: slug, name: lines[0].name, price: 100000, available: true, in_stock: true, image: 'x/c.webp', variants: [] };
   }
   var checkCalls = [];
   var placeCalls = [];
@@ -483,7 +497,7 @@ function summaryText(h) {
 
   /* 2) single product backorder notice in step 2, above confirm, repeated in summary */
   h = await bootCheckout({
-    checkBackorder: function () { return Promise.resolve([{ product_id: 'p1', variant_id: null, backorder_qty: 2 }]); }
+    checkBackorder: function () { return Promise.resolve([{ product_id: 'p1', variant_id: null, backorder: true }]); }
   });
   fillStep1(h);
   await settle();
@@ -493,13 +507,13 @@ function summaryText(h) {
   ok('single backorder: notice box sits above the pay/confirm button',
     slot >= 0 && confirm > slot &&
     html.indexOf('data-backorder-notice') >= 0 &&
-    html.indexOf('۲ عدد از «کرم»') >= 0 &&
+    html.indexOf('۴ عدد از «کرم»') >= 0 &&
     html.indexOf(esc(SINGLE)) >= 0 &&
     html.indexOf(esc(PLURAL)) < 0);
   ok('single backorder: order summary repeats the notice',
     summaryText(h).indexOf('data-backorder-notice') >= 0 &&
     summaryText(h).indexOf(esc(SINGLE)) >= 0 &&
-    summaryText(h).indexOf('۲ عدد از «کرم»') >= 0);
+    summaryText(h).indexOf('۴ عدد از «کرم»') >= 0);
   /* placing still works and keeps the cart items */
   h.registry['co-terms'].checked = true;
   h.registry['co-place'].click();
@@ -514,23 +528,23 @@ function summaryText(h) {
       { product_id: 'p2', variant_id: 'v2', slug: 'lip', name: 'رژ لب', variant_name: 'قرمز', price: 50000, image: 'x/l.webp', qty: 3 }
     ],
     products: {
-      cream: { slug: 'cream', name: 'کرم', price: 100000, available: true, stock: 10, image: 'x/c.webp', variants: [] },
-      lip: { slug: 'lip', name: 'رژ لب', price: 50000, available: true, stock: 10, image: 'x/l.webp',
-        variants: [{ id: 'v2', name: 'قرمز', price: 50000, available: true, stock: 10 }] }
+      cream: { slug: 'cream', name: 'کرم', price: 100000, available: true, in_stock: true, image: 'x/c.webp', variants: [] },
+      lip: { slug: 'lip', name: 'رژ لب', price: 50000, available: true, in_stock: true, image: 'x/l.webp',
+        variants: [{ id: 'v2', name: 'قرمز', price: 50000, available: true, in_stock: true }] }
     },
     checkBackorder: function () {
       return Promise.resolve([
-        { product_id: 'p1', variant_id: null, backorder_qty: 2 },
-        { product_id: 'p2', variant_id: 'v2', backorder_qty: 1 }
+        { product_id: 'p1', variant_id: null, backorder: true },
+        { product_id: 'p2', variant_id: 'v2', backorder: true }
       ]);
     }
   });
   fillStep1(h);
   await settle();
   html = h.box.innerHTML;
-  ok('multi backorder: plural sentence, both lines, no singular sentence',
+  ok('multi backorder: plural sentence, both lines (own qty), no singular sentence',
     html.indexOf(esc(PLURAL)) >= 0 && html.indexOf(esc(SINGLE)) < 0 &&
-    html.indexOf('۲ عدد از «کرم»') >= 0 && html.indexOf('۱ عدد از «رژ لب (قرمز)»') >= 0);
+    html.indexOf('۲ عدد از «کرم»') >= 0 && html.indexOf('۳ عدد از «رژ لب (قرمز)»') >= 0);
 
   /* 4a) no backorder: Alopeyk card promises same-day with a call-ahead line */
   h = await bootCheckout();
@@ -543,7 +557,7 @@ function summaryText(h) {
 
   /* 4b) Alopeyk + backorder: soften promise + delay note in notice */
   h = await bootCheckout({
-    checkBackorder: function () { return Promise.resolve([{ product_id: 'p1', variant_id: null, backorder_qty: 2 }]); }
+    checkBackorder: function () { return Promise.resolve([{ product_id: 'p1', variant_id: null, backorder: true }]); }
   });
   fillStep1(h, { province: 'تهران', city: 'تهران' });
   await settle();
@@ -563,7 +577,7 @@ function summaryText(h) {
 
   /* 5) no Alopeyk note when post is selected */
   h = await bootCheckout({
-    checkBackorder: function () { return Promise.resolve([{ product_id: 'p1', variant_id: null, backorder_qty: 1 }]); }
+    checkBackorder: function () { return Promise.resolve([{ product_id: 'p1', variant_id: null, backorder: true }]); }
   });
   fillStep1(h, { province: 'تهران', city: 'تهران' });
   await settle();
@@ -585,6 +599,31 @@ function summaryText(h) {
   await settle();
   ok('failed check_backorder request degrades safely',
     h.box.innerHTML.indexOf('id="co-place"') >= 0 && h.box.innerHTML.indexOf('data-backorder-notice') < 0);
+
+  /* 8) per-line cap from settings; legacy numeric stock is ignored */
+  h = await bootCheckout({
+    settings: { post_fee: 190000, alopeyk_cities: ['تهران'], max_qty_per_line: 2 },
+    lines: [{ product_id: 'p1', variant_id: null, slug: 'cream', name: 'کرم', variant_name: '', price: 100000, image: 'x/c.webp', qty: 3 }]
+  });
+  fillStep1(h);
+  await settle();
+  ok('checkout: qty above max_qty_per_line is invalid with the generic number-free message',
+    h.box.innerHTML.indexOf('shop-checkout-line is-bad') >= 0 &&
+    h.box.innerHTML.indexOf('این تعداد از «کرم» در حال حاضر قابل سفارش نیست.') >= 0 &&
+    h.box.innerHTML.indexOf('موجودی') < 0 && !/[0-9۰-۹] عدد/.test(h.box.innerHTML));
+
+  h = await bootCheckout({
+    lines: [{ product_id: 'p1', variant_id: null, slug: 'cream', name: 'کرم', variant_name: '', price: 100000, image: 'x/c.webp', qty: 4 }],
+    products: {
+      cream: { slug: 'cream', name: 'کرم', price: 100000, available: true, in_stock: true, stock: 1, image: 'x/c.webp', variants: [] }
+    }
+  });
+  fillStep1(h);
+  await settle();
+  ok('checkout: legacy numeric stock in a payload is ignored when booleans say available',
+    h.box.innerHTML.indexOf('shop-checkout-line is-bad') < 0 &&
+    h.box.innerHTML.indexOf('قابل سفارش نیست') < 0 &&
+    h.box.innerHTML.indexOf('موجودی') < 0);
 
   console.log('\n' + passed + ' checks passed');
 })().catch(function (e) {

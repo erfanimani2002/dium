@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   var KEY = 'dium-shop-cart';
+  var DEFAULT_CAP = 999;
 
   function read() {
     try {
@@ -38,6 +39,13 @@
     badge.hidden = n === 0;
   }
 
+  function capOf(max) {
+    if (max === undefined || max === null) return DEFAULT_CAP;
+    var m = Number(max);
+    if (!isFinite(m) || m < 0) return DEFAULT_CAP;
+    return Math.max(1, Math.min(DEFAULT_CAP, Math.floor(m)));
+  }
+
   root.ShopCart = {
     read: read,
     count: count,
@@ -52,11 +60,7 @@
       var list = read();
       var existing = list.filter(function (l) { return same(l, line.product_id, line.variant_id); })[0];
       var qty = Math.max(1, Math.floor(Number(line.qty) || 1));
-      var cap = 99;
-      if (line.max !== undefined && line.max !== null) {
-        var m = Number(line.max);
-        if (isFinite(m) && m >= 0) cap = Math.max(1, Math.min(99, Math.floor(m)));
-      }
+      var cap = capOf(line.max);
       if (existing) existing.qty = Math.min(cap, (Number(existing.qty) || 0) + qty);
       else list.push({
         product_id: line.product_id,
@@ -78,28 +82,20 @@
     },
     setQty: function (productId, variantId, qty, max) {
       var list = read();
-      var cap = 99;
-      if (max !== undefined && max !== null) {
-        var m = Number(max);
-        if (isFinite(m) && m >= 0) cap = Math.max(1, Math.min(99, Math.floor(m)));
-      }
+      var cap = capOf(max);
       var n = Math.max(1, Math.min(cap, Math.floor(Number(qty) || 1)));
       list.forEach(function (l) { if (same(l, productId, variantId)) l.qty = n; });
       write(list);
     },
     /* Pick / change the variant of a cart line. If the same product + chosen
        variant is already in the cart the two lines merge (quantities add,
-       capped to the variant's stock / 99) instead of leaving duplicates. */
+       capped to the per-line limit) instead of leaving duplicates. */
     changeVariant: function (productId, variantId, variant, max) {
       if (!variant || !variant.id) return { ok: false, merged: false, qty: 0 };
       var list = read();
       var source = list.filter(function (l) { return same(l, productId, variantId || null); })[0];
       if (!source) return { ok: false, merged: false, qty: 0 };
-      var cap = 99;
-      if (max !== undefined && max !== null) {
-        var m = Number(max);
-        if (isFinite(m) && m >= 1) cap = Math.max(1, Math.min(99, Math.floor(m)));
-      }
+      var cap = capOf(max);
       var target = list.filter(function (l) {
         return l !== source && l.product_id === productId && (l.variant_id || null) === variant.id;
       })[0];

@@ -41,8 +41,17 @@
     return homePromise;
   }
 
+  /* Per-line order cap from storefront_settings(); 10 when the setting is
+     absent (older backend) or malformed. The server enforces the same cap. */
+  function maxQtyPerLine(settings) {
+    var n = Number(settings && settings.max_qty_per_line);
+    if (!isFinite(n) || n < 1) n = 10;
+    return Math.max(1, Math.min(999, Math.floor(n)));
+  }
+
   root.ShopDB = {
     rpc: rpc,
+    maxQtyPerLine: maxQtyPerLine,
     home: home,
     catalog: function (limit, offset) { return rpc('storefront_catalog', { p_limit: limit || 24, p_offset: offset || 0 }); },
     search: function (params) { return rpc('storefront_search', params || {}); },

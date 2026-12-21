@@ -97,6 +97,7 @@ insert into public.settings (key, value) values
   ('telegram_paused', '0'),
   ('allow_negative_stock', '0'),
   ('low_stock_threshold', '3'),
+  ('max_qty_per_line', '10'),
   ('expense_categories', '["بسته‌بندی","پست","تبلیغات","حقوق","سایر"]')
 on conflict (key) do nothing;
 
@@ -2026,6 +2027,9 @@ declare
   e record;
   n integer := 0;
   v_product uuid;
+  v_variant uuid;
+  v_sale bigint;
+  v_cost bigint;
 begin
   if not public.is_member() then raise exception 'دسترسی غیرمجاز'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0
@@ -2034,20 +2038,49 @@ begin
   end if;
 
   for e in select value as v from jsonb_array_elements(p_items) loop
+    if jsonb_typeof(e.v) <> 'object'
+       or coalesce(e.v->>'product_id', '') = ''
+       or (not (e.v ? 'sale_price') and not (e.v ? 'purchase_price')) then
+      raise exception 'فهرست قیمت‌ها نامعتبر است';
+    end if;
     v_product := (e.v->>'product_id')::uuid;
-    if (e.v->>'variant_id') is null or (e.v->>'variant_id') = '' then
+    v_variant := nullif(e.v->>'variant_id', '')::uuid;
+    /* Only keys present on the item are written. On a variant an explicit
+       JSON null clears the override (inherit the product price); an absent
+       key leaves that column untouched. The base price of a simple product
+       is never null, so a null value there keeps the current price. */
+    v_sale := null;
+    v_cost := null;
+    if e.v ? 'sale_price' then
+      begin
+        v_sale := (e.v->>'sale_price')::bigint;
+      exception when others then
+        raise exception 'قیمت نامعتبر است';
+      end;
+      if v_sale is not null and v_sale < 0 then raise exception 'قیمت نباید منفی باشد'; end if;
+    end if;
+    if e.v ? 'purchase_price' then
+      begin
+        v_cost := (e.v->>'purchase_price')::bigint;
+      exception when others then
+        raise exception 'قیمت نامعتبر است';
+      end;
+      if v_cost is not null and v_cost < 0 then raise exception 'قیمت نباید منفی باشد'; end if;
+    end if;
+
+    if v_variant is null then
       update public.products
-         set sale_price = coalesce((e.v->>'sale_price')::bigint, sale_price),
-             purchase_price = coalesce((e.v->>'purchase_price')::bigint, purchase_price),
+         set sale_price = case when (e.v ? 'sale_price') then coalesce(v_sale, sale_price) else sale_price end,
+             purchase_price = case when (e.v ? 'purchase_price') then coalesce(v_cost, purchase_price) else purchase_price end,
              updated_at = now()
        where id = v_product;
       if not found then raise exception 'محصول پیدا نشد'; end if;
     else
-      update public.product_variants v
-         set sale_price = (e.v->>'sale_price')::bigint,
-             purchase_price = (e.v->>'purchase_price')::bigint
-       where v.id = (e.v->>'variant_id')::uuid
-         and v.product_id = v_product;
+      update public.product_variants pv
+         set sale_price = case when (e.v ? 'sale_price') then v_sale else pv.sale_price end,
+             purchase_price = case when (e.v ? 'purchase_price') then v_cost else pv.purchase_price end
+       where pv.id = v_variant
+         and pv.product_id = v_product;
       if not found then raise exception 'نوع محصول پیدا نشد'; end if;
       update public.products set updated_at = now() where id = v_product;
     end if;
@@ -4063,6 +4096,7 @@ create or replace function public.storefront_settings()
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'post_fee', public.setting_int('post_fee', 190000),
+    'max_qty_per_line', least(999, greatest(1, public.setting_int('max_qty_per_line', 10))),
     'bank_name', coalesce((select value from public.settings where key = 'storefront_bank_name'), ''),
     'card_number', coalesce((select value from public.settings where key = 'storefront_card_number'), ''),
     'card_holder', coalesce((select value from public.settings where key = 'storefront_card_holder'), ''),
@@ -5489,6 +5523,11 @@ begin
     if v !~ '^[0-9]+(\.[0-9]+)?$' or v::numeric <= 0 or v::numeric > 10 then
       raise exception 'ضریب اسنپ‌پی نامعتبر است';
     end if;
+  elsif p_key = 'max_qty_per_line' then
+    if v !~ '^[0-9]{1,3}$' or v::int < 1 or v::int > 999 then
+      raise exception 'حداکثر تعداد هر قلم باید بین ۱ تا ۹۹۹ باشد';
+    end if;
+    v := v::int::text;
   elsif p_key in ('telegram_paused', 'allow_negative_stock') then
     if v not in ('0', '1', 'true', 'false') then raise exception 'مقدار تنظیم نامعتبر است'; end if;
     v := case when v in ('1', 'true') then '1' else '0' end;
@@ -6189,22 +6228,15 @@ revoke all on function public.save_variant(uuid, uuid, text, bigint, bigint, int
 grant execute on function public.save_variant(uuid, uuid, text, bigint, bigint, integer, boolean, integer, integer) to authenticated;
 
 -- ---------------------------------------------------------------- public payload
--- Customers only ever see the sellable total (stock + phantom_stock) in the
--- `stock` field; the split is never exposed here.
+-- Customers only ever see booleans (available / in_stock); no stock quantity
+-- (real, phantom or sellable total) is exposed by any public RPC (migration 021).
 create or replace function public.storefront_product(p_slug text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'id', v.id, 'slug', v.slug, 'name', v.name, 'brand', v.brand,
     'price', v.price, 'compare_at', v.compare_at_price,
     'available', v.available,
-    'stock', case
-      when exists (select 1 from public.product_variants pvx
-                    where pvx.product_id = v.id and not pvx.archived)
-      then (select coalesce(sum(pvx.stock + pvx.phantom_stock), 0)::int
-              from public.product_variants pvx
-             where pvx.product_id = v.id and not pvx.archived)
-      else (p.stock + p.phantom_stock)::int
-    end,
+    'in_stock', v.available,
     'image', v.image,
     'short_description', v.short_description, 'categories', v.categories,
     'description', s.description,
@@ -6223,7 +6255,7 @@ returns jsonb language sql stable security definer set search_path = public as $
                         'id', pv.id, 'name', pv.name,
                         'price', coalesce(pv.sale_price, v.price),
                         'available', pv.available,
-                        'stock', (pv.stock + pv.phantom_stock)::int,
+                        'in_stock', pv.available,
                         'swatch_color', pv.swatch_color,
                         'swatch_image', pv.swatch_image_path)
                         order by pv.sort_order, pv.name), '[]'::jsonb)
@@ -6237,8 +6269,8 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 
 -- ---------------------------------------------------------------- backorder preview
--- Checkout calls this to learn which lines need sourcing. It returns only the
--- per-line extra quantity, never the phantom count or real stock split.
+-- Checkout calls this to learn which lines need sourcing. It returns only a
+-- boolean `backorder` flag per line, never any quantity or stock split.
 create or replace function public.storefront_check_backorder(p_items jsonb)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
@@ -6248,7 +6280,6 @@ declare
   pr record;
   vr record;
   v_real integer;
-  v_back integer;
 begin
   if p_items is null or jsonb_typeof(p_items) <> 'array'
      or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 100 then
@@ -6290,9 +6321,8 @@ begin
       v_real := greatest(0, coalesce(pr.stock, 0));
     end if;
     if rec.qty > v_real then
-      v_back := rec.qty - v_real;
       v_out := v_out || jsonb_build_array(jsonb_build_object(
-        'product_id', pr.id, 'variant_id', rec.vid, 'backorder_qty', v_back));
+        'product_id', pr.id, 'variant_id', rec.vid, 'backorder', true));
     end if;
   end loop;
   return v_out;
@@ -6349,7 +6379,7 @@ declare
   v_post_fee bigint;
   v_mult numeric;
   v_step bigint;
-  v_order_id uuid;
+  v_order_id uuid := gen_random_uuid();
   v_code text;
   v_expires timestamptz;
   v_hist jsonb;
@@ -6370,6 +6400,8 @@ declare
   v_brand text;
   v_real integer;
   v_back integer;
+  v_max_qty integer;
+  v_fail_name text;
 begin
   if not coalesce(p_terms, false) then
     return jsonb_build_object('ok', false, 'reason', 'terms', 'message', 'پذیرش قوانین فروشگاه الزامی است');
@@ -6436,6 +6468,7 @@ begin
         from jsonb_array_elements(p_items) with ordinality as t(e, ord)
        group by 1, 2
     ) t;
+  v_max_qty := least(999, greatest(1, public.setting_int('max_qty_per_line', 10)));
 
   begin
     v_ip := coalesce((current_setting('request.headers', true))::jsonb->>'x-forwarded-for', '');
@@ -6479,6 +6512,10 @@ begin
     if not found then return jsonb_build_object('ok', false, 'reason', 'product', 'message', 'یکی از محصولات پیدا نشد'); end if;
     if pr.archived then return jsonb_build_object('ok', false, 'reason', 'product', 'message', 'محصول «' || pr.name || '» دیگر در فروشگاه نیست'); end if;
     if pr.manual_unavailable then return jsonb_build_object('ok', false, 'reason', 'stock', 'message', 'محصول «' || pr.name || '» موجود نیست'); end if;
+    if v_qty > v_max_qty then
+      return jsonb_build_object('ok', false, 'reason', 'quantity',
+        'message', 'این تعداد از «' || pr.name || '» در حال حاضر قابل سفارش نیست.');
+    end if;
     v_brand := null;
     if pr.brand_id is not null then select b.name into v_brand from public.brands b where b.id = pr.brand_id; end if;
     if rec.vid is not null then
@@ -6489,7 +6526,8 @@ begin
       v_cost := coalesce(vr.purchase_price, pr.purchase_price);
       v_real := greatest(0, coalesce(vr.stock, 0));
       if v_qty > v_real + greatest(0, coalesce(vr.phantom_stock, 0)) then
-        return jsonb_build_object('ok', false, 'reason', 'stock', 'message', 'موجودی «' || pr.name || ' / ' || vr.name || '» کافی نیست');
+        return jsonb_build_object('ok', false, 'reason', 'stock',
+          'message', 'این تعداد از «' || pr.name || '» در حال حاضر قابل سفارش نیست.');
       end if;
       v_back := greatest(0, v_qty - v_real);
       v_items := v_items || jsonb_build_array(jsonb_build_object(
@@ -6505,7 +6543,8 @@ begin
       v_cost := pr.purchase_price;
       v_real := greatest(0, coalesce(pr.stock, 0));
       if v_qty > v_real + greatest(0, coalesce(pr.phantom_stock, 0)) then
-        return jsonb_build_object('ok', false, 'reason', 'stock', 'message', 'موجودی «' || pr.name || '» کافی نیست');
+        return jsonb_build_object('ok', false, 'reason', 'stock',
+          'message', 'این تعداد از «' || pr.name || '» در حال حاضر قابل سفارش نیست.');
       end if;
       v_back := greatest(0, v_qty - v_real);
       v_items := v_items || jsonb_build_array(jsonb_build_object(
@@ -6533,15 +6572,6 @@ begin
     v_disc_code := v_disc->>'code';
     v_disc_kind := v_disc->>'kind';
     v_disc_value := (v_disc->>'value')::bigint;
-    -- reserve one use atomically; nothing has been written yet, so a return
-    -- here leaves the database untouched
-    update public.discount_codes
-       set used_count = used_count + 1, updated_at = now()
-     where id = v_disc_id and (max_uses is null or used_count < max_uses);
-    if not found then
-      return jsonb_build_object('ok', false, 'reason', 'exhausted',
-        'message', 'ظرفیت این کد تخفیف تکمیل شده است');
-    end if;
   end if;
 
   v_post_fee := public.setting_int('post_fee', 190000);
@@ -6557,60 +6587,85 @@ begin
   v_expires := now() + interval '30 minutes';
   v_hist := jsonb_build_array(jsonb_build_object('status', 'new', 'at', now(), 'by', null, 'note', 'سفارش فروشگاه'));
 
-  insert into public.orders (
-    customer, phone, address, postal_code, items, method, shipping_method,
-    shipping_payment_method, shipping_fee, snapp_multiplier, rounding_step,
-    discount, sub, net, cogs, profit, total, payout,
-    snapp_part, snapp_charge, cash_charge, snapp_fee, snapp_deposit,
-    fee_in_snapp, status, status_history, note, last_actor)
-  values (
-    v_customer, v_phone, v_province || '، ' || v_city || '، ' || trim(p_address), v_postal,
-    v_items, 'cash', v_db_shipping, 'cash', v_ship_fee, v_mult, v_step,
-    v_discount, v_sub, v_net, v_cogs, v_profit, v_total, v_payout,
-    0, v_snapp_charge, v_cash_charge, v_snapp_fee, v_snapp_deposit,
-    true, 'new', v_hist, left(v_note, 1000), null)
-  returning id into v_order_id;
-
-  for rec in
-    select (e->>'product_id')::uuid as pid,
-           nullif(e->>'variant_id', '')::uuid as vid,
-           (e->>'qty')::integer as qty,
-           coalesce((e->>'backorder_qty')::integer, 0) as backorder_qty
-      from jsonb_array_elements(v_items) as e
-  loop
-    if rec.qty - rec.backorder_qty > 0 then
-      perform public.apply_stock_delta(
-        rec.pid, rec.vid, -(rec.qty - rec.backorder_qty), 'sale', v_order_id, null, null);
-    end if;
-    if rec.backorder_qty > 0 then
-      if rec.vid is not null then
-        update public.product_variants
-           set phantom_stock = phantom_stock - rec.backorder_qty
-         where id = rec.vid and product_id = rec.pid
-           and phantom_stock >= rec.backorder_qty;
-        if not found then
-          raise exception 'موجودی کاذب کافی نیست';
-        end if;
-        perform public.refresh_product_availability(rec.pid);
-      else
-        update public.products
-           set phantom_stock = phantom_stock - rec.backorder_qty
-         where id = rec.pid and phantom_stock >= rec.backorder_qty;
-        if not found then
-          raise exception 'موجودی کاذب کافی نیست';
-        end if;
+  begin
+    if v_disc_id is not null then
+      -- reserve one use atomically inside the order subtransaction: any stock
+      -- failure below rolls the reservation, order and movements back together
+      update public.discount_codes
+         set used_count = used_count + 1, updated_at = now()
+       where id = v_disc_id and (max_uses is null or used_count < max_uses);
+      if not found then
+        return jsonb_build_object('ok', false, 'reason', 'exhausted',
+          'message', 'ظرفیت این کد تخفیف تکمیل شده است');
       end if;
     end if;
-  end loop;
 
-  insert into public.order_storefront (order_id, public_code, source, idempotency_key, expires_at, province, city)
-  values (v_order_id, v_code, 'storefront', v_idem, v_expires, v_province, v_city);
-  insert into public.order_payments (order_id, method, status, amount)
-  values (v_order_id, 'card', 'unpaid', v_total);
-  if v_disc_id is not null then
-    insert into public.order_discounts (order_id, code_id, code, kind, value, amount, customer_key)
-    values (v_order_id, v_disc_id, v_disc_code, v_disc_kind, v_disc_value, v_discount, v_phone);
-  end if;
+    insert into public.orders (
+      id, customer, phone, address, postal_code, items, method, shipping_method,
+      shipping_payment_method, shipping_fee, snapp_multiplier, rounding_step,
+      discount, sub, net, cogs, profit, total, payout,
+      snapp_part, snapp_charge, cash_charge, snapp_fee, snapp_deposit,
+      fee_in_snapp, status, status_history, note, last_actor)
+    values (
+      v_order_id,
+      v_customer, v_phone, v_province || '، ' || v_city || '، ' || trim(p_address), v_postal,
+      v_items, 'cash', v_db_shipping, 'cash', v_ship_fee, v_mult, v_step,
+      v_discount, v_sub, v_net, v_cogs, v_profit, v_total, v_payout,
+      0, v_snapp_charge, v_cash_charge, v_snapp_fee, v_snapp_deposit,
+      true, 'new', v_hist, left(v_note, 1000), null)
+    returning id into v_order_id;
+
+    for rec in
+      select (e->>'product_id')::uuid as pid,
+             nullif(e->>'variant_id', '')::uuid as vid,
+             (e->>'qty')::integer as qty,
+             coalesce((e->>'backorder_qty')::integer, 0) as backorder_qty,
+             coalesce(e->>'name', '') as name
+        from jsonb_array_elements(v_items) as e
+    loop
+      v_fail_name := rec.name;
+      if rec.qty - rec.backorder_qty > 0 then
+        perform public.apply_stock_delta(
+          rec.pid, rec.vid, -(rec.qty - rec.backorder_qty), 'sale', v_order_id, null, null);
+      end if;
+      if rec.backorder_qty > 0 then
+        if rec.vid is not null then
+          update public.product_variants
+             set phantom_stock = phantom_stock - rec.backorder_qty
+           where id = rec.vid and product_id = rec.pid
+             and phantom_stock >= rec.backorder_qty;
+          if not found then
+            raise exception 'موجودی کاذب کافی نیست';
+          end if;
+          perform public.refresh_product_availability(rec.pid);
+        else
+          update public.products
+             set phantom_stock = phantom_stock - rec.backorder_qty
+           where id = rec.pid and phantom_stock >= rec.backorder_qty;
+          if not found then
+            raise exception 'موجودی کاذب کافی نیست';
+          end if;
+        end if;
+      end if;
+    end loop;
+
+    insert into public.order_storefront (order_id, public_code, source, idempotency_key, expires_at, province, city)
+    values (v_order_id, v_code, 'storefront', v_idem, v_expires, v_province, v_city);
+    insert into public.order_payments (order_id, method, status, amount)
+    values (v_order_id, 'card', 'unpaid', v_total);
+    if v_disc_id is not null then
+      insert into public.order_discounts (order_id, code_id, code, kind, value, amount, customer_key)
+      values (v_order_id, v_disc_id, v_disc_code, v_disc_kind, v_disc_value, v_discount, v_phone);
+    end if;
+  exception when others then
+    -- race-time stock shortage from apply_stock_delta or a phantom decrement:
+    -- never leak counts or internal labels, report one generic message
+    if sqlerrm like '%کافی نیست%' or sqlerrm like '%موجودی:%' then
+      return jsonb_build_object('ok', false, 'reason', 'stock',
+        'message', 'این تعداد از «' || coalesce(nullif(v_fail_name, ''), 'این محصول') || '» در حال حاضر قابل سفارش نیست.');
+    end if;
+    raise;
+  end;
 
   return jsonb_build_object('ok', true, 'public_code', v_code, 'order_id', v_order_id,
     'total', v_total, 'discount', v_discount, 'expires_at', v_expires);
@@ -6641,7 +6696,7 @@ begin
                  'variant_name', coalesce(i->>'variant_name', ''),
                  'qty', (i->>'qty')::int,
                  'sale', (i->>'sale')::bigint,
-                 'backorder_qty', coalesce((i->>'backorder_qty')::int, 0))
+                 'backorder', (coalesce((i->>'backorder_qty')::int, 0) > 0))
                order by ord), '[]'::jsonb)
               from jsonb_array_elements(o.items) with ordinality as t(i, ord)))
     into v

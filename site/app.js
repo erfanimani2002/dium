@@ -323,15 +323,23 @@ const CONFIG = Object.assign({
     DB.subscribe(function (table) {
       if (!App.user) return;
       clearTimeout(realtimeTimer);
-      realtimeTimer = setTimeout(async function () {
-        try {
-          if (table === 'settings') { App.settings = await DB.loadSettings(); Screens.state.settings = App.settings; }
-          else await Screens.reloadCatalog();
-          if (Screens.state.view === 'neworder') return;
-          await Screens.refresh({ silent: false });
-        } catch (e) { /* best effort */ }
-      }, 900);
+      realtimeTimer = setTimeout(function () { runRealtime(table); }, 900);
     });
+  }
+  async function runRealtime(table) {
+    /* Never rebuild the inventory list while a price input is focused: a
+       repaint would replace the focused node and drop the value being typed. */
+    if (table !== 'settings' && Screens.isEditingPrice && Screens.isEditingPrice()) {
+      clearTimeout(realtimeTimer);
+      realtimeTimer = setTimeout(function () { runRealtime(table); }, 900);
+      return;
+    }
+    try {
+      if (table === 'settings') { App.settings = await DB.loadSettings(); Screens.state.settings = App.settings; }
+      else await Screens.reloadCatalog();
+      if (Screens.state.view === 'neworder') return;
+      await Screens.refresh({ silent: false });
+    } catch (e) { /* best effort */ }
   }
   /* The old root-scoped worker owned the previous push subscription. On start,
      if permission is already granted but the new /manager registration has no

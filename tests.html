@@ -453,6 +453,19 @@
       eq('تبدیل ارقام فارسی', Calc.toEnDigits('۱۲۳۴۵۶۷۸۹'), '123456789');
     })();
 
+    /* 8b — partial price patch */
+    section('۸ب) وصله قیمت انبار');
+    (function () {
+      var p = { sale_price: 600000, purchase_price: 400000 };
+      var v = { sale_price: 800000, purchase_price: null };
+      eq('فقط فروش', JSON.stringify(Calc.pricePatch(p, { sale: '۷۱۰٬۰۰۰', cost: '۴۰۰٬۰۰۰' }, { variant: false })), JSON.stringify({ sale_price: 710000 }));
+      eq('فقط خرید', JSON.stringify(Calc.pricePatch(p, { sale: '۶۰۰٬۰۰۰', cost: '450,000' }, { variant: false })), JSON.stringify({ purchase_price: 450000 }));
+      eq('بدون تغییر', JSON.stringify(Calc.pricePatch(p, { sale: '۶۰۰٬۰۰۰', cost: '۴۰۰٬۰۰۰' }, { variant: false })), '{}');
+      eq('نوع: ارث‌بری', JSON.stringify(Calc.pricePatch(v, { sale: '', cost: '' }, { variant: true })), JSON.stringify({ sale_price: null }));
+      eq('نوع: افزودن قیمت خرید', JSON.stringify(Calc.pricePatch(v, { sale: '۸۰۰٬۰۰۰', cost: '۵۲۰٬۰۰۰' }, { variant: true })), JSON.stringify({ purchase_price: 520000 }));
+      throws('محصول ساده بدون قیمت', function () { Calc.pricePatch(p, { sale: '', cost: '۴۰۰٬۰۰۰' }, { variant: false }); }, 'نمی‌تواند خالی');
+    })();
+
     /* 9 — stored split/status */
     section('۹) تقسیم کانال و ماشین وضعیت');
     (function () {

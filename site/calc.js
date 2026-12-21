@@ -639,6 +639,34 @@
     };
   }
 
+  /* Per-field price patch for the inventory list.
+     current: { sale_price, purchase_price } (a variant override may be null =
+              inherit the product price; simple product prices are numbers).
+     texts:   { sale, cost } raw input strings (Persian digits / grouping ok).
+     opts:    { variant: true } for a product_variants row.
+     Returns only the changed keys ({} when the user did not change anything):
+     absent keys must not touch the other column. A blank variant field is an
+     explicit null (clear the override); a blank simple-product price throws. */
+  function pricePatch(current, texts, opts) {
+    opts = opts || {};
+    var variant = !!opts.variant;
+    var cur = current || {};
+    texts = texts || {};
+    var rawSale = String(texts.sale == null ? '' : texts.sale).trim();
+    var rawCost = String(texts.cost == null ? '' : texts.cost).trim();
+    if (!variant && (rawSale === '' || rawCost === '')) {
+      throw new Error('قیمت محصول ساده نمی‌تواند خالی باشد');
+    }
+    var saleN = rawSale === '' ? null : parseMoney(rawSale, 'قیمت فروش');
+    var costN = rawCost === '' ? null : parseMoney(rawCost, 'قیمت خرید');
+    var curSale = cur.sale_price == null ? null : Number(cur.sale_price);
+    var curCost = cur.purchase_price == null ? null : Number(cur.purchase_price);
+    var patch = {};
+    if (saleN !== curSale) patch.sale_price = saleN;
+    if (costN !== curCost) patch.purchase_price = costN;
+    return patch;
+  }
+
   var Calc = {
     VERSION: 9,
     SHIPPING: SHIPPING,
@@ -654,6 +682,7 @@
     expectedSnappPart: expectedSnappPart,
     snappInverseRound: snappInverseRound,
     parseMoney: parseMoney,
+    pricePatch: pricePatch,
     parseSnappPart: parseSnappPart,
     parseCashPart: parseCashPart,
     parseQty: parseQty,

@@ -362,7 +362,7 @@
           active.length ? E('span', { class: 'chip', text: fa(active.length) + ' نوع' }) : null,
           E('span', { class: 'chip', text: fa(Calc.productStock(p, p.variants)) + ' موجود' }),
           Calc.productPhantomStock(p, p.variants) > 0
-            ? E('span', { class: 'chip', text: fa(Calc.productPhantomStock(p, p.variants)) + ' پیش‌فروش' })
+            ? E('span', { class: 'chip', text: 'پیش‌فروش: ' + fa(Calc.productPhantomStock(p, p.variants)) })
             : null),
         E('span', { class: 'tile-product__price', text: money(p.sale_price) })));
     tile.addEventListener('click', function () { openProductDetail(p, onChange); });
@@ -377,7 +377,7 @@
       E('div', { class: 'cluster' }, E('span', { class: 'pill ' + st.cls, text: st.label }),
         E('span', { class: 'chip', text: brandNameOf(p) || 'بدون برند' }),
         E('span', { class: 'chip', text: 'موجودی ' + fa(Calc.productStock(p, p.variants)) }),
-        E('span', { class: 'chip', text: 'پیش‌فروش ' + fa(Calc.productPhantomStock(p, p.variants)) }),
+        E('span', { class: 'chip', text: 'پیش‌فروش: ' + fa(Calc.productPhantomStock(p, p.variants)) }),
         E('span', { class: 'chip', text: money(p.sale_price) }),
         p.purchase_price ? E('span', { class: 'chip', text: 'خرید ' + money(p.purchase_price) }) : null),
       media,
@@ -386,7 +386,7 @@
           var r = Calc.resolvePrice(p, v);
           return E('div', { class: 'inset-row' },
             E('span', { class: 'inset-row__main' }, E('span', { class: 'inset-row__title', text: v.name + (v.archived ? ' (آرشیو)' : '') }),
-              E('span', { class: 'inset-row__sub', text: 'موجودی ' + fa(v.stock) + ' · پیش‌فروش ' + fa(v.phantom_stock || 0) + ' · ' + plain(r.sale) + ' تومان' })),
+              E('span', { class: 'inset-row__sub', text: 'موجودی ' + fa(v.stock) + ' · پیش‌فروش: ' + fa(v.phantom_stock || 0) + ' · ' + plain(r.sale) + ' تومان' })),
             v.sale_price != null ? E('span', { class: 'chip', text: 'قیمت اختصاصی' }) : null);
         }))) : null);
     return UI.sheet({
@@ -632,7 +632,7 @@
           E('label', { class: 'checkbox' }, manual, 'ناموجود دستی'),
           E('label', { class: 'checkbox' }, archived, 'آرشیو')),
         phantom ? UI.field('موجودی کاذب (پیش‌فروش)', phantom, 'برای فروش بیشتر از موجودی واقعی؛ در محصول نوع‌دار، این مقدار را در هر نوع وارد کنید.') : null),
-      phantom ? E('p', { class: 'field__hint', text: 'موجودی کاذب (پیش‌فروش) به موجودی واقعی اضافه می‌شود و مشتری پیش از پرداخت از پیش‌فروش بودن کالا مطلع می‌شود. پس از رسیدن موجودی واقعی، «موجودی» را افزایش و «موجودی کاذب» را کاهش دهید.' }) : null,
+      phantom ? E('p', { class: 'field__hint', text: 'موجودی کاذب (پیش‌فروش) از موجودی واقعی جداست و هرگز به آن اضافه نمی‌شود؛ فقط به مشتری اجازه می‌دهد کالا را پیش‌فروش سفارش دهد و مشتری پیش از پرداخت مطلع می‌شود. پس از رسیدن موجودی واقعی، «موجودی» را افزایش و «موجودی کاذب» را کاهش دهید.' }) : null,
       E('div', { class: 'cluster cluster--between' }, E('h3', { text: 'انواع محصول' }),
         btn('افزودن نوع', { icon: 'plus', cls: 'btn--sm btn--secondary', onClick: function () { rows.push({ id: null, name: '', sale_price: null, purchase_price: null, stock: 0, phantom_stock: 0, archived: false, sort_order: rows.length, _new: true }); paintRows(); } })),
       variantsBox,
@@ -806,6 +806,7 @@
       var data = rows();
       if (!data.length) { listBox.appendChild(UI.emptyState('ردیفی پیدا نشد', 'فیلتر را عوض کنید یا محصول اضافه کنید.')); return; }
       var entries = [];
+      var cardRefreshers = [];
       data.forEach(function (r) {
         var st = stockOf(r.p, r.v);
         var low = st <= lowThreshold();
@@ -814,18 +815,62 @@
         var margin = Calc.unitPrices(resolved.sale, resolved.cost, S.settings).margin;
         var saleI = UI.moneyInput({ value: r.v ? (r.v.sale_price == null ? '' : plain(r.v.sale_price)) : plain(r.p.sale_price), placeholder: r.v ? plain(resolved.sale) : '' });
         var costI = UI.moneyInput({ value: r.v ? (r.v.purchase_price == null ? '' : plain(r.v.purchase_price)) : plain(r.p.purchase_price), placeholder: r.v ? plain(resolved.cost) : '' });
-        function savePrices() {
-          var saleN, costN;
-          try { saleN = saleI.value.trim() === '' ? null : Calc.parseMoney(saleI.value, 'قیمت فروش'); costN = costI.value.trim() === '' ? null : Calc.parseMoney(costI.value, 'قیمت خرید'); }
-          catch (e) { UI.toast(e.message, 'err'); return; }
-          if (!r.v && (saleN == null || costN == null)) { UI.toast('قیمت محصول ساده نمی‌تواند خالی باشد', 'err'); return; }
-          if (!r.v && saleN === Number(r.p.sale_price) && costN === Number(r.p.purchase_price)) return;
-          if (r.v && saleN === (r.v.sale_price == null ? null : Number(r.v.sale_price)) && costN === (r.v.purchase_price == null ? null : Number(r.v.purchase_price))) return;
-          DB.updatePrices([{ product_id: r.p.id, variant_id: r.v ? r.v.id : null, sale_price: saleN, purchase_price: costN }])
-            .then(function () { UI.toast('قیمت ذخیره شد', 'ok'); reloadCatalog().then(paint); })
-            .catch(function (e) { UI.toast(UI.errMessage(e), 'err'); });
+        var marginEl = E('b', { text: pct(margin) });
+        var valueEl = E('b', { text: money(stockValue) });
+        var saving = false, pendingSave = false;
+        function currentPrices() {
+          return {
+            sale_price: r.v ? r.v.sale_price : r.p.sale_price,
+            purchase_price: r.v ? r.v.purchase_price : r.p.purchase_price
+          };
         }
-        saleI.addEventListener('change', savePrices); costI.addEventListener('change', savePrices);
+        /* Refresh the placeholders / derived labels from the cached row
+           without touching the input values the user is editing. */
+        function refreshDerived() {
+          var res = Calc.resolvePrice(r.p, r.v);
+          if (r.v) {
+            saleI.placeholder = plain(res.sale);
+            costI.placeholder = plain(res.cost);
+          }
+          var unit = Calc.unitPrices(res.sale, res.cost, S.settings);
+          marginEl.textContent = pct(unit.margin);
+          valueEl.textContent = money(stockOf(r.p, r.v) * (Number(res.cost) || 0));
+        }
+        /* Patch the cached row in place (never repaint: a full paint would
+           destroy the focused input and any edit the user is typing next). */
+        function applyPricePatch(patch) {
+          var target = r.v || r.p;
+          if ('sale_price' in patch) target.sale_price = patch.sale_price;
+          if ('purchase_price' in patch) target.purchase_price = patch.purchase_price;
+          if (!r.v) {
+            /* A base price change also moves the inherited placeholders of
+               this product's variant rows. */
+            cardRefreshers.forEach(function (fn) { if (fn.p === r.p) fn.run(); });
+          } else {
+            refreshDerived();
+          }
+        }
+        cardRefreshers.push({ p: r.p, run: refreshDerived });
+        function savePrices() {
+          if (saving) { pendingSave = true; return; }
+          var patch;
+          try { patch = Calc.pricePatch(currentPrices(), { sale: saleI.value, cost: costI.value }, { variant: !!r.v }); }
+          catch (e) { UI.toast(e.message, 'err'); return; }
+          if (!Object.keys(patch).length) return;
+          saving = true;
+          var item = { product_id: r.p.id, variant_id: r.v ? r.v.id : null };
+          Object.keys(patch).forEach(function (k) { item[k] = patch[k]; });
+          DB.updatePrices([item])
+            .then(function () { applyPricePatch(patch); UI.toast('قیمت ذخیره شد', 'ok'); })
+            .catch(function (e) { UI.toast(UI.errMessage(e), 'err'); })
+            .then(function () { saving = false; if (pendingSave) { pendingSave = false; savePrices(); } });
+        }
+        [saleI, costI].forEach(function (inp) {
+          inp.addEventListener('change', savePrices);
+          inp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); if (inp.blur) inp.blur(); }
+          });
+        });
         var stepper = E('div', { class: 'stepper' },
           E('button', { type: 'button', 'aria-label': 'کمتر', onclick: function () { DB.adjustStock(r.p.id, r.v ? r.v.id : null, 'out', 1, '').then(function () { reloadCatalog().then(paint); }).catch(function (e) { UI.toast(UI.errMessage(e), 'err'); }); } }, UI.icon('minus', { size: 16 })),
           E('input', { value: fa(st), inputmode: 'numeric', 'aria-label': 'موجودی', onchange: function (e) {
@@ -842,13 +887,13 @@
               E('strong', { class: 'inv-card__name', text: r.p.name }),
               r.v ? E('span', { class: 'row__sub', text: r.v.name }) : (r.p.archived ? E('span', { class: 'row__sub', text: 'آرشیو شده' }) : null)),
             E('span', { class: 'cluster', style: 'gap:4px;flex-wrap:wrap;justify-content:flex-end' },
-              ph > 0 ? E('span', { class: 'chip', text: 'پیش‌فروش ' + fa(ph) }) : null,
+              ph > 0 ? E('span', { class: 'chip', text: 'پیش‌فروش: ' + fa(ph) }) : null,
               st <= 0 ? E('span', { class: 'pill pill--off', text: 'ناموجود' }) : (low ? E('span', { class: 'pill pill--warn', text: 'کم' }) : null))),
           E('div', { class: 'inv-card__grid' },
             E('label', { class: 'inv-card__field' }, E('span', { class: 'inv-card__label', text: 'قیمت خرید' }), costI),
             E('label', { class: 'inv-card__field' }, E('span', { class: 'inv-card__label', text: 'قیمت فروش' }), saleI),
-            E('div', { class: 'inv-card__meta' }, E('span', { class: 'inv-card__label', text: 'حاشیه' }), E('b', { text: pct(margin) })),
-            E('div', { class: 'inv-card__meta' }, E('span', { class: 'inv-card__label', text: 'ارزش موجودی' }), E('b', { text: money(stockValue) }))),
+            E('div', { class: 'inv-card__meta' }, E('span', { class: 'inv-card__label', text: 'حاشیه' }), marginEl),
+            E('div', { class: 'inv-card__meta' }, E('span', { class: 'inv-card__label', text: 'ارزش موجودی' }), valueEl)),
           E('div', { class: 'inv-card__foot' },
             E('span', { class: 'inv-card__stock' },
               E('span', { class: 'inv-card__label', text: 'موجودی واقعی' }),
@@ -2750,6 +2795,12 @@
     S.draft = { customer: '', phone: '', address: '', postal_code: '', shipping_method: 'post', payment_method: 'cash', shipping_payment_method: 'cash', discount: '', cash_part: '', snapp_part: '', note: '', snapp_multiplier: '' };
   }
 
+  function isEditingPrice() {
+    if (S.view !== 'inventory' || S.inventoryTab !== 'list') return false;
+    var ae = document.activeElement;
+    if (!ae || ae.tagName !== 'INPUT' || !ae.classList || !ae.classList.contains('money-input')) return false;
+    return !!(ae.closest && ae.closest('.inv-card'));
+  }
   root.Screens = {
     state: S,
     init: async function () {
@@ -2760,6 +2811,7 @@
     },
     show: show, refresh: refresh, reloadCatalog: reloadCatalog, reloadOrders: reloadOrders,
     revealOrder: revealOrder,
+    isEditingPrice: isEditingPrice,
     openSettings: function () { show('settings'); },
     resetDraft: resetDraft
   };

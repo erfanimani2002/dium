@@ -66,8 +66,15 @@ begin
   if jsonb_array_length(o->'variants') <> 1 then
     raise exception 'variants wrong: %', jsonb_array_length(o->'variants');
   end if;
-  if (o->>'stock')::int <> 10 or (o->'variants'->0->>'stock')::int <> 10 then
-    raise exception 'detail stock wrong: % / %', o->>'stock', o->'variants'->0->>'stock';
+  if o ? 'stock' or o ? 'phantom_stock' or o ? 'backorder_qty'
+     or o->'variants'->0 ? 'stock' or o->'variants'->0 ? 'phantom_stock' then
+    raise exception 'detail exposes a stock quantity: %', o;
+  end if;
+  if not coalesce((o->>'available')::boolean, false)
+     or not coalesce((o->>'in_stock')::boolean, false)
+     or not coalesce((o->'variants'->0->>'available')::boolean, false)
+     or not coalesce((o->'variants'->0->>'in_stock')::boolean, false) then
+    raise exception 'detail booleans wrong: %', o;
   end if;
   if o ? 'cost' or o ? 'purchase_price' or o ? 'profit' or o ? 'cogs' then
     raise exception 'detail leaks a private field';

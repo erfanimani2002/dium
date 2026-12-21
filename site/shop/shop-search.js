@@ -111,7 +111,7 @@
       ? '<s class="shop-suggest__was">' + esc(root.ShopUI && root.ShopUI.price ? root.ShopUI.price(item.compare_at) : item.compare_at) + '</s>'
       : '';
     var off = disc > 0 ? '<span class="shop-suggest__off">٪' + esc(fa(disc)) + '</span>' : '';
-    var stock = item.available === false
+    var avail = item.available === false
       ? '<span class="shop-suggest__stock">' + esc(t('unavailable', 'ناموجود')) + '</span>' : '';
     var brand = item.brand
       ? '<span class="shop-suggest__brand">' + highlight(item.brand, query) + '</span>' : '';
@@ -126,7 +126,7 @@
       '<span class="shop-suggest__thumb" aria-hidden="true">' + thumb + '</span>' +
       '<span class="shop-suggest__body">' +
         '<span class="shop-suggest__name">' + highlight(item.name, query) + '</span>' +
-        '<span class="shop-suggest__meta">' + brand + stock + '</span>' +
+        '<span class="shop-suggest__meta">' + brand + avail + '</span>' +
         '<span class="shop-suggest__pricing">' +
           '<span class="shop-suggest__price">' + esc(price) + '</span>' + was + off +
         '</span>' +

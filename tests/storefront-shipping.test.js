@@ -70,11 +70,19 @@ ok('migration: alopeyk zero post fee stored as courier; post keeps fee',
   /v_ship_fee := case when v_shipping_method = 'alopeyk' then 0 else v_post_fee end;/.test(mig) &&
   mig.indexOf('shipping_fee') >= 0 && mig.indexOf('v_ship_fee') >= 0);
 
-['alopeyk_cities', 'alopeyk_available', 'storefront_settings', 'set_setting']
+['alopeyk_cities', 'alopeyk_available']
   .forEach(function (name) {
     var m = lastDef(mig, name);
     var s = lastDef(setupSql, name);
     ok('migration: ' + name + ' body mirrored in setup.sql', !!m && m === s);
+  });
+['storefront_settings', 'set_setting']
+  .forEach(function (name) {
+    var m = lastDef(mig, name);
+    var latest = lastDef(read('migrations/021_storefront_hide_stock.sql'), name);
+    var s = lastDef(setupSql, name);
+    ok('migration 017: ' + name + ' added alopeyk_cities (later extended by 021, setup matches 021)',
+      !!m && /alopeyk_cities/.test(m) && !!latest && latest === s);
   });
 ok('migration: storefront_place_order was later extended by 018 (12-arg signature kept)',
   /p_shipping_method text default 'post'/.test(lastDef(setupSql, 'storefront_place_order')) &&

@@ -1,60 +1,57 @@
 /* shop-cart-page.js — /cart: revalidate against the server, edit quantities,
    pick a missing variant in place, remove lines and show the goods subtotal.
    Shipping and discounts are only computed at checkout, so this page never
-   shows a shipping fee. */
+   shows a shipping fee. Stock quantities never reach the browser; caps come
+   from storefront_settings().max_qty_per_line. */
 (function (root, doc) {
   'use strict';
   var host;
   var current = [];
   var pickerWrap = null;
   var pickerLastFocus = null;
+  var maxPerLineCap = 10;
 
   function $(s, c) { return (c || doc).querySelector(s); }
   function esc(s) { return root.ShopUI.esc(s); }
+  function maxQtyFrom(settings) {
+    if (root.ShopDB && typeof root.ShopDB.maxQtyPerLine === 'function') return root.ShopDB.maxQtyPerLine(settings);
+    var n = Number(settings && settings.max_qty_per_line);
+    if (!isFinite(n) || n < 1) n = 10;
+    return Math.max(1, Math.min(999, Math.floor(n)));
+  }
+  function isAvailable(item) {
+    return !!item && item.available !== false && item.in_stock !== false;
+  }
   function pageHead() {
     return '<header class="shop-page-head shop-page-head--catalog"><div><h1>سبد خرید</h1></div></header>';
   }
 
-  function stockLimit(l) {
-    var s = l && l._stock;
-    if (s === null || s === undefined || s === '') return null;
-    var n = Number(s);
-    return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
-  }
-  function rawStock(raw) {
-    if (raw === null || raw === undefined || raw === '') return null;
-    var n = Number(raw);
-    return isFinite(n) ? Math.max(0, Math.floor(n)) : null;
-  }
-  function variantMax(v) {
-    var s = v && v.stock;
-    if (s === null || s === undefined) return null;
-    return Math.max(1, Math.min(99, Math.max(0, Math.floor(Number(s)) || 0)));
-  }
+  function qtyLimit() { return maxPerLineCap; }
+  function variantMax() { return maxPerLineCap; }
   function variantsFor(line, p) {
     return (p.variants || []).map(function (v) {
       return {
         id: v.id, name: v.name || '', price: Number(v.price) || 0,
-        available: v.available !== false, stock: rawStock(v.stock)
+        available: isAvailable(v)
       };
     });
   }
   function variantSoldOut(v) {
-    return !v.available || (v.stock !== null && v.stock <= 0);
+    return !v || !v.available;
   }
 
   function lineHtml(l, i) {
     var bad = !!l._invalid || l._available === false || !!l._needs_variant;
-    var max = stockLimit(l);
-    var atMax = max !== null && max > 0 && (Number(l.qty) || 0) >= max;
+    var max = qtyLimit();
+    var atMax = max > 0 && (Number(l.qty) || 0) >= max;
     var hasVariants = !!(l._variants && l._variants.length);
     var img = l.image ? '<img src="' + esc(root.ShopDB.photoUrl(l.image)) + '" alt="" width="88" height="88">' : '';
     var notes = '';
     if (l._needs_variant) notes += '<span class="shop-cart__note shop-cart__note--bad">نوع محصول را انتخاب کنید.</span>';
     else if (l._invalid) notes += '<span class="shop-cart__note shop-cart__note--bad">' + esc(l._invalid) + '</span>';
     else if (l._available === false) notes += '<span class="shop-cart__note shop-cart__note--bad">این محصول موجود نیست</span>';
-    if (l._clamped) notes += '<span class="shop-cart__note">تعداد به موجودی محدود شد.</span>';
-    if (atMax) notes += '<span class="shop-cart__note">حداکثر موجودی: ' + esc(root.ShopUI.fa(max)) + ' عدد</span>';
+    if (l._clamped) notes += '<span class="shop-cart__note">تعداد به حداکثر مجاز هر قلم محدود شد.</span>';
+    if (atMax) notes += '<span class="shop-cart__note">حداکثر تعداد مجاز هر قلم</span>';
     if (l._changed) notes += '<span class="shop-cart__note">قیمت به‌روزرسانی شد.</span>';
     var badge = l._needs_variant
       ? '<span class="shop-pill shop-pill--warn shop-cart__badge">نوع انتخاب نشده</span>'
@@ -74,7 +71,7 @@
         '<div class="shop-cart__qty">' +
           '<button type="button" data-cart-minus="' + i + '" aria-label="کمتر">−</button>' +
           '<span>' + root.ShopUI.fa(l.qty) + '</span>' +
-          '<button type="button" data-cart-plus="' + i + '" aria-label="بیشتر"' + (bad || (max !== null && (Number(l.qty) || 0) >= max) ? ' disabled' : '') + '>+</button>' +
+          '<button type="button" data-cart-plus="' + i + '" aria-label="بیشتر"' + (bad || atMax ? ' disabled' : '') + '>+</button>' +
         '</div>' +
         '<div class="shop-cart__line-total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
       '</div>' +
@@ -134,7 +131,7 @@
         '" data-pick-variant="' + esc(v.id) + '"' + (out ? ' disabled aria-disabled="true"' : '') + '>' +
         '<span class="shop-picker__name">' + esc(v.name) + '</span>' +
         '<span class="shop-picker__meta">' + esc(root.ShopUI.price(v.price)) +
-          (out ? ' · ناموجود' : (v.stock !== null ? ' · ' + root.ShopUI.fa(v.stock) + ' عدد موجود' : '')) +
+          (out ? ' · ناموجود' : '') +
         '</span>' +
       '</button>';
     }).join('');
@@ -268,9 +265,9 @@
       b.addEventListener('click', function () {
         var l = current[Number(b.getAttribute('data-cart-plus'))];
         if (l) {
-          var max = stockLimit(l);
-          if (max !== null && (Number(l.qty) || 0) >= max) {
-            root.ShopUI.toast('بیشتر از موجودی قابل انتخاب نیست.');
+          var max = qtyLimit();
+          if ((Number(l.qty) || 0) >= max) {
+            root.ShopUI.toast('بیشتر از حداکثر تعداد مجاز هر قلم قابل انتخاب نیست.');
             return;
           }
           root.ShopCart.setQty(l.product_id, l.variant_id, l.qty + 1, max);
@@ -295,12 +292,18 @@
   function load() {
     var lines = root.ShopCart.read();
     if (!lines.length) { render([]); return; }
-    Promise.all(lines.map(function (l) {
+    var settingsP = root.ShopDB && typeof root.ShopDB.settings === 'function'
+      ? root.ShopDB.settings().catch(function () { return {}; })
+      : Promise.resolve({});
+    var productsP = Promise.all(lines.map(function (l) {
       if (!l.slug) return Promise.resolve({ l: l, p: null });
       return root.ShopDB.product(l.slug)
         .then(function (p) { return { l: l, p: p }; })
         .catch(function () { return { l: l, p: null }; });
-    })).then(function (results) {
+    }));
+    Promise.all([settingsP, productsP]).then(function (all) {
+      maxPerLineCap = maxQtyFrom(all[0] || {});
+      var results = all[1];
       var out = [], changed = false;
       results.forEach(function (r) {
         var l = r.l, p = r.p;
@@ -309,13 +312,13 @@
         l._clamped = false;
         l._needs_variant = false;
         l._variants = null;
-        if (!p) { l._invalid = 'محصول دیگر در فروشگاه نیست'; l._stock = null; out.push(l); return; }
+        if (!p) { l._invalid = 'محصول دیگر در فروشگاه نیست'; out.push(l); return; }
         var variants = variantsFor(l, p);
         if (variants.length) l._variants = variants;
         var v = null;
         if (l.variant_id) {
           v = variants.filter(function (x) { return x.id === l.variant_id; })[0] || null;
-          if (!v) { l._invalid = 'نوع انتخاب‌شده حذف شده است'; l._stock = null; out.push(l); return; }
+          if (!v) { l._invalid = 'نوع انتخاب‌شده حذف شده است'; out.push(l); return; }
         } else if (variants.length) {
           l._needs_variant = true;
         }
@@ -325,12 +328,9 @@
         l.image = p.image;
         l.slug = p.slug;
         if (v) l.variant_name = v.name;
-        l._available = v ? v.available : p.available !== false;
-        var stock = l._needs_variant ? null : (v ? v.stock : rawStock(p.stock));
-        l._stock = stock;
-        if (!l._needs_variant && l._available !== false && stock !== null && stock > 0 &&
-            (Number(l.qty) || 0) > stock) {
-          l.qty = stock;
+        l._available = v ? v.available : isAvailable(p);
+        if (!l._needs_variant && l._available !== false && (Number(l.qty) || 0) > maxPerLineCap) {
+          l.qty = maxPerLineCap;
           l._clamped = true;
           changed = true;
         }

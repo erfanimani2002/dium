@@ -259,10 +259,12 @@
     if (host) host.hidden = !list.length;
     if (!list.length) { if (onChange) onChange(null); return { selected: null }; }
     var selected = null;
+    function isOn(v) { return !!v && v.available !== false && v.in_stock !== false; }
     host.innerHTML = '<span class="shop-variants__label">انتخاب نوع</span><div class="shop-variants__list">' +
       list.map(function (v) {
-        return '<button type="button" class="shop-variant' + (v.available ? '' : ' is-disabled') +
-          '" data-variant="' + esc(v.id) + '" aria-pressed="false"' + (v.available ? '' : ' disabled') + '>' +
+        var on = isOn(v);
+        return '<button type="button" class="shop-variant' + (on ? '' : ' is-disabled') +
+          '" data-variant="' + esc(v.id) + '" aria-pressed="false"' + (on ? '' : ' disabled') + '>' +
           (v.swatch_color ? '<span class="shop-variant__swatch" style="background:' + esc(v.swatch_color) + '"></span>' : '') +
           '<span>' + esc(v.name) + '</span></button>';
       }).join('') + '</div>';

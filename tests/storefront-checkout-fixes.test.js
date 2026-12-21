@@ -33,7 +33,7 @@ var swJs = read('site/sw.js');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
 
 /* --------------------------------------------------------- static checks */
-ok('sw: cache bumped to dium-v32', /CACHE = 'dium-v32'/.test(swJs));
+ok('sw: cache bumped to dium-v33', /CACHE = 'dium-v33'/.test(swJs));
 ok('checkout.html: terms helper loads before checkout', /<script src="\/shop\/shop-terms\.js"><\/script>\s*<script src="\/shop\/shop-checkout\.js">/.test(checkoutHtml));
 
 ok('checkout js: dedicated checkout line markup, not cart lines', /class="shop-checkout-lines"/.test(checkoutJs) &&
@@ -55,7 +55,8 @@ ok('cart page js: picker is an accessible dialog', /role="dialog" aria-modal="tr
   /aria-label="بستن"/.test(cartPageJs) && cartPageJs.indexOf('data-picker-close') >= 0);
 ok('cart page js: picking calls ShopCart.changeVariant(product, oldVariant, variant, max)', /root\.ShopCart\.changeVariant\(line\.product_id, line\.variant_id \|\| null,/.test(cartPageJs) &&
   /variantMax\(variant\)/.test(cartPageJs));
-ok('cart page js: summary never fetches settings or shows shipping/total', cartPageJs.indexOf('ShopDB.settings') < 0 &&
+ok('cart page js: settings only feed the per-line cap; summary never shows shipping/total', cartPageJs.indexOf('ShopDB.settings') >= 0 &&
+  /max_qty_per_line/.test(cartPageJs) &&
   cartPageJs.indexOf('هزینه ارسال در مرحله بعد، بعد از انتخاب روش ارسال نمایش داده می‌شود.') >= 0 &&
   cartPageJs.indexOf('cart-shipping') < 0 && cartPageJs.indexOf('cart-total') < 0);
 ok('mini cart js: footer hint + goods subtotal label', miniCartJs.indexOf('هزینه ارسال در مرحله بعد، بعد از انتخاب روش ارسال نمایش داده می‌شود.') >= 0 &&
@@ -82,7 +83,9 @@ ok('css: terms modal sheet <720px, centered dialog ≥720px + scroll lock', /htm
   /\.shop-terms-modal\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?align-items:\s*end;/.test(cssFlat) &&
   /\.shop-prose\.shop-terms-modal__body\s*\{[\s\S]*?overflow:\s*auto;/.test(cssFlat) &&
   /@media \(min-width: 720px\)\s*\{\s*\.shop-terms-modal\s*\{\s*align-items:\s*center;/.test(cssFlat) &&
-  /\.shop-pay-links__btn\s*\{[\s\S]*?min-height:\s*44px;/.test(cssFlat));
+  /\.shop-pay-links__btn\s*\{[\s\S]*?min-height:\s*44px;/.test(cssFlat) &&
+  /\.shop-terms__link\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?min-height:\s*44px;[\s\S]*?border:\s*0;/.test(cssFlat) &&
+  /\.shop-terms__link:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/.test(cssFlat));
 
 /* ------------------------------------------- ShopCart.changeVariant pure */
 function cartSandbox(initial) {
@@ -148,7 +151,7 @@ function plain(v) { return JSON.parse(JSON.stringify(v)); }
     { product_id: 'p1', variant_id: null, slug: 'lip', name: 'رژ لب', variant_name: '', price: 100000, image: '', qty: 60 }
   ]);
   var res4 = sb4.ShopCart.changeVariant('p1', null, { id: 'v1', name: 'قرمز', price: 120000 }, null);
-  eq('changeVariant: merge without max caps at 99', plain(res4), { ok: true, merged: true, qty: 99 });
+  eq('changeVariant: merge without max keeps summed qty (cap 999)', plain(res4), { ok: true, merged: true, qty: 120 });
 
   var sb5 = cartSandbox(base);
   eq('changeVariant: rejects a missing variant', plain(sb5.ShopCart.changeVariant('p1', null, null, 5)), { ok: false, merged: false, qty: 0 });
@@ -559,7 +562,8 @@ function loadTermsModule(fetchImpl, doc) {
   };
   global.ShopDB = {
     photoUrl: function (p) { return p ? 'https://cdn.test/' + p : ''; },
-    product: function (slug) { return Promise.resolve(cartProducts[slug] || null); }
+    product: function (slug) { return Promise.resolve(cartProducts[slug] || null); },
+    settings: function () { return Promise.resolve({ post_fee: 190000, max_qty_per_line: 5 }); }
   };
   require('../site/shop/shop-cart.js');
   require('../site/shop/shop-cart-page.js');
@@ -568,11 +572,11 @@ function loadTermsModule(fetchImpl, doc) {
 
   cartProducts = {
     lip: {
-      slug: 'lip', name: 'رژ لب مات', price: 100000, available: true, stock: 10, image: 'x/lip.webp',
+      slug: 'lip', name: 'رژ لب مات', price: 100000, available: true, in_stock: true, image: 'x/lip.webp',
       variants: [
-        { id: 'v1', name: 'قرمز', price: 120000, available: true, stock: 5 },
-        { id: 'v2', name: 'آبی', price: 130000, available: false, stock: 0 },
-        { id: 'v3', name: 'صورتی', price: 125000, available: true, stock: 0 }
+        { id: 'v1', name: 'قرمز', price: 120000, available: true, in_stock: true },
+        { id: 'v2', name: 'آبی', price: 130000, available: false, in_stock: false },
+        { id: 'v3', name: 'صورتی', price: 125000, available: false, in_stock: false }
       ]
     }
   };
@@ -608,8 +612,9 @@ function loadTermsModule(fetchImpl, doc) {
   var wrap = cartDoc.body.children[0];
   ok('picker: accessible dialog markup + title', /id="shop-variant-picker" role="dialog" aria-modal="true" aria-labelledby="shop-picker-title"/.test(wrap._html) &&
     wrap._html.indexOf('انتخاب نوع «رژ لب مات»') >= 0 && /aria-label="بستن"/.test(wrap._html) && wrap._html.indexOf('data-picker-close') >= 0);
-  ok('picker: options render price/stock, sold-out variants disabled', wrap._html.indexOf('قرمز') >= 0 &&
-    wrap._html.indexOf(priceText(120000)) >= 0 && wrap._html.indexOf('۵ عدد موجود') >= 0 &&
+  ok('picker: options render price only (no stock numbers), unavailable variants disabled', wrap._html.indexOf('قرمز') >= 0 &&
+    wrap._html.indexOf(priceText(120000)) >= 0 && wrap._html.indexOf('۵ عدد موجود') < 0 &&
+    !/موجودی|عدد موجود/.test(wrap._html) &&
     /data-pick-variant="v2" disabled aria-disabled="true"/.test(wrap._html) &&
     /data-pick-variant="v3" disabled aria-disabled="true"/.test(wrap._html));
   ok('picker: first enabled option receives focus', cartDoc.activeElement === wrap._options.filter(function (o) { return !o.disabled; })[0] &&
@@ -685,8 +690,8 @@ function loadTermsModule(fetchImpl, doc) {
   wrap.fire('click', { target: mergeOpt, preventDefault: function () {} });
   await flush(); await flush();
   var mergedLines = global.ShopCart.read();
-  eq('cart merge: picking an existing variant combines the lines capped at stock', mergedLines.length, 1);
-  eq('cart merge: quantity summed and capped to 5', { variant_id: mergedLines[0].variant_id, qty: mergedLines[0].qty }, { variant_id: 'v1', qty: 5 });
+  eq('cart merge: picking an existing variant combines the lines capped at the per-line max', mergedLines.length, 1);
+  eq('cart merge: quantity summed and capped to max_qty_per_line (5)', { variant_id: mergedLines[0].variant_id, qty: mergedLines[0].qty }, { variant_id: 'v1', qty: 5 });
   ok('cart merge: merge toast shown', cartToasts.indexOf('با نوع مشابه در سبد جمع شد.') >= 0);
 
   /* empty/invalid lines still block checkout */
@@ -719,11 +724,11 @@ function loadTermsModule(fetchImpl, doc) {
   global.ShopDB = {
     product: function (slug) {
       return Promise.resolve(slug === 'lip' ? {
-        slug: 'lip', name: 'رژ لب مات', price: 100000, available: true, stock: 10, image: 'x/lip.webp',
-        variants: [{ id: 'v1', name: 'قرمز', price: 120000, available: true, stock: 5 }]
+        slug: 'lip', name: 'رژ لب مات', price: 100000, available: true, in_stock: true, image: 'x/lip.webp',
+        variants: [{ id: 'v1', name: 'قرمز', price: 120000, available: true, in_stock: true }]
       } : null);
     },
-    settings: function () { return Promise.resolve({ post_fee: 190000 }); },
+    settings: function () { return Promise.resolve({ post_fee: 190000, max_qty_per_line: 10 }); },
     checkDiscount: function () { return Promise.resolve({ ok: false, message: 'نامعتبر' }); },
     placeOrder: function (payload) { placeCalls.push(payload); return Promise.resolve({ ok: true, public_code: 'DM-TEST' }); },
     photoUrl: function (p) { return p ? 'https://cdn.test/' + p : ''; }
@@ -791,15 +796,28 @@ function loadTermsModule(fetchImpl, doc) {
     step2Html.indexOf('هزینه ارسال (پست)') >= 0 && step2Html.indexOf(priceText(190000)) >= 0);
   ok('checkout step 2: settings without alopeyk_cities hides Alopeyk and degrades to post',
     step2Html.indexOf('co-ship-alopeyk') < 0 && step2Html.indexOf('الوپیک') < 0);
-  ok('checkout step 2: terms button opener + returns link, no /terms anchor',
+  ok('checkout step 2: terms is an interactive button inside the checkbox label (no /terms anchor)',
+    /<label class="checkbox shop-terms"><input type="checkbox" id="co-terms">\s*<button type="button" class="shop-terms__link" id="co-terms-link" data-terms-open>قوانین و شرایط خرید<\/button>\s*را می‌پذیرم[\s\S]*?<\/label>/.test(step2Html) &&
     /<div class="shop-pay-links"><button type="button" class="shop-pay-links__btn" id="co-terms-open" data-terms-open>قوانین و مقررات<\/button>[\s\S]*?<a href="\/shipping-returns" target="_blank" rel="noopener noreferrer">/.test(step2Html) &&
     step2Html.indexOf('href="/terms"') < 0 &&
     step2Html.indexOf('id="co-terms"') >= 0 && step2Html.indexOf('id="co-place"') >= 0 && step2Html.indexOf('id="co-back"') >= 0);
 
   cdoc._registry['co-terms-open'].click();
-  eq('checkout: terms opener triggers the accessible modal with the checkbox', capturedTerms.length, 1);
+  eq('checkout: secondary terms opener triggers the accessible modal with the checkbox', capturedTerms.length, 1);
   ok('checkout: modal gets trigger + #co-terms checkbox',
     capturedTerms[0].trigger === cdoc._registry['co-terms-open'] && capturedTerms[0].checkbox === cdoc._registry['co-terms']);
+
+  /* In-label opener: must prevent the label default and stop bubbling so the checkbox never toggles. */
+  var labelEv = { target: cdoc._registry['co-terms-link'], prevented: false, stopped: false };
+  labelEv.preventDefault = function () { this.prevented = true; };
+  labelEv.stopPropagation = function () { this.stopped = true; };
+  cdoc._registry['co-terms-link'].fire('click', labelEv);
+  eq('checkout: in-label terms button opens the modal', capturedTerms.length, 2);
+  ok('checkout: in-label terms button never toggles the checkbox (preventDefault + stopPropagation)',
+    labelEv.prevented === true && labelEv.stopped === true &&
+    capturedTerms[1].trigger === cdoc._registry['co-terms-link'] &&
+    capturedTerms[1].checkbox === cdoc._registry['co-terms'] &&
+    cdoc._registry['co-terms'].checked === false);
 
   placeCalls = [];
   cdoc._registry['co-place'].click();
@@ -961,6 +979,21 @@ function loadTermsModule(fetchImpl, doc) {
   await flush(); await flush();
   mdoc.body.children[0]._accept.fire('click');
   ok('modal: default checkbox lookup uses #co-terms', defaultCb.checked === true && mdoc.body.children.length === 0);
+
+  /* Accept from the in-label opener: focus moves back to the checkbox itself. */
+  var cbFocus = { checked: false, focusCount: 0, focus: function () { this.focusCount++; } };
+  var openerBtn = { focusCount: 0, focus: function () { this.focusCount++; } };
+  MT.openModal({ trigger: openerBtn, checkbox: cbFocus });
+  await flush(); await flush();
+  mdoc.body.children[0]._accept.fire('click');
+  ok('modal: accept ticks the checkbox, closes and moves focus back to the checkbox',
+    cbFocus.checked === true && cbFocus.focusCount === 1 && openerBtn.focusCount === 0 && mdoc.body.children.length === 0);
+  cbFocus.checked = true;
+  MT.openModal({ trigger: openerBtn, checkbox: cbFocus });
+  await flush(); await flush();
+  mdoc.body.children[0]._decline.fire('click');
+  ok('modal: decline unchecks, closes and returns focus to the opener button',
+    cbFocus.checked === false && openerBtn.focusCount === 1 && mdoc.body.children.length === 0);
 
   /* retry after a failed load */
   var retryCalls = 0;

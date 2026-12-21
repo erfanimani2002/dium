@@ -25,10 +25,20 @@
     return k;
   }
   function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+  function maxQtyFrom(settings) {
+    if (root.ShopDB && typeof root.ShopDB.maxQtyPerLine === 'function') return root.ShopDB.maxQtyPerLine(settings);
+    var n = Number(settings && settings.max_qty_per_line);
+    if (!isFinite(n) || n < 1) n = 10;
+    return Math.max(1, Math.min(999, Math.floor(n)));
+  }
+  function isAvailable(item) {
+    return !!item && item.available !== false && item.in_stock !== false;
+  }
 
   function revalidate() {
     var lines = root.ShopCart.read();
     if (!lines.length) { state.lines = []; return Promise.resolve([]); }
+    var maxPerLine = maxQtyFrom(state.settings || {});
     return Promise.all(lines.map(function (l) {
       if (!l.slug) return Promise.resolve({ l: l, p: null });
       return root.ShopDB.product(l.slug).then(function (p) { return { l: l, p: p }; }).catch(function () { return { l: l, p: null }; });
@@ -49,16 +59,10 @@
           return item;
         }
         item.name = p.name; item.image = p.image; item.price = v ? v.price : p.price;
-        item._available = v ? v.available : p.available;
-        var stockRaw = v ? v.stock : p.stock;
-        var stock = null;
-        if (stockRaw !== null && stockRaw !== undefined && stockRaw !== '') {
-          var sn = Number(stockRaw);
-          if (isFinite(sn)) stock = Math.max(0, Math.floor(sn));
-        }
+        item._available = isAvailable(v || p);
         if (!item._available) item._invalid = 'موجود نیست';
-        else if (stock !== null && (Number(item.qty) || 0) > stock) {
-          item._invalid = 'موجودی کافی نیست (حداکثر ' + root.ShopI18n.faNum(stock) + ' عدد)';
+        else if ((Number(item.qty) || 0) > maxPerLine) {
+          item._invalid = 'این تعداد از «' + item.name + '» در حال حاضر قابل سفارش نیست.';
         }
         return item;
       });
@@ -267,7 +271,9 @@
   function step2Html() {
     return '<section class="shop-form card"><h2>۲. بررسی و تأیید سفارش</h2>' +
       shipHtml() + itemsHtml() + '<div class="shop-checkout__summary">' + summaryHtml() + '</div>' + discountHtml() +
-      '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
+      '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> ' +
+        '<button type="button" class="shop-terms__link" id="co-terms-link" data-terms-open>قوانین و شرایط خرید</button>' +
+        ' را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-backorder-slot" id="co-backorder" aria-live="polite">' + backorderHtml() + '</div>' +
       '<div class="shop-form__actions">' + errorHtml() +
@@ -343,7 +349,10 @@
       if (state.step === 2) loadBackorder().then(function () { if (state.step === 2) paintBackorder(); });
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-terms-open]'), function (btn) {
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', function (e) {
+        /* Keep the in-label opener from toggling the checkbox (or submitting). */
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
         if (root.ShopTerms && root.ShopTerms.openModal) {
           root.ShopTerms.openModal({ trigger: btn, checkbox: doc.getElementById('co-terms') });
         }
@@ -425,8 +434,13 @@
     host = $('#checkout-root');
     if (!host) return;
     state.data = readData();
-    Promise.all([revalidate(), root.ShopDB.settings().catch(function () { return {}; })]).then(function (r) {
-      state.settings = r[1] || {};
+    var settingsP = root.ShopDB && typeof root.ShopDB.settings === 'function'
+      ? root.ShopDB.settings().catch(function () { return {}; })
+      : Promise.resolve({});
+    settingsP.then(function (s) {
+      state.settings = s || {};
+      return revalidate();
+    }).then(function () {
       render();
       if (state.lines.length) loadBackorder().then(function () { if (state.step === 2) paintBackorder(); });
     }).catch(function (e) { root.ShopUI.error(host, 'خطا در آماده‌سازی پرداخت.'); console.error(e); });

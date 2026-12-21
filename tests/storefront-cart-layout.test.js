@@ -68,7 +68,7 @@ ok('js: line markup wraps qty + total in .shop-cart__foot', /'<div class="shop-c
 ok('js: cart actions preserved (qty/remove/clear/checkout)', ['data-cart-minus', 'data-cart-plus', 'data-cart-remove', 'cart-clear', 'cart-checkout', 'setQty', 'remove(', 'clear(', "'/checkout'"]
   .every(function (s) { return cartPageJs.indexOf(s) >= 0; }));
 
-ok('sw: cache bumped to dium-v32', /CACHE = 'dium-v32'/.test(swJs));
+ok('sw: cache bumped to dium-v33', /CACHE = 'dium-v33'/.test(swJs));
 ok('ui-shots: cart preset covers 320-1280 + tall 390', /PRESETS\['storefront-cart'\]/.test(shotsJs) &&
   /\[320, 360, 390, 430, 600, 768, 900, 1024, 1280\]/.test(shotsJs) && /390-cart-full/.test(shotsJs));
 
@@ -221,7 +221,7 @@ global.ShopDB = {
     var p = products[slug];
     return p ? Promise.resolve(p) : Promise.resolve(null);
   },
-  settings: function () { settingsCalls++; return Promise.resolve({ post_fee: settingsFee }); }
+  settings: function () { settingsCalls++; return Promise.resolve({ post_fee: settingsFee, max_qty_per_line: 2 }); }
 };
 
 require('../site/shop/shop-cart-page.js');
@@ -240,12 +240,12 @@ function lineChunks() {
 function priceText(n) { return faNum(n) + ' تومان'; }
 
 (async function run() {
-  /* -------- two lines, one variant, one at stock limit */
+  /* -------- two lines, one variant, one at the per-line max (2) */
   products = {
-    'lipstick-matte': { slug: 'lipstick-matte', name: 'رژ لب مات', price: 890000, compare_at: 1100000, available: true, stock: 5, image: 'x/lip.webp', variants: [] },
+    'lipstick-matte': { slug: 'lipstick-matte', name: 'رژ لب مات', price: 890000, compare_at: 1100000, available: true, in_stock: true, image: 'x/lip.webp', variants: [] },
     'foundation-light': {
-      slug: 'foundation-light', name: 'کرم پودر سبک', price: 640000, compare_at: null, available: true, stock: 2, image: 'x/face.webp',
-      variants: [{ id: 'w1', name: '۳۰ میلی‌لیتر', price: 640000, available: true, stock: 2 }]
+      slug: 'foundation-light', name: 'کرم پودر سبک', price: 640000, compare_at: null, available: true, in_stock: true, image: 'x/face.webp',
+      variants: [{ id: 'w1', name: '۳۰ میلی‌لیتر', price: 640000, available: true, in_stock: true }]
     }
   };
   cartState.reset([
@@ -264,20 +264,20 @@ function priceText(n) { return faNum(n) + ' تومان'; }
     first.indexOf('۳٫۵ گرم') >= 0 && first.indexOf(priceText(890000)) >= 0);
   ok('line: qty + line total grouped inside .shop-cart__foot', /<div class="shop-cart__foot"><div class="shop-cart__qty"><button type="button" data-cart-minus="0" aria-label="کمتر">−<\/button><span>۱<\/span><button type="button" data-cart-plus="0" aria-label="بیشتر">\+<\/button><\/div><div class="shop-cart__line-total">[\s\S]*?<\/div><\/div><button type="button" class="shop-cart__remove" data-cart-remove="0" aria-label="حذف">×<\/button><\/div>$/.test(first));
   ok('line: quantity digits use Persian numerals', first.indexOf('<span>۱</span>') >= 0 && chunks[1].indexOf('<span>۲</span>') >= 0);
-  ok('line: max-stock line disables the plus button + shows the note', /data-cart-plus="1" aria-label="بیشتر" disabled>\+<\/button>/.test(chunks[1]) &&
-    chunks[1].indexOf('حداکثر موجودی: ۲ عدد') >= 0);
-  ok('line: no revalidation notes on fresh data', lastHostHtml.indexOf('قیمت به‌روزرسانی شد') < 0 && lastHostHtml.indexOf('تعداد به موجودی محدود شد') < 0);
+  ok('line: per-line max disables the plus button + shows the number-free note', /data-cart-plus="1" aria-label="بیشتر" disabled>\+<\/button>/.test(chunks[1]) &&
+    chunks[1].indexOf('حداکثر تعداد مجاز هر قلم') >= 0 && !/[0-9۰-۹] عدد/.test(chunks[1]));
+  ok('line: no revalidation notes on fresh data', lastHostHtml.indexOf('قیمت به‌روزرسانی شد') < 0 && lastHostHtml.indexOf('تعداد به حداکثر مجاز هر قلم محدود شد') < 0);
 
   /* summary + checkout (no premature shipping fee) */
   ok('summary: title, goods subtotal and checkout button', summary._html.indexOf('<h2>خلاصه سفارش</h2>') >= 0 &&
     summary._html.indexOf('جمع کالاها') >= 0 &&
     summary._html.indexOf(priceText(890000 + 2 * 640000)) >= 0 &&
     /id="cart-checkout"/.test(summary._html) && summary._part['cart-checkout']);
-  ok('summary: shipping hint shown, no shipping/total rows, no settings fetch',
+  ok('summary: shipping hint shown, no shipping/total rows; settings only feed the per-line cap',
     summary._html.indexOf('هزینه ارسال در مرحله بعد، بعد از انتخاب روش ارسال نمایش داده می‌شود.') >= 0 &&
     summary._html.indexOf('هزینه ارسال (پست)') < 0 && summary._html.indexOf('cart-shipping') < 0 &&
     summary._html.indexOf('cart-total') < 0 && summary._html.indexOf('مبلغ قابل پرداخت') < 0 &&
-    settingsCalls === 0);
+    settingsCalls > 0);
   summary._part['cart-checkout'].click();
   eq('summary: checkout navigates to /checkout', global.location.href, '/checkout');
 
@@ -292,11 +292,11 @@ function priceText(n) { return faNum(n) + ' تومان'; }
   host._lines.plus[0].click();
   await flush(); await flush();
   ok('plus calls setQty(product, variant, qty+1, max)', cartState.calls.some(function (c) {
-    return c[0] === 'setQty' && c[1] === 'p1' && c[2] === null && c[3] === 2 && c[4] === 5;
+    return c[0] === 'setQty' && c[1] === 'p1' && c[2] === null && c[3] === 2 && c[4] === 2;
   }));
   cartState.calls = [];
   var disabledPlus = host._lines.plus[1];
-  ok('second line plus button is disabled at max stock', disabledPlus.disabled === true);
+  ok('second line plus button is disabled at the per-line max', disabledPlus.disabled === true);
   disabledPlus.click();
   eq('disabled plus does not call setQty', cartState.calls.length, 0);
 
@@ -324,7 +324,7 @@ function priceText(n) { return faNum(n) + ' تومان'; }
   ok('empty cart shows the empty state + browse CTA', lastHostHtml.indexOf('سبد خرید خالی است.') >= 0 &&
     /class="btn btn--primary btn--sm" href="\/shop"/.test(lastHostHtml) && lineChunks().length === 0);
 
-  /* price + stock revalidation */
+  /* price + per-line cap revalidation (no numeric stock in the payload) */
   products['foundation-light'].variants[0].price = 700000;
   products['foundation-light'].variants[0].stock = 1;
   cartState.reset([
@@ -335,10 +335,12 @@ function priceText(n) { return faNum(n) + ' تومان'; }
   var changed = lineChunks()[0];
   ok('revalidation: updated price is stored and noted', changed.indexOf(priceText(700000)) >= 0 &&
     changed.indexOf('قیمت به‌روزرسانی شد.') >= 0);
-  ok('revalidation: qty clamped to stock and noted', changed.indexOf('تعداد به موجودی محدود شد.') >= 0 &&
-    changed.indexOf('<span>۱</span>') >= 0 && changed.indexOf('حداکثر موجودی: ۱ عدد') >= 0);
+  ok('revalidation: qty clamped to the per-line max and noted (numeric stock ignored)',
+    changed.indexOf('تعداد به حداکثر مجاز هر قلم محدود شد.') >= 0 &&
+    changed.indexOf('<span>۲</span>') >= 0 && changed.indexOf('حداکثر تعداد مجاز هر قلم') >= 0 &&
+    !/موجودی|عدد موجود/.test(changed));
   ok('revalidation: replace() persists the refreshed lines', cartState.calls.some(function (c) {
-    return c[0] === 'replace' && c[1] && c[1][0] && c[1][0].price === 700000 && c[1][0].qty === 1;
+    return c[0] === 'replace' && c[1] && c[1][0] && c[1][0].price === 700000 && c[1][0].qty === 2;
   }));
 
   /* missing product + invalid variant */

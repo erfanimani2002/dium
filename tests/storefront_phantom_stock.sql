@@ -58,15 +58,15 @@ begin
   insert into public.product_storefront (product_id, slug, storefront_visible)
     values (p, 'phantom-cream', true);
 
-  -- public payload exposes only the sellable total, never the split
+  -- public payload exposes only booleans, never a stock quantity or split
   o := public.storefront_product('phantom-cream');
-  if (o->>'stock')::int <> 5 then
-    raise exception 'public product stock must be sellable total (5), got %', o->>'stock';
+  if o ? 'stock' or o ? 'phantom_stock' or o::text like '%phantom_stock%' then
+    raise exception 'public product payload leaks stock/phantom data: %', o;
   end if;
-  if o ? 'phantom_stock' or o::text like '%phantom_stock%' then
-    raise exception 'public product payload leaks phantom data: %', o;
+  if not coalesce((o->>'available')::boolean, false)
+     or not coalesce((o->>'in_stock')::boolean, false) then
+    raise exception 'phantom product must be available/in_stock: %', o;
   end if;
-  if not (o->>'available')::boolean then raise exception 'phantom product must be available'; end if;
   o := public.storefront_catalog(24, 0);
   if not exists (select 1 from jsonb_array_elements(o) e
                   where e->>'id' = p::text and (e->>'available')::boolean) then
@@ -78,12 +78,15 @@ begin
     raise exception 'search must list a phantom-only product as available';
   end if;
 
-  -- 1) stock 0 + phantom 5; check_backorder returns only the extra qty
+  -- 1) stock 0 + phantom 5; check_backorder returns only a boolean flag
   s := public.storefront_check_backorder(jsonb_build_array(jsonb_build_object('product_id', p, 'qty', 3)));
-  if jsonb_array_length(s) <> 1 or (s->0->>'backorder_qty')::int <> 3 then
+  if jsonb_array_length(s) <> 1 or (s->0->>'backorder')::boolean is not true then
     raise exception 'check_backorder stock0 phantom5 qty3 wrong: %', s;
   end if;
-  if s->0 ? 'stock' or s->0 ? 'phantom_stock' then raise exception 'check_backorder leaks split: %', s; end if;
+  if s->0 ? 'stock' or s->0 ? 'phantom_stock' or s->0 ? 'backorder_qty'
+     or ((s->0)::text ~* '(stock|backorder_qty)') then
+    raise exception 'check_backorder leaks quantity/split: %', s;
+  end if;
   if (s->0->>'product_id') <> p::text or (s->0->>'variant_id') is not null then
     raise exception 'check_backorder ids wrong: %', s;
   end if;
@@ -91,7 +94,7 @@ begin
   s := public.storefront_check_backorder(jsonb_build_array(
     jsonb_build_object('product_id', p, 'qty', 2),
     jsonb_build_object('product_id', p, 'qty', 2)));
-  if jsonb_array_length(s) <> 1 or (s->0->>'backorder_qty')::int <> 4 then
+  if jsonb_array_length(s) <> 1 or (s->0->>'backorder')::boolean is not true then
     raise exception 'check_backorder duplicate aggregation wrong: %', s;
   end if;
   if public.storefront_check_backorder('[]'::jsonb) <> '[]'::jsonb then
@@ -119,8 +122,11 @@ begin
     raise exception 'phantom order money wrong';
   end if;
   s := public.storefront_order_summary(o->>'public_code', '09123000001');
-  if (s->'items'->0->>'backorder_qty')::int <> 5 then
-    raise exception 'summary did not carry backorder_qty: %', s;
+  if (s->'items'->0->>'backorder')::boolean is not true then
+    raise exception 'summary did not carry boolean backorder: %', s;
+  end if;
+  if s->'items'->0 ? 'backorder_qty' or s->'items'->0 ? 'stock' then
+    raise exception 'summary item leaks quantity: %', s;
   end if;
 
   -- 2) stock 3 + phantom 5 => sellable 8; exact stock, stock+1, over limit
@@ -134,7 +140,7 @@ begin
   s := public.storefront_check_backorder(jsonb_build_array(jsonb_build_object('product_id', p2, 'qty', 3)));
   if s <> '[]'::jsonb then raise exception 'qty exactly stock must not need sourcing: %', s; end if;
   s := public.storefront_check_backorder(jsonb_build_array(jsonb_build_object('product_id', p2, 'qty', 4)));
-  if (s->0->>'backorder_qty')::int <> 1 then raise exception 'stock3 phantom5 qty4 backorder wrong: %', s; end if;
+  if (s->0->>'backorder')::boolean is not true then raise exception 'stock3 phantom5 qty4 backorder wrong: %', s; end if;
 
   -- exactly stock -> only real stock moves
   o := public.storefront_place_order(
@@ -168,7 +174,8 @@ begin
     jsonb_build_array(jsonb_build_object('product_id', p2, 'qty', 5)),
     'خریدار زیاد', '09123000004', 'خیابان', '1234567890', 'تهران', 'تهران', '', 'ph-too-many', true);
   if coalesce((o->>'ok')::boolean, true) or o->>'reason' <> 'stock'
-     or o->>'message' not like '%کافی نیست%' then
+     or o->>'message' <> 'این تعداد از «رژ لب فانتوم» در حال حاضر قابل سفارش نیست.'
+     or o->>'message' ~ '[0-9۰-۹]' then
     raise exception 'qty > stock+phantom was not rejected clearly: %', o;
   end if;
   if (select count(*) from public.orders) <> n then raise exception 'over-limit order was created'; end if;
@@ -256,15 +263,19 @@ begin
     if v_err not like '%موجودی کاذب%' then raise exception 'unexpected negative variant phantom error: %', v_err; end if;
   end;
   o := public.storefront_product('phantom-serum');
-  if (o->>'stock')::int <> 5 or (o->'variants'->0->>'stock')::int <> 5 then
-    raise exception 'variant public sellable stock wrong: % / %', o->>'stock', o->'variants'->0->>'stock';
+  if o ? 'stock' or o->'variants'->0 ? 'stock'
+     or not coalesce((o->>'in_stock')::boolean, false)
+     or not coalesce((o->'variants'->0->>'in_stock')::boolean, false)
+     or not coalesce((o->'variants'->0->>'available')::boolean, false) then
+    raise exception 'variant public payload wrong: %', o;
   end if;
   if o::text like '%phantom_stock%' then raise exception 'variant payload leaks phantom'; end if;
 
   s := public.storefront_check_backorder(jsonb_build_array(
     jsonb_build_object('product_id', p, 'variant_id', v, 'qty', 4)));
-  if jsonb_array_length(s) <> 1 or (s->0->>'backorder_qty')::int <> 2
-     or (s->0->>'variant_id') <> v::text then
+  if jsonb_array_length(s) <> 1 or (s->0->>'backorder')::boolean is not true
+     or (s->0->>'variant_id') <> v::text
+     or s->0 ? 'backorder_qty' then
     raise exception 'variant check_backorder wrong: %', s;
   end if;
   o := public.storefront_place_order(
@@ -287,7 +298,8 @@ begin
   o := public.storefront_place_order(
     jsonb_build_array(jsonb_build_object('product_id', p, 'variant_id', v, 'qty', 2)),
     'خریدار نوع‌دار دو', '09123000008', 'خیابان', '1234567890', 'تهران', 'تهران', '', 'ph-variant-over', true);
-  if coalesce((o->>'ok')::boolean, true) or o->>'reason' <> 'stock' then
+  if coalesce((o->>'ok')::boolean, true) or o->>'reason' <> 'stock'
+     or o->>'message' <> 'این تعداد از «سرم نوع‌دار» در حال حاضر قابل سفارش نیست.' then
     raise exception 'variant over-limit not rejected: %', o;
   end if;
 

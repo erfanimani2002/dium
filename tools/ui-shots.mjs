@@ -246,11 +246,11 @@ function storefrontFixtures() {
     total: 1580000, sub: 1390000, discount: 0, shipping_fee: 190000, discount_code: null,
     created_at: '2026-12-16T09:00:00Z', expires_at: '2026-12-16T09:30:00Z', review_deadline: null,
     items: [
-      { name: 'رژ لب مات', brand: 'دیوم', variant_name: '۳٫۵ گرم', qty: 1, sale: 890000 },
-      { name: 'کرم پودر سبک', brand: 'گلو', variant_name: '', qty: 2, sale: 320000 }
+      { name: 'رژ لب مات', brand: 'دیوم', variant_name: '۳٫۵ گرم', qty: 1, sale: 890000, backorder: false },
+      { name: 'کرم پودر سبک', brand: 'گلو', variant_name: '', qty: 2, sale: 320000, backorder: false }
     ]
   };
-  const settings = { post_fee: 190000, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم', hero_desktop: '', hero_mobile: '', alopeyk_cities: ['تهران'] };
+  const settings = { post_fee: 190000, max_qty_per_line: 10, bank_name: 'بانک ملت', card_number: '6104 3377 1234 5678', card_holder: 'دیوم', hero_desktop: '', hero_mobile: '', alopeyk_cities: ['تهران'] };
   return { cats, brands, products, details, cart, wishlist, summary, settings };
 }
 
@@ -337,7 +337,7 @@ function storefrontMockSource() {
       storefront_settings: function(){ return F.settings; },
       storefront_order_summary: function(){
         if (location.search.indexOf('backorder=1') >= 0) {
-          return P(F.summary, { items: F.summary.items.map(function(i, idx){ return P(i, idx === 0 ? { backorder_qty: 1 } : {}); }) });
+          return P(F.summary, { items: F.summary.items.map(function(i, idx){ return P(i, idx === 0 ? { backorder: true } : {}); }) });
         }
         return F.summary;
       },
@@ -347,7 +347,7 @@ function storefrontMockSource() {
         if (location.search.indexOf('backorder=1') < 0) return [];
         var items = (p && p.p_items) || [];
         return items.filter(function(x){ return x && x.product_id === 'p2'; })
-          .map(function(x){ return { product_id: x.product_id, variant_id: x.variant_id || null, backorder_qty: 1 }; });
+          .map(function(x){ return { product_id: x.product_id, variant_id: x.variant_id || null, backorder: true }; });
       }
     };
     try {

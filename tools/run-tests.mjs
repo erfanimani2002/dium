@@ -679,6 +679,38 @@ section('12) brands.js — name key, display names, suggestions, sorting');
      JSON.stringify({ resolve: 'دیور' }));
 }
 
+/* ========================================================================== */
+section('12) Calc.pricePatch — partial inventory price edits');
+
+{
+  const prod = { sale_price: 600000, purchase_price: 400000 };
+  const variant = { sale_price: 800000, purchase_price: null };
+
+  const js = (o) => JSON.stringify(o);
+  eq('pricePatch: sale-only edit sends one key',
+     js(Calc.pricePatch(prod, { sale: '۷۱۰٬۰۰۰', cost: '۴۰۰٬۰۰۰' }, { variant: false })),
+     js({ sale_price: 710000 }));
+  eq('pricePatch: cost-only edit sends one key',
+     js(Calc.pricePatch(prod, { sale: '۶۰۰٬۰۰۰', cost: '450,000' }, { variant: false })),
+     js({ purchase_price: 450000 }));
+  eq('pricePatch: unchanged inputs produce an empty patch',
+     js(Calc.pricePatch(prod, { sale: '۶۰۰٬۰۰۰', cost: '۴۰۰٬۰۰۰' }, { variant: false })), '{}');
+  eq('pricePatch: variant sale change keeps inherited cost null',
+     js(Calc.pricePatch(variant, { sale: '۸۱۰٬۰۰۰', cost: '' }, { variant: true })),
+     js({ sale_price: 810000 }));
+  eq('pricePatch: clearing a variant override sends explicit null',
+     js(Calc.pricePatch(variant, { sale: '', cost: '' }, { variant: true })),
+     js({ sale_price: null }));
+  eq('pricePatch: variant cost override added alone',
+     js(Calc.pricePatch(variant, { sale: '۸۰۰٬۰۰۰', cost: '۵۲۰٬۰۰۰' }, { variant: true })),
+     js({ purchase_price: 520000 }));
+  eq('pricePatch: both fields changed sends both',
+     js(Calc.pricePatch(prod, { sale: '۷۲۰٬۰۰۰', cost: '۴۸۰٬۰۰۰' }, { variant: false })),
+     js({ sale_price: 720000, purchase_price: 480000 }));
+  ok('pricePatch: blank simple-product price throws',
+     (() => { try { Calc.pricePatch(prod, { sale: '', cost: '۴۰۰٬۰۰۰' }, { variant: false }); return false; } catch (e) { return true; } })());
+}
+
 /* ------------------------------------------------------------------ result */
 console.log('\n' + '─'.repeat(60));
 if (failures.length === 0) {

@@ -195,6 +195,7 @@
     if (accept) accept.addEventListener('click', function () {
       if (accept.disabled) return;
       if (checkbox) checkbox.checked = true;
+      if (checkbox && typeof checkbox.focus === 'function') ctx.trigger = checkbox;
       closeModal();
     });
     if (decline) decline.addEventListener('click', function () {
