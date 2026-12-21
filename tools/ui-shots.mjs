@@ -212,8 +212,8 @@ function storefrontFixtures() {
       { path: IMG('oil'), alt: 'بسته‌بندی', kind: 'image' }
     ],
     variants: [
-      { id: 'v1', name: '۳٫۵ گرم', price: 890000, available: true, swatch_color: null },
-      { id: 'v2', name: '۵ گرم', price: 1290000, available: false, swatch_color: null }
+      { id: 'v1', name: '۳٫۵ گرم', price: 890000, available: true, in_stock: true, swatch_color: null },
+      { id: 'v2', name: '۵ گرم', price: 1290000, available: false, in_stock: false, swatch_color: null }
     ]
   };
   const details = {};
@@ -227,8 +227,8 @@ function storefrontFixtures() {
           details: {},
           images: [{ path: p.image, alt: p.name, kind: 'image' }],
           variants: p.slug === 'foundation-light' ? [
-            { id: 'w1', name: '۳۰ میلی‌لیتر', price: p.price, available: true, swatch_color: null },
-            { id: 'w2', name: '۵۰ میلی‌لیتر', price: p.price + 120000, available: true, swatch_color: null }
+            { id: 'w1', name: '۳۰ میلی‌لیتر', price: p.price, available: true, in_stock: true, swatch_color: null },
+            { id: 'w2', name: '۵۰ میلی‌لیتر', price: p.price + 120000, available: true, in_stock: true, swatch_color: null }
           ] : []
         };
   });
@@ -330,7 +330,17 @@ function storefrontMockSource() {
       storefront_catalog: function(){ var s = search({p_limit: 60}); return s.items; },
       storefront_search: search,
       storefront_search_suggest: suggest,
-      storefront_product: function(p){ return fullProduct(PRODUCTS.filter(function(x){ return x.slug === (p && p.p_slug); })[0]); },
+      storefront_product: function(p){
+        if (p && p.p_slug === 'many-variants') {
+          var img = A('/tools/fixtures/shop-media/cream.svg');
+          var many = { id: 'p44', slug: 'many-variants', name: 'کرم پودر حرفه‌ای', brand: 'دیوم', price: 640000, compare_at: null, available: true, in_stock: true, image: img, short_description: 'کرم پودر با ۴۴ سایز برای انتخاب سریع.', categories: [CATS[2]], images: [{ path: img, alt: 'کرم پودر حرفه‌ای', kind: 'image' }], variants: [] };
+          for (var i = 1; i <= 44; i++) {
+            many.variants.push({ id: 'mv' + i, name: i + ' ml', price: 640000 + i * 5000, available: i % 7 !== 0, in_stock: i % 7 !== 0, swatch_color: null });
+          }
+          return many;
+        }
+        return fullProduct(PRODUCTS.filter(function(x){ return x.slug === (p && p.p_slug); })[0]);
+      },
       storefront_brands: function(){ return BRANDS; },
       storefront_brand: function(p){ return brandBySlug(p && p.p_slug); },
       storefront_category: function(p){ return categoryBySlug(p && p.p_slug); },
@@ -418,6 +428,16 @@ function storefrontPreset(prefix, viewportOnly) {
   return shots;
 }
 
+PRESETS['storefront-variants'] = (function () {
+  const probe = "(()=>{var de=document.documentElement;var s=document.querySelector('#pdp-variants select');var l=document.querySelector('#pdp-variants label');var o=s?s.options:[];var r=s?s.getBoundingClientRect():null;return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,hasSelect:!!s,tag:s?s.tagName:null,label:l?l.textContent:null,aria:s?s.getAttribute('aria-label'):null,dir:s?s.getAttribute('dir'):null,height:r?Math.round(r.height):0,width:r?Math.round(r.width):0,options:o.length,placeholder:o.length?o[0].textContent:null,placeholderDisabled:o.length?o[0].disabled:false,unavailable:s?s.querySelectorAll('option[disabled]').length:0,unavailableText:s&&s.querySelector('option[disabled]:not([value=\"\"])')?s.querySelector('option[disabled]:not([value=\"\"])').textContent:null};})()";
+  return [
+    { name: 'variants/390-pdp-2', path: '/product/lipstick-matte', w: 390, h: 844, viewportOnly: true, wait: '#pdp-variants select', probe: probe },
+    { name: 'variants/1280-pdp-2', path: '/product/lipstick-matte', w: 1280, h: 800, viewportOnly: true, wait: '#pdp-variants select', probe: probe },
+    { name: 'variants/390-pdp-44', path: '/product/many-variants', w: 390, h: 844, viewportOnly: true, wait: '#pdp-variants select', probe: probe },
+    { name: 'variants/1280-pdp-44', path: '/product/many-variants', w: 1280, h: 800, viewportOnly: true, wait: '#pdp-variants select', probe: probe }
+  ];
+})();
+
 PRESETS.storefront = storefrontPreset('storefront');
 PRESETS['storefront-viewport'] = storefrontPreset('storefront-viewport', true);
 PRESETS['storefront-baseline'] = storefrontPreset('storefront-baseline');
@@ -426,7 +446,7 @@ PRESETS['storefront-interactions'] = [
   { name: 'interactions/390-drawer', path: '/shop', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-menu-btn'), wait: '#shop-drawer:not([hidden])' },
   { name: 'interactions/390-filter-sheet', path: '/shop', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-filter-open'), wait: '#shop-filter-sheet:not([hidden])' },
   { name: 'interactions/390-mini-cart', path: '/product/lipstick-matte', w: 390, h: 844, viewportOnly: true,
-    eval: "(function f(){var v=document.querySelector('.shop-variant:not(.is-disabled)');var b=document.getElementById('pdp-add');if(!v||!b){setTimeout(f,100);return;}v.click();b.click();})()",
+    eval: "(function f(){var s=document.querySelector('#pdp-variants select');var b=document.getElementById('pdp-add');if(!s||!b){setTimeout(f,100);return;}var o=s.querySelector('option:not([disabled])[value]:not([value=\"\"])');if(!o){setTimeout(f,100);return;}s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));b.click();})()",
     wait: '#shop-mini:not([hidden])',
     probe: "(()=>{var m=document.getElementById('shop-mini');var p=document.querySelector('.shop-mini');var s=document.querySelector('.shop-mini__scrim');var r=e=>{var x=e.getBoundingClientRect();return [Math.round(x.x),Math.round(x.y),Math.round(x.width),Math.round(x.height)]};return {exists:!!m,hidden:m?m.hidden:null,scrim:s?getComputedStyle(s).display:null,rect:p?r(p):null,display:p?getComputedStyle(p).display:null,bg:p?getComputedStyle(p).backgroundColor:null,count:window.ShopCart?ShopCart.count():-1};})()" },
   { name: 'interactions/390-lightbox', path: '/product/lipstick-matte', w: 390, h: 844, viewportOnly: true, eval: CLICK_WHEN('shop-gallery-main'), wait: '.shop-lightbox' },
@@ -519,8 +539,8 @@ PRESETS['storefront-e2e'] = (function () {
       "document.getElementById('co-next').click();" +
       "await __wait('#co-ship-post');})()";
   };
-  const cartMissing = "(()=>{var de=document.documentElement;var b=document.getElementById('cart-checkout');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,bad:document.querySelectorAll('.shop-cart__line.is-bad').length,checkoutDisabled:!!(b&&b.disabled),pickerBtn:!!document.querySelector('[data-cart-variant]'),summary:document.getElementById('cart-summary')?document.getElementById('cart-summary').textContent:''};})()";
-  const pickerProbe = "(()=>{var p=document.getElementById('shop-variant-picker');var opts=p?p.querySelectorAll('.shop-picker__option'):[];return {open:!!p,dialog:!!(p&&p.getAttribute('role')==='dialog'&&p.getAttribute('aria-modal')==='true'),options:opts.length,disabled:p?p.querySelectorAll('.shop-picker__option[disabled]').length:0,title:p?p.querySelector('.shop-picker__title').textContent:''};})()";
+  const cartMissing = "(()=>{var de=document.documentElement;var b=document.getElementById('cart-checkout');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,bad:document.querySelectorAll('.shop-cart__line.is-bad').length,checkoutDisabled:!!(b&&b.disabled),pickerSelect:!!document.querySelector('select[data-cart-variant]'),summary:document.getElementById('cart-summary')?document.getElementById('cart-summary').textContent:''};})()";
+  const pickerProbe = "(()=>{var s=document.querySelector('select[data-cart-variant]');var o=s?s.querySelectorAll('option'):[];return {exists:!!s,tag:s?s.tagName:null,label:s?s.getAttribute('aria-label'):null,options:o.length,disabled:s?s.querySelectorAll('option[disabled]').length:0,placeholder:o.length?o[0].textContent:''};})()";
   const fixedProbe = "(()=>{var b=document.getElementById('cart-checkout');return {bad:document.querySelectorAll('.shop-cart__line.is-bad').length,checkoutDisabled:!!(b&&b.disabled),summary:document.getElementById('cart-summary')?document.getElementById('cart-summary').textContent:''};})()";
   const checkoutProbe = "(()=>{var de=document.documentElement;var s=document.querySelector('.shop-checkout__summary');var a=document.getElementById('co-ship-alopeyk');return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,alopeykChecked:!!(a&&a.checked),alopeykDisabled:!!(a&&a.disabled),summary:s?s.textContent:'',wish:s?null:null};})()";
   const termsOpenProbe = "(()=>{var m=document.getElementById('shop-terms-modal');var p=m?m.querySelector('[role=dialog]'):null;var a=document.getElementById('shop-terms-accept');return {open:!!m,dialog:!!p,ariaModal:!!(p&&p.getAttribute('aria-modal')==='true'),acceptEnabled:!!(a&&!a.disabled),locked:document.documentElement.classList.contains('shop-terms-open'),bodyLen:m&&m.querySelector('#shop-terms-modal-body')?m.querySelector('#shop-terms-modal-body').textContent.length:0};})()";
@@ -528,10 +548,10 @@ PRESETS['storefront-e2e'] = (function () {
   return [
     { name: 'e2e/390-cart-missing-variant', path: '/cart', w: 390, h: 844, viewportOnly: true, wait: '#cart-root .shop-cart__line.is-bad', probe: cartMissing },
     { name: 'e2e/390-cart-picker', path: '/cart', w: 390, h: 844, viewportOnly: true,
-      eval: "(async function(){var b=await __wait('[data-cart-variant=\"0\"]');b.click();await __wait('#shop-variant-picker');})()",
-      wait: '#shop-variant-picker', probe: pickerProbe },
+      eval: "(async function(){var s=await __wait('select[data-cart-variant=\"0\"]');s.scrollIntoView({block:'center'});})()",
+      wait: 'select[data-cart-variant="0"]', probe: pickerProbe },
     { name: 'e2e/390-cart-fixed', path: '/cart', w: 390, h: 844, viewportOnly: true,
-      eval: "(async function(){var b=await __wait('[data-cart-variant=\"0\"]');b.click();var o=await __wait('.shop-picker__option:not([disabled])');o.click();await __wait('#cart-checkout:not([disabled])');})()",
+      eval: "(async function(){var s=await __wait('select[data-cart-variant=\"0\"]');var o=s.querySelector('option:not([disabled])[value]:not([value=\"\"])');s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));await __wait('#cart-checkout:not([disabled])');})()",
       wait: '#cart-checkout:not([disabled])', probe: fixedProbe },
     { name: 'e2e/390-checkout-post-tehran', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true, eval: fill('تهران', 'تهران'), wait: '#co-ship-post:checked', probe: checkoutProbe },
     { name: 'e2e/390-checkout-alopeyk-tehran', path: '/checkout?e2e=1', w: 390, h: 844, viewportOnly: true,

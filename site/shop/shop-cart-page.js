@@ -1,14 +1,12 @@
 /* shop-cart-page.js — /cart: revalidate against the server, edit quantities,
-   pick a missing variant in place, remove lines and show the goods subtotal.
-   Shipping and discounts are only computed at checkout, so this page never
-   shows a shipping fee. Stock quantities never reach the browser; caps come
-   from storefront_settings().max_qty_per_line. */
+   pick a missing variant in place with a native <select>, remove lines and
+   show the goods subtotal. Shipping and discounts are only computed at
+   checkout, so this page never shows a shipping fee. Stock quantities never
+   reach the browser; caps come from storefront_settings().max_qty_per_line. */
 (function (root, doc) {
   'use strict';
   var host;
   var current = [];
-  var pickerWrap = null;
-  var pickerLastFocus = null;
   var maxPerLineCap = 10;
 
   function $(s, c) { return (c || doc).querySelector(s); }
@@ -28,6 +26,14 @@
 
   function qtyLimit() { return maxPerLineCap; }
   function variantMax() { return maxPerLineCap; }
+  function variantLabel(list) {
+    if (root.ShopUI && typeof root.ShopUI.variantLabel === 'function') return root.ShopUI.variantLabel(list);
+    var items = list || [];
+    if (items.length && items.every(function (v) {
+      return /(ml|oz|میلی)/i.test(String(v && v.name || ''));
+    })) return 'انتخاب سایز';
+    return 'انتخاب نوع';
+  }
   function variantsFor(line, p) {
     return (p.variants || []).map(function (v) {
       return {
@@ -38,6 +44,19 @@
   }
   function variantSoldOut(v) {
     return !v || !v.available;
+  }
+  function variantOptionsHtml(line) {
+    var list = line._variants || [];
+    var activeId = line.variant_id || '';
+    var out = '<option value="" disabled' + (activeId ? '' : ' selected') + '>انتخاب کنید…</option>';
+    list.forEach(function (v) {
+      var outOfStock = variantSoldOut(v);
+      out += '<option value="' + esc(v.id) + '"' + (v.id === activeId ? ' selected' : '') +
+        (outOfStock ? ' disabled' : '') + '>' +
+        esc(v.name) + (outOfStock ? ' — ناموجود' : '') +
+      '</option>';
+    });
+    return out;
   }
 
   function lineHtml(l, i) {
@@ -56,16 +75,22 @@
     var badge = l._needs_variant
       ? '<span class="shop-pill shop-pill--warn shop-cart__badge">نوع انتخاب نشده</span>'
       : '';
-    var pickerBtn = hasVariants
-      ? '<button type="button" class="shop-cart__variant-btn" data-cart-variant="' + i + '" aria-haspopup="dialog">' +
-        (l._needs_variant ? 'انتخاب نوع' : 'تغییر نوع') + '</button>'
-      : '';
+    var picker = '';
+    if (hasVariants) {
+      var label = variantLabel(l._variants);
+      var selectId = 'cart-variant-' + i;
+      picker = '<label class="shop-variants__label shop-cart__variant-label" for="' + selectId + '">' + esc(label) + '</label>' +
+        '<select class="shop-select shop-cart__variant-select" id="' + selectId + '" data-cart-variant="' + i +
+          '" aria-label="' + esc(label) + '" dir="rtl">' +
+          variantOptionsHtml(l) +
+        '</select>';
+    }
     return '<div class="shop-cart__line' + (bad ? ' is-bad' : '') + '" data-line="' + i + '">' + img +
       '<div class="shop-cart__body">' +
         '<a href="/product/' + encodeURIComponent(l.slug || '') + '"><b>' + esc(l.name) + '</b></a>' +
         badge +
         (l.variant_name ? '<span class="shop-cart__variant-name">' + esc(l.variant_name) + '</span>' : '') +
-        '<span class="shop-cart__unit">' + esc(root.ShopUI.price(l.price)) + '</span>' + notes + pickerBtn +
+        '<span class="shop-cart__unit">' + esc(root.ShopUI.price(l.price)) + '</span>' + notes + picker +
       '</div>' +
       '<div class="shop-cart__foot">' +
         '<div class="shop-cart__qty">' +
@@ -121,84 +146,6 @@
     if (clear) clear.addEventListener('click', function () { root.ShopCart.clear(); load(); });
   }
 
-  /* --------------------------------------------------- variant picker */
-  function pickerOptionsHtml(line) {
-    var list = line._variants || [];
-    return list.map(function (v) {
-      var active = !!line.variant_id && v.id === line.variant_id;
-      var out = variantSoldOut(v);
-      return '<button type="button" class="shop-picker__option' + (active ? ' is-active' : '') +
-        '" data-pick-variant="' + esc(v.id) + '"' + (out ? ' disabled aria-disabled="true"' : '') + '>' +
-        '<span class="shop-picker__name">' + esc(v.name) + '</span>' +
-        '<span class="shop-picker__meta">' + esc(root.ShopUI.price(v.price)) +
-          (out ? ' · ناموجود' : '') +
-        '</span>' +
-      '</button>';
-    }).join('');
-  }
-
-  function pickerHtml(line, index) {
-    var options = pickerOptionsHtml(line);
-    return '<div class="shop-picker__scrim" data-picker-close></div>' +
-      '<section class="shop-picker" id="shop-variant-picker" role="dialog" aria-modal="true" aria-labelledby="shop-picker-title">' +
-        '<div class="shop-picker__head">' +
-          '<h2 class="shop-picker__title" id="shop-picker-title">انتخاب نوع «' + esc(line.name) + '»</h2>' +
-          '<button type="button" class="shop-icon-btn" data-picker-close aria-label="بستن">×</button>' +
-        '</div>' +
-        '<div class="shop-picker__body">' +
-          (options || '<p class="shop-empty">نوعی برای این محصول ثبت نشده است.</p>') +
-        '</div>' +
-      '</section>';
-  }
-
-  function pickerFocusables(wrap) {
-    return Array.prototype.slice.call(
-      wrap.querySelectorAll('a[href], button:not([disabled]), input, [tabindex]:not([tabindex="-1"])')
-    ).filter(function (el) { return el.offsetParent !== null; });
-  }
-
-  function onPickerKey(e) {
-    if (!pickerWrap) return;
-    if (e.key === 'Escape') { e.preventDefault(); closePicker(); return; }
-    if (e.key !== 'Tab') return;
-    var items = pickerFocusables(pickerWrap);
-    if (!items.length) return;
-    var first = items[0], last = items[items.length - 1];
-    var active = doc.activeElement;
-    var inside = pickerWrap.contains ? pickerWrap.contains(active) : false;
-    if (e.shiftKey) {
-      if (!inside || active === first) { e.preventDefault(); last.focus(); }
-    } else if (!inside || active === last) {
-      e.preventDefault(); first.focus();
-    }
-  }
-
-  function closePicker() {
-    if (!pickerWrap) return;
-    var wrap = pickerWrap;
-    pickerWrap = null;
-    doc.removeEventListener('keydown', onPickerKey);
-    doc.documentElement.classList.remove('shop-picker-open');
-    if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
-    var focus = pickerLastFocus;
-    pickerLastFocus = null;
-    if (focus && focus.focus) focus.focus();
-  }
-
-  function positionPicker(picker, trigger) {
-    if (!root.matchMedia || !root.matchMedia('(min-width: 720px)').matches) return;
-    if (!trigger || !trigger.getBoundingClientRect) return;
-    var r = trigger.getBoundingClientRect();
-    var vw = doc.documentElement.clientWidth || root.innerWidth || 1024;
-    var vh = doc.documentElement.clientHeight || root.innerHeight || 768;
-    var w = 340;
-    var left = Math.max(8, Math.min(vw - w - 8, r.right - w));
-    var top = r.bottom + 8;
-    if (top + 360 > vh) top = Math.max(8, r.top - 368);
-    picker.style.setProperty('--picker-left', Math.round(left) + 'px');
-    picker.style.setProperty('--picker-top', Math.round(top) + 'px');
-  }
-
   function pickVariant(index, variantId) {
     var line = current[index];
     if (!line) return null;
@@ -207,40 +154,11 @@
     var result = root.ShopCart.changeVariant(line.product_id, line.variant_id || null, {
       id: variant.id, name: variant.name, price: variant.price, slug: line.slug
     }, variantMax(variant));
-    closePicker();
     if (result && result.ok) {
       root.ShopUI.toast(result.merged ? 'با نوع مشابه در سبد جمع شد.' : 'نوع محصول انتخاب شد.');
       load();
     }
     return result;
-  }
-
-  function openPicker(index, trigger) {
-    var line = current[index];
-    if (!line || !(line._variants && line._variants.length)) return;
-    closePicker();
-    pickerLastFocus = trigger || doc.activeElement;
-    var wrap = doc.createElement('div');
-    wrap.id = 'shop-variant-picker-wrap';
-    wrap.className = 'shop-picker-layer';
-    wrap.innerHTML = pickerHtml(line, index);
-    doc.body.appendChild(wrap);
-    pickerWrap = wrap;
-    var picker = wrap.querySelector('#shop-variant-picker');
-    positionPicker(picker, trigger);
-    doc.documentElement.classList.add('shop-picker-open');
-    doc.addEventListener('keydown', onPickerKey);
-    wrap.addEventListener('click', function (e) {
-      var t = e.target;
-      if (!t || !t.closest) return;
-      if (t.closest('[data-picker-close]')) { closePicker(); return; }
-      var option = t.closest('[data-pick-variant]');
-      if (option && !option.disabled) pickVariant(index, option.getAttribute('data-pick-variant'));
-    });
-    var target = wrap.querySelector('.shop-picker__option.is-active:not([disabled])') ||
-      wrap.querySelector('.shop-picker__option:not([disabled])') ||
-      wrap.querySelector('[data-picker-close]');
-    if (target && target.focus) target.focus();
   }
 
   /* ------------------------------------------------------------ page */
@@ -275,9 +193,10 @@
         load();
       });
     });
-    Array.prototype.forEach.call(host.querySelectorAll('[data-cart-variant]'), function (b) {
-      b.addEventListener('click', function () {
-        openPicker(Number(b.getAttribute('data-cart-variant')), b);
+    Array.prototype.forEach.call(host.querySelectorAll('[data-cart-variant]'), function (sel) {
+      sel.addEventListener('change', function () {
+        if (!sel.value) return;
+        pickVariant(Number(sel.getAttribute('data-cart-variant')), sel.value);
       });
     });
     Array.prototype.forEach.call(host.querySelectorAll('[data-cart-remove]'), function (b) {
@@ -358,8 +277,8 @@
   else boot();
 
   root.ShopCartPage = {
-    pickerHtml: pickerHtml,
-    pickerOptionsHtml: pickerOptionsHtml,
+    variantLabel: variantLabel,
+    variantOptionsHtml: variantOptionsHtml,
     variantMax: variantMax
   };
 })(window, document);

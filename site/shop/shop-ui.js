@@ -254,32 +254,127 @@
     });
   }
 
+  function isVariantAvailable(v) {
+    return !!v && v.available !== false && v.in_stock !== false;
+  }
+  function variantLabel(list) {
+    var items = list || [];
+    if (items.length && items.every(function (v) {
+      return /(ml|oz|میلی)/i.test(String(v && v.name || ''));
+    })) return 'انتخاب سایز';
+    return 'انتخاب نوع';
+  }
+  function variantOptions(list, selectedId) {
+    var out = '<option value="" disabled' + (selectedId ? '' : ' selected') + '>انتخاب کنید…</option>';
+    (list || []).forEach(function (v) {
+      var ok = isVariantAvailable(v);
+      out += '<option value="' + esc(v.id) + '"' + (v.id === selectedId ? ' selected' : '') +
+        (ok ? '' : ' disabled') + '>' + esc(v.name || '') + (ok ? '' : ' — ناموجود') + '</option>';
+    });
+    return out;
+  }
   function variants(product, host, onChange) {
     var list = product.variants || [];
     if (host) host.hidden = !list.length;
     if (!list.length) { if (onChange) onChange(null); return { selected: null }; }
     var selected = null;
-    function isOn(v) { return !!v && v.available !== false && v.in_stock !== false; }
-    host.innerHTML = '<span class="shop-variants__label">انتخاب نوع</span><div class="shop-variants__list">' +
-      list.map(function (v) {
-        var on = isOn(v);
-        return '<button type="button" class="shop-variant' + (on ? '' : ' is-disabled') +
-          '" data-variant="' + esc(v.id) + '" aria-pressed="false"' + (on ? '' : ' disabled') + '>' +
-          (v.swatch_color ? '<span class="shop-variant__swatch" style="background:' + esc(v.swatch_color) + '"></span>' : '') +
-          '<span>' + esc(v.name) + '</span></button>';
-      }).join('') + '</div>';
-    Array.prototype.forEach.call(host.querySelectorAll('.shop-variant'), function (btn) {
-      btn.addEventListener('click', function () {
-        selected = list.filter(function (v) { return v.id === btn.dataset.variant; })[0] || null;
-        Array.prototype.forEach.call(host.querySelectorAll('.shop-variant'), function (b) {
-          var on = b === btn;
-          b.classList.toggle('is-active', on);
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
+    var label = variantLabel(list);
+    var selectId = (host && host.id ? host.id : 'shop-variants') + '-select';
+    host.innerHTML = '<label class="shop-variants__label" for="' + esc(selectId) + '">' + esc(label) + '</label>' +
+      '<select class="shop-select shop-variants__select" id="' + esc(selectId) + '" name="variant" ' +
+        'data-variant-select aria-label="' + esc(label) + '" dir="rtl">' +
+      variantOptions(list, null) + '</select>';
+    var select = host.querySelector('select');
+    if (select) {
+      select.addEventListener('change', function () {
+        selected = list.filter(function (v) { return v.id === select.value; })[0] || null;
+        if (selected && !isVariantAvailable(selected)) selected = null;
         if (onChange) onChange(selected);
       });
+    }
+    return { get selected() { return selected; }, select: select };
+  }
+
+  /* Quick-add / wishlist variant dialog: a native <select> in an accessible
+     sheet. Used when a card product turns out to have variants. */
+  var quickWrap = null;
+  var quickLastFocus = null;
+  var quickKeyHandler = null;
+  function closeVariantPicker() {
+    if (!quickWrap) return;
+    var wrap = quickWrap;
+    quickWrap = null;
+    if (quickKeyHandler) { doc.removeEventListener('keydown', quickKeyHandler); quickKeyHandler = null; }
+    if (doc.documentElement && doc.documentElement.classList) doc.documentElement.classList.remove('shop-quick-open');
+    if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    var focus = quickLastFocus;
+    quickLastFocus = null;
+    if (focus && focus.focus) focus.focus();
+  }
+  function openVariantPicker(product, opts) {
+    opts = opts || {};
+    var list = (product && product.variants) || [];
+    if (!list.length) { if (opts.onAdd) opts.onAdd(null); return null; }
+    closeVariantPicker();
+    quickLastFocus = opts.trigger || doc.activeElement;
+    var label = variantLabel(list);
+    var wrap = doc.createElement('div');
+    wrap.className = 'shop-quick-layer';
+    wrap.innerHTML = '<div class="shop-quick__scrim" data-quick-close></div>' +
+      '<section class="shop-quick" id="shop-quick-picker" role="dialog" aria-modal="true" aria-labelledby="shop-quick-title">' +
+        '<div class="shop-quick__head">' +
+          '<h2 class="shop-quick__title" id="shop-quick-title">' + esc(label) + ' «' + esc(product.name || '') + '»</h2>' +
+          '<button type="button" class="shop-icon-btn" data-quick-close aria-label="بستن">' + icon('close') + '</button>' +
+        '</div>' +
+        '<div class="shop-quick__body">' +
+          '<label class="shop-variants__label" for="shop-quick-select">' + esc(label) + '</label>' +
+          '<select class="shop-select shop-quick__select" id="shop-quick-select" data-quick-select aria-label="' + esc(label) + '" dir="rtl">' +
+            variantOptions(list, null) +
+          '</select>' +
+        '</div>' +
+        '<div class="shop-quick__actions">' +
+          '<button type="button" class="btn btn--primary btn--lg" id="shop-quick-add" data-quick-add disabled>افزودن به سبد</button>' +
+          '<button type="button" class="btn btn--quiet" data-quick-close>بیخیال</button>' +
+        '</div>' +
+      '</section>';
+    doc.body.appendChild(wrap);
+    quickWrap = wrap;
+    if (doc.documentElement && doc.documentElement.classList) doc.documentElement.classList.add('shop-quick-open');
+    var select = wrap.querySelector('#shop-quick-select');
+    var addBtn = wrap.querySelector('#shop-quick-add');
+    function sync() { if (addBtn) addBtn.disabled = !select || !select.value; }
+    if (select) select.addEventListener('change', sync);
+    sync();
+    quickKeyHandler = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); closeVariantPicker(); return; }
+      if (e.key !== 'Tab' || !wrap.querySelectorAll) return;
+      var items = Array.prototype.slice.call(
+        wrap.querySelectorAll('button:not([disabled]), select:not([disabled]), a[href], input')
+      ).filter(function (el) { return el.offsetParent !== null; });
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      var active = doc.activeElement;
+      var inside = wrap.contains ? wrap.contains(active) : false;
+      if (e.shiftKey) {
+        if (!inside || active === first) { e.preventDefault(); last.focus(); }
+      } else if (!inside || active === last) {
+        e.preventDefault(); first.focus();
+      }
+    };
+    doc.addEventListener('keydown', quickKeyHandler);
+    wrap.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-quick-close]')) { closeVariantPicker(); return; }
+      if (t.closest('[data-quick-add]')) {
+        var v = list.filter(function (x) { return x.id === select.value; })[0];
+        if (!v || !isVariantAvailable(v)) return;
+        closeVariantPicker();
+        if (opts.onAdd) opts.onAdd(v);
+      }
     });
-    return { get selected() { return selected; } };
+    if (select && select.focus) select.focus();
+    return wrap;
   }
 
   var DETAIL_LABELS = {
@@ -377,7 +472,56 @@
   /* Add-to-cart buttons on product cards. Delegated so every grid (home,
      catalog, brand, category, similar) gets the same feedback: the button
      icon turns into a check, the label changes briefly, the toast shows and
-     ShopCart dispatches dium:cart-added for the mini-cart. */
+     ShopCart dispatches dium:cart-added for the mini-cart. Products with
+     variants open the native-select quick picker instead of adding a
+     variant-less line. */
+  var cardProductCache = {};
+  function loadCardProduct(slug) {
+    if (!slug || !root.ShopDB || typeof root.ShopDB.product !== 'function') return Promise.resolve(null);
+    if (cardProductCache[slug]) return cardProductCache[slug];
+    var p = root.ShopDB.product(slug).catch(function () {
+      delete cardProductCache[slug];
+      return null;
+    });
+    cardProductCache[slug] = p;
+    return p;
+  }
+  function cardAddedFeedback(btn) {
+    var iconEl = btn.querySelector('.shop-card__add-icon');
+    var labelEl = btn.querySelector('.shop-card__add-label');
+    if (iconEl) {
+      if (!btn.__shopAddHtml) btn.__shopAddHtml = iconEl.innerHTML;
+      iconEl.innerHTML = icon('check');
+    } else {
+      if (!btn.__shopAddHtml) btn.__shopAddHtml = btn.innerHTML;
+      btn.innerHTML = icon('check');
+    }
+    if (labelEl) {
+      if (btn.__shopAddLabel == null) btn.__shopAddLabel = labelEl.textContent;
+      labelEl.textContent = root.ShopI18n ? root.ShopI18n.t('added', 'اضافه شد') : 'اضافه شد';
+    }
+    btn.classList.add('is-added');
+    clearTimeout(btn.__shopAddTimer);
+    btn.__shopAddTimer = setTimeout(function () {
+      btn.classList.remove('is-added');
+      if (iconEl) iconEl.innerHTML = btn.__shopAddHtml || icon('cart');
+      else btn.innerHTML = btn.__shopAddHtml || icon('cart');
+      if (labelEl && btn.__shopAddLabel != null) labelEl.textContent = btn.__shopAddLabel;
+    }, 1300);
+    toast('به سبد خرید اضافه شد');
+  }
+  function addCardSimple(btn, id) {
+    root.ShopCart.add({
+      product_id: id,
+      variant_id: null,
+      slug: btn.getAttribute('data-add-slug') || '',
+      name: btn.getAttribute('data-add-name') || '',
+      price: Number(btn.getAttribute('data-add-price')) || 0,
+      image: btn.getAttribute('data-add-image') || '',
+      qty: 1
+    });
+    cardAddedFeedback(btn);
+  }
   function wireCardAdd() {
     doc.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('[data-add-cart]') : null;
@@ -386,37 +530,30 @@
       e.stopPropagation();
       var id = btn.getAttribute('data-add-cart');
       if (!id) return;
-      root.ShopCart.add({
-        product_id: id,
-        variant_id: null,
-        slug: btn.getAttribute('data-add-slug') || '',
-        name: btn.getAttribute('data-add-name') || '',
-        price: Number(btn.getAttribute('data-add-price')) || 0,
-        image: btn.getAttribute('data-add-image') || '',
-        qty: 1
-      });
-      var iconEl = btn.querySelector('.shop-card__add-icon');
-      var labelEl = btn.querySelector('.shop-card__add-label');
-      if (iconEl) {
-        if (!btn.__shopAddHtml) btn.__shopAddHtml = iconEl.innerHTML;
-        iconEl.innerHTML = icon('check');
-      } else {
-        if (!btn.__shopAddHtml) btn.__shopAddHtml = btn.innerHTML;
-        btn.innerHTML = icon('check');
-      }
-      if (labelEl) {
-        if (btn.__shopAddLabel == null) btn.__shopAddLabel = labelEl.textContent;
-        labelEl.textContent = root.ShopI18n ? root.ShopI18n.t('added', 'اضافه شد') : 'اضافه شد';
-      }
-      btn.classList.add('is-added');
-      clearTimeout(btn.__shopAddTimer);
-      btn.__shopAddTimer = setTimeout(function () {
-        btn.classList.remove('is-added');
-        if (iconEl) iconEl.innerHTML = btn.__shopAddHtml || icon('cart');
-        else btn.innerHTML = btn.__shopAddHtml || icon('cart');
-        if (labelEl && btn.__shopAddLabel != null) labelEl.textContent = btn.__shopAddLabel;
-      }, 1300);
-      toast('به سبد خرید اضافه شد');
+      var slug = btn.getAttribute('data-add-slug') || '';
+      if (!slug || !root.ShopDB || typeof root.ShopDB.product !== 'function') { addCardSimple(btn, id); return; }
+      loadCardProduct(slug).then(function (p) {
+        if (p && (p.variants || []).length) {
+          openVariantPicker(p, {
+            trigger: btn,
+            onAdd: function (v) {
+              root.ShopCart.add({
+                product_id: p.id || id,
+                variant_id: v.id,
+                slug: p.slug || slug,
+                name: p.name || btn.getAttribute('data-add-name') || '',
+                variant_name: v.name || '',
+                price: Number(v.price) || 0,
+                image: p.image || btn.getAttribute('data-add-image') || '',
+                qty: 1
+              });
+              cardAddedFeedback(btn);
+            }
+          });
+        } else {
+          addCardSimple(btn, id);
+        }
+      }).catch(function () { addCardSimple(btn, id); });
     });
   }
   if (doc && doc.addEventListener) wireCardAdd();
@@ -425,7 +562,9 @@
     esc: esc, price: price, fa: fa, discountPct: discountPct,
     card: card, grid: grid, empty: empty, error: error, skeleton: skeleton,
     categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip,
-    gallery: gallery, variants: variants, details: details, toast: toast, share: share,
+    gallery: gallery, variants: variants, variantLabel: variantLabel,
+    variantOptions: variantOptions, openVariantPicker: openVariantPicker,
+    closeVariantPicker: closeVariantPicker, details: details, toast: toast, share: share,
     setMeta: setMeta, jsonLd: jsonLd
   };
 })(window, document);

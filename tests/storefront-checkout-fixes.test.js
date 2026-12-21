@@ -33,7 +33,7 @@ var swJs = read('site/sw.js');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
 
 /* --------------------------------------------------------- static checks */
-ok('sw: cache bumped to dium-v33', /CACHE = 'dium-v33'/.test(swJs));
+ok('sw: cache bumped to dium-v34', /CACHE = 'dium-v34'/.test(swJs));
 ok('checkout.html: terms helper loads before checkout', /<script src="\/shop\/shop-terms\.js"><\/script>\s*<script src="\/shop\/shop-checkout\.js">/.test(checkoutHtml));
 
 ok('checkout js: dedicated checkout line markup, not cart lines', /class="shop-checkout-lines"/.test(checkoutJs) &&
@@ -48,11 +48,15 @@ ok('checkout js: terms opener is a button, returns link stays an anchor', /<butt
   /href="\/shipping-returns" target="_blank" rel="noopener noreferrer"/.test(checkoutJs) &&
   checkoutJs.indexOf('href="/terms"') < 0 && checkoutJs.indexOf('openModal({ trigger: btn, checkbox') >= 0);
 
-ok('cart page js: missing-variant pill, note and picker button', cartPageJs.indexOf('shop-pill--warn shop-cart__badge') >= 0 &&
+ok('cart page js: missing-variant pill, note and inline native select picker', cartPageJs.indexOf('shop-pill--warn shop-cart__badge') >= 0 &&
   cartPageJs.indexOf('نوع انتخاب نشده') >= 0 && cartPageJs.indexOf('نوع محصول را انتخاب کنید.') >= 0 &&
-  cartPageJs.indexOf("'انتخاب نوع' : 'تغییر نوع'") >= 0);
-ok('cart page js: picker is an accessible dialog', /role="dialog" aria-modal="true" aria-labelledby="shop-picker-title"/.test(cartPageJs) &&
-  /aria-label="بستن"/.test(cartPageJs) && cartPageJs.indexOf('data-picker-close') >= 0);
+  /<select class="shop-select shop-cart__variant-select"/.test(cartPageJs) &&
+  /data-cart-variant="' \+ i \+/.test(cartPageJs));
+ok('cart page js: native select has accessible label, placeholder, unavailable suffix and no modal',
+  /aria-label="' \+ esc\(label\) \+ '"/.test(cartPageJs) &&
+  cartPageJs.indexOf('انتخاب کنید…') >= 0 && cartPageJs.indexOf(' — ناموجود') >= 0 &&
+  cartPageJs.indexOf('shop-picker__option') < 0 && cartPageJs.indexOf('data-pick-variant') < 0 &&
+  cartPageJs.indexOf('shop-variant-picker') < 0);
 ok('cart page js: picking calls ShopCart.changeVariant(product, oldVariant, variant, max)', /root\.ShopCart\.changeVariant\(line\.product_id, line\.variant_id \|\| null,/.test(cartPageJs) &&
   /variantMax\(variant\)/.test(cartPageJs));
 ok('cart page js: settings only feed the per-line cap; summary never shows shipping/total', cartPageJs.indexOf('ShopDB.settings') >= 0 &&
@@ -63,13 +67,12 @@ ok('mini cart js: footer hint + goods subtotal label', miniCartJs.indexOf('هز�
   miniCartJs.indexOf('جمع کالاها: ') >= 0 && /class="shop-mini__sum"/.test(miniCartJs));
 
 /* ---------------------------------------------------------- CSS checks */
-ok('css: cart variant button + hint styles (hint not hidden with .field__hint)', /\.shop-cart__variant-btn\s*\{[\s\S]*?min-height:\s*44px/.test(cssFlat) &&
+ok('css: cart variant select is full-width, 44px+ with focus ring and hint stays visible', /\.shop-cart__variant-btn\s*\{/.test(cssFlat) === false &&
+  /\.shop-select\s*\{[\s\S]*?inline-size:\s*100%;[\s\S]*?min-height:\s*48px;/.test(cssFlat) &&
+  /\.shop-cart__variant-select\s*\{[^}]*inline-size:\s*100%;[^}]*min-height:\s*44px;/.test(cssFlat) &&
+  /\.shop-select:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/.test(cssFlat) &&
   /\.shop-cart__hint\s*\{/.test(cssFlat) && !/\.shop-cart__hint\s*\{[^}]*display:\s*none/.test(cssFlat) &&
   /#cart-root \.shop-cart__summary \.field__hint\s*\{\s*display:\s*none;\s*\}/.test(cssFlat));
-ok('css: cart picker is a bottom sheet, popover ≥720px', /html\.shop-picker-open, html\.shop-picker-open body\s*\{\s*overflow:\s*hidden;\s*\}/.test(cssFlat) &&
-  /\.shop-picker\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?inset-block-end:\s*0;/.test(cssFlat) &&
-  /@media \(min-width: 720px\)\s*\{\s*\.shop-picker\s*\{[\s\S]*?inline-size:\s*340px;/.test(cssFlat) &&
-  /\.shop-picker__option\s*\{[\s\S]*?min-height:\s*48px;/.test(cssFlat));
 ok('css: mini cart sum/hint styles', /\.shop-mini__sum\s*\{\s*display:\s*grid;[\s\S]*?min-inline-size:\s*0;\s*\}/.test(cssFlat) &&
   /\.shop-mini__ship-hint\s*\{/.test(cssFlat));
 ok('css: checkout lines allow shrinking + wrap long names', /\.shop-checkout-lines\s*\{[^}]*min-inline-size:\s*0/.test(cssFlat) &&
@@ -186,6 +189,23 @@ function parseButtons(html) {
   while ((m = re.exec(html))) out.push({ attrs: parseAttrs(m[1]), text: m[2], raw: m[0] });
   return out;
 }
+function parseSelects(html) {
+  var out = [], re = /<select\b([^>]*)>([\s\S]*?)<\/select>/g, m;
+  while ((m = re.exec(html))) {
+    var opts = [], ore = /<option\b([^>]*)>([\s\S]*?)<\/option>/g, om;
+    while ((om = ore.exec(m[2]))) {
+      opts.push({
+        attrs: parseAttrs(om[1]),
+        text: decodeEntities(om[2]),
+        value: parseAttrs(om[1]).value || '',
+        disabled: hasOwn(parseAttrs(om[1]), 'disabled'),
+        selected: hasOwn(parseAttrs(om[1]), 'selected')
+      });
+    }
+    out.push({ attrs: parseAttrs(m[1]), options: opts, raw: m[0] });
+  }
+  return out;
+}
 function parseTags(html) {
   var out = [], re = /<([a-zA-Z][\w-]*)\b([^>]*)>/g, m;
   while ((m = re.exec(html))) out.push({ tag: m[1].toLowerCase(), attrs: parseAttrs(m[2]), raw: m[0] });
@@ -272,15 +292,24 @@ var cartLocation = { origin: 'http://test', href: 'http://test/cart' };
   cartHost = {
     _html: '',
     _buttons: [],
+    _selects: [],
     get innerHTML() { return cartHost._html; },
     set innerHTML(v) {
       cartHost._html = String(v);
       cartHost._buttons = parseButtons(cartHost._html).map(function (b) { return makeButtonEl(b.attrs, cartDoc, b.text); });
+      cartHost._selects = parseSelects(cartHost._html).map(function (s) {
+        var el = makeButtonEl(s.attrs, cartDoc, '');
+        el.tagName = 'SELECT';
+        el.options = s.options;
+        var sel = s.options.filter(function (o) { return o.selected; })[0];
+        el.value = sel ? sel.value : '';
+        return el;
+      });
     },
     querySelectorAll: function (sel) {
       if (sel === '[data-cart-minus]') return cartHost._buttons.filter(function (b) { return b.getAttribute('data-cart-minus') !== null; });
       if (sel === '[data-cart-plus]') return cartHost._buttons.filter(function (b) { return b.getAttribute('data-cart-plus') !== null; });
-      if (sel === '[data-cart-variant]') return cartHost._buttons.filter(function (b) { return b.getAttribute('data-cart-variant') !== null; });
+      if (sel === '[data-cart-variant]') return cartHost._selects.filter(function (s) { return s.getAttribute('data-cart-variant') !== null; });
       if (sel === '[data-cart-remove]') return cartHost._buttons.filter(function (b) { return b.getAttribute('data-cart-remove') !== null; });
       return [];
     }
@@ -586,11 +615,12 @@ function loadTermsModule(fetchImpl, doc) {
   cartBoot();
   await flush(); await flush();
 
-  ok('missing variant: line flagged is-bad with warning pill + note + picker button',
+  ok('missing variant: line flagged is-bad with warning pill + note + native select',
     /class="shop-cart__line is-bad"/.test(cartHost._html) &&
     cartHost._html.indexOf('<span class="shop-pill shop-pill--warn shop-cart__badge">نوع انتخاب نشده</span>') >= 0 &&
     cartHost._html.indexOf('نوع محصول را انتخاب کنید.') >= 0 &&
-    /<button type="button" class="shop-cart__variant-btn" data-cart-variant="0" aria-haspopup="dialog">انتخاب نوع<\/button>/.test(cartHost._html));
+    cartHost._html.indexOf('<label class="shop-variants__label shop-cart__variant-label" for="cart-variant-0">انتخاب نوع</label>') >= 0 &&
+    /<select class="shop-select shop-cart__variant-select" id="cart-variant-0" data-cart-variant="0" aria-label="انتخاب نوع" dir="rtl">/.test(cartHost._html));
   ok('missing variant: plus is disabled, line keeps foot/remove', /<button type="button" data-cart-plus="0" aria-label="بیشتر" disabled>\+<\/button>/.test(cartHost._html) &&
     cartHost._html.indexOf('shop-cart__foot') >= 0 && cartHost._html.indexOf('data-cart-remove="0"') >= 0);
   ok('missing variant: summary warns + disables checkout, hint stays, no shipping rows',
@@ -604,50 +634,42 @@ function loadTermsModule(fetchImpl, doc) {
   cartSummary._part['cart-checkout'].click();
   eq('missing variant: disabled checkout does not navigate', global.location.href, 'http://test/cart');
 
-  var variantBtn = cartHost.querySelectorAll('[data-cart-variant]')[0];
-  variantBtn.click();
-  ok('picker: appends dialog layer + locks scroll', cartDoc.body.children.length === 1 &&
-    cartDoc.body.children[0].id === 'shop-variant-picker-wrap' &&
-    cartDoc.documentElement.classList.contains('shop-picker-open'));
-  var wrap = cartDoc.body.children[0];
-  ok('picker: accessible dialog markup + title', /id="shop-variant-picker" role="dialog" aria-modal="true" aria-labelledby="shop-picker-title"/.test(wrap._html) &&
-    wrap._html.indexOf('انتخاب نوع «رژ لب مات»') >= 0 && /aria-label="بستن"/.test(wrap._html) && wrap._html.indexOf('data-picker-close') >= 0);
-  ok('picker: options render price only (no stock numbers), unavailable variants disabled', wrap._html.indexOf('قرمز') >= 0 &&
-    wrap._html.indexOf(priceText(120000)) >= 0 && wrap._html.indexOf('۵ عدد موجود') < 0 &&
-    !/موجودی|عدد موجود/.test(wrap._html) &&
-    /data-pick-variant="v2" disabled aria-disabled="true"/.test(wrap._html) &&
-    /data-pick-variant="v3" disabled aria-disabled="true"/.test(wrap._html));
-  ok('picker: first enabled option receives focus', cartDoc.activeElement === wrap._options.filter(function (o) { return !o.disabled; })[0] &&
-    cartDoc.activeElement.getAttribute('data-pick-variant') === 'v1');
-
-  var lastOpt = wrap._options.filter(function (o) { return !o.disabled; }).slice(-1)[0];
-  lastOpt.focus();
-  var tabEv = keydown(cartDoc, 'Tab', { shiftKey: false });
-  ok('picker: Tab on last wraps to first focusable (close)', tabEv.defaultPrevented && cartDoc.activeElement === wrap._close);
-  var shiftEv = keydown(cartDoc, 'Tab', { shiftKey: true });
-  ok('picker: Shift+Tab on first wraps to last enabled option', shiftEv.defaultPrevented && cartDoc.activeElement === lastOpt);
+  var variantSelect = cartHost.querySelectorAll('[data-cart-variant]')[0];
+  ok('select picker: placeholder disabled + selected, accessible label, unavailable options disabled with suffix',
+    variantSelect.tagName === 'SELECT' && variantSelect.getAttribute('aria-label') === 'انتخاب نوع' &&
+    variantSelect.value === '' && variantSelect.options.length === 4 &&
+    variantSelect.options[0].text === 'انتخاب کنید…' && variantSelect.options[0].disabled && variantSelect.options[0].selected &&
+    variantSelect.options[1].value === 'v1' && !variantSelect.options[1].disabled &&
+    variantSelect.options[2].value === 'v2' && variantSelect.options[2].disabled && variantSelect.options[2].text === 'آبی — ناموجود' &&
+    variantSelect.options[3].value === 'v3' && variantSelect.options[3].disabled && variantSelect.options[3].text === 'صورتی — ناموجود' &&
+    cartHost._html.indexOf('۵ عدد موجود') < 0 && !/موجودی|عدد موجود/.test(cartHost._html));
+  ok('select picker: stays inline (no dialog layer, no scroll lock)',
+    cartDoc.body.children.length === 0 && !cartDoc.documentElement.classList.contains('shop-picker-open'));
 
   var beforePick = global.ShopCart.read();
-  var disabledOpt = wrap._options.filter(function (o) { return o.disabled; })[0];
-  wrap.fire('click', { target: disabledOpt, preventDefault: function () {} });
-  ok('picker: clicking a disabled option does nothing', cartDoc.body.children.length === 1 &&
+  variantSelect.value = 'v2';
+  variantSelect.fire('change');
+  ok('select picker: unavailable option does not change the cart',
     global.ShopCart.read()[0].variant_id === null && beforePick[0].variant_id === null);
 
   cartToasts = [];
-  var enabledOpt = wrap._options.filter(function (o) { return !o.disabled; })[0];
-  wrap.fire('click', { target: enabledOpt, preventDefault: function () {} });
+  variantSelect.value = 'v1';
+  variantSelect.fire('change');
   var picked = global.ShopCart.read()[0];
-  eq('picker: choosing a variant writes it into the cart', { variant_id: picked.variant_id, variant_name: picked.variant_name, price: picked.price, qty: picked.qty },
+  eq('select picker: choosing a variant writes it into the cart', { variant_id: picked.variant_id, variant_name: picked.variant_name, price: picked.price, qty: picked.qty },
     { variant_id: 'v1', variant_name: 'قرمز', price: 120000, qty: 1 });
-  ok('picker: closes, unlocks scroll and returns focus to trigger', cartDoc.body.children.length === 0 &&
-    !cartDoc.documentElement.classList.contains('shop-picker-open') && variantBtn.focusCount >= 1);
-  ok('picker: success toast shown', cartToasts.indexOf('نوع محصول انتخاب شد.') >= 0);
+  ok('select picker: success toast shown', cartToasts.indexOf('نوع محصول انتخاب شد.') >= 0);
   await flush(); await flush();
 
-  ok('after pick: line shows chosen variant, «تغییر نوع» and no warning',
-    cartHost._html.indexOf('قرمز') >= 0 && cartHost._html.indexOf('تغییر نوع') >= 0 &&
+  ok('after pick: line shows chosen variant and no warning',
+    cartHost._html.indexOf('قرمز') >= 0 &&
     cartHost._html.indexOf('shop-pill--warn') < 0 && cartHost._html.indexOf('نوع محصول را انتخاب کنید.') < 0 &&
     cartHost._html.indexOf(priceText(120000)) >= 0);
+  var afterSelect = cartHost.querySelectorAll('[data-cart-variant]')[0];
+  ok('after pick: native select reflects the chosen variant (placeholder not selected)',
+    afterSelect.value === 'v1' && afterSelect.options[1].selected &&
+    afterSelect.options[0].disabled && !afterSelect.options[0].selected &&
+    afterSelect.options[2].disabled && afterSelect.options[3].disabled);
   ok('after pick: summary enabled with goods subtotal + no alert',
     cartSummary._part['cart-checkout'].disabled === false &&
     cartSummary._html.indexOf('برای ادامه') < 0 &&
@@ -658,23 +680,6 @@ function loadTermsModule(fetchImpl, doc) {
   cartSummary._part['cart-checkout'].click();
   eq('after pick: checkout navigates to /checkout', global.location.href, '/checkout');
 
-  /* reopen -> active option, Escape + close button paths */
-  var variantBtn2 = cartHost.querySelectorAll('[data-cart-variant]')[0];
-  variantBtn2.click();
-  wrap = cartDoc.body.children[0];
-  var activeOpt = wrap._options.filter(function (o) { return o.isActive; })[0];
-  ok('picker reopens with the current variant active', !!activeOpt && activeOpt.getAttribute('data-pick-variant') === 'v1' &&
-    cartDoc.activeElement === activeOpt);
-  var escEv = keydown(cartDoc, 'Escape');
-  ok('picker: Escape closes and restores focus', escEv.defaultPrevented && cartDoc.body.children.length === 0 &&
-    !cartDoc.documentElement.classList.contains('shop-picker-open') && cartDoc.activeElement === variantBtn2);
-
-  variantBtn2.click();
-  wrap = cartDoc.body.children[0];
-  wrap.fire('click', { target: wrap._close, preventDefault: function () {} });
-  ok('picker: close button (scrim path) closes without changing cart', cartDoc.body.children.length === 0 &&
-    global.ShopCart.read()[0].variant_id === 'v1');
-
   /* merge pick: add a second variant-less line and pick the same variant */
   global.ShopCart.replace([
     { product_id: 'p1', variant_id: 'v1', slug: 'lip', name: 'رژ لب مات', variant_name: 'قرمز', price: 120000, image: 'x/lip.webp', qty: 2 },
@@ -682,12 +687,10 @@ function loadTermsModule(fetchImpl, doc) {
   ]);
   cartBoot();
   await flush(); await flush();
-  var mergeBtn = cartHost.querySelectorAll('[data-cart-variant]')[1];
-  mergeBtn.click();
-  wrap = cartDoc.body.children[0];
-  var mergeOpt = wrap._options.filter(function (o) { return !o.disabled && o.getAttribute('data-pick-variant') === 'v1'; })[0];
+  var mergeSelect = cartHost.querySelectorAll('[data-cart-variant]')[1];
   cartToasts = [];
-  wrap.fire('click', { target: mergeOpt, preventDefault: function () {} });
+  mergeSelect.value = 'v1';
+  mergeSelect.fire('change');
   await flush(); await flush();
   var mergedLines = global.ShopCart.read();
   eq('cart merge: picking an existing variant combines the lines capped at the per-line max', mergedLines.length, 1);
