@@ -287,6 +287,43 @@
     });
   };
 
+  /* One atomic batch; before migration 022 fall back to sequential calls so
+     the screen keeps working on an older database. */
+  DB.adjustStockBatch = function (items) {
+    items = items || [];
+    if (!items.length) return Promise.resolve(0);
+    return DB.rpc('adjust_stock_batch', { p_items: items }).catch(function (err) {
+      if (!/adjust_stock_batch|schema cache|does not exist|not find/i.test(String(err && err.message))) throw err;
+      return items.reduce(function (p, it) {
+        return p.then(function () {
+          return DB.adjustStock(it.product_id, it.variant_id, it.mode, it.value, it.note || '');
+        });
+      }, Promise.resolve()).then(function () { return items.length; });
+    });
+  };
+
+  DB.addVariantsBatch = function (productId, items) {
+    items = items || [];
+    if (!items.length) return Promise.resolve(0);
+    return DB.rpc('add_variants_batch', { p_product_id: productId, p_items: items }).catch(function (err) {
+      if (!/add_variants_batch|schema cache|does not exist|not find/i.test(String(err && err.message))) throw err;
+      return items.reduce(function (p, it) {
+        return p.then(function () {
+          return DB.saveVariant({
+            product_id: productId,
+            name: it.name,
+            sale_price: it.sale_price == null ? '' : it.sale_price,
+            purchase_price: it.purchase_price == null ? '' : it.purchase_price,
+            initial_stock: it.initial_stock || 0,
+            phantom_stock: it.phantom_stock || 0,
+            archived: false,
+            sort_order: it.sort_order || 0
+          });
+        });
+      }, Promise.resolve()).then(function () { return items.length; });
+    });
+  };
+
   DB.stocktake = function (items) {
     return DB.rpc('stocktake_items', { p_items: items });
   };

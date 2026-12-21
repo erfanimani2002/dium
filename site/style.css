@@ -1044,6 +1044,139 @@
   .inv-card__stock { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   @media (min-width: 760px) { .inv-grid { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); } }
 
+  /* ---------------- fast inventory table (Phase 4) -------------------- */
+  .inv-toolbar {
+    position: sticky;
+    inset-block-start: calc(72px + env(safe-area-inset-top));
+    z-index: calc(var(--z-topbar) - 4);
+    display: grid;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  .inv-toolbar__row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-inline-size: 0; }
+  .inv-toolbar__hint { margin: 0; color: var(--text-muted); font-size: var(--fs-caption); line-height: 1.6; }
+  .inv-chips { flex: 1 1 auto; }
+  .inv-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-block: 8px;
+  }
+  .inv-stats .tile-kpi { padding: 8px 10px; gap: 2px; border-radius: var(--r-control); }
+  .inv-stats .tile-kpi__label { font-size: 10px; line-height: 1.4; }
+  .inv-stats .tile-kpi__value { font-size: 13px; line-height: 1.45; }
+  @media (max-width: 899px) {
+    .inv-toolbar__hint { display: none; }
+    .inv-toolbar { padding: 8px; gap: 6px; }
+  }
+  .inv-table {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    min-inline-size: 0;
+  }
+  .inv-thead {
+    position: sticky;
+    inset-block-start: calc(72px + env(safe-area-inset-top) + var(--inv-toolbar-h, 0px));
+    z-index: 3;
+    display: none;
+    grid-template-columns: minmax(180px, 2fr) 116px 132px 132px 124px 44px;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface-raised);
+    border-block-end: 1px solid var(--line);
+    color: var(--text-muted);
+    font-size: var(--fs-caption);
+    font-weight: 800;
+  }
+  .inv-body { display: grid; }
+  .inv-row {
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr) minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "item item item actions"
+      "stock cost sale actions"
+      "derived derived derived derived";
+    gap: 8px;
+    align-items: center;
+    min-inline-size: 0;
+    padding: 10px 12px;
+    border-block-end: 1px solid var(--line);
+    transition: background-color var(--dur) var(--ease);
+  }
+  .inv-row:last-child { border-block-end: 0; }
+  .inv-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .inv-row.is-dirty { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .inv-cell { min-inline-size: 0; display: grid; gap: 4px; align-content: center; }
+  .inv-cell--item { grid-area: item; display: flex; align-items: center; gap: 10px; }
+  .inv-cell--stock { grid-area: stock; }
+  .inv-cell--price:nth-child(3) { grid-area: cost; }
+  .inv-cell--price:nth-child(4) { grid-area: sale; }
+  .inv-cell--derived { grid-area: derived; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  .inv-cell--actions { grid-area: actions; align-self: start; justify-items: center; }
+  .inv-cell__label { display: block; color: var(--text-faint); font-size: 10px; font-weight: 700; line-height: 1.3; }
+  .inv-item__text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-inline-size: 0; }
+  .inv-item__name { color: var(--heading); font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
+  .inv-item__variant { color: var(--text-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+  .inv-item__badges { display: flex; flex-wrap: wrap; gap: 4px; }
+  .inv-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; background: var(--surface); }
+  .inv-step {
+    inline-size: 44px; block-size: 44px; display: grid; place-items: center;
+    border: 0; background: transparent; color: var(--text); cursor: pointer;
+  }
+  .inv-step:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+  .inv-step:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .inv-input { inline-size: 100%; min-height: 44px; }
+  .inv-input--stock { inline-size: 66px; min-width: 66px; text-align: center; font-variant-numeric: tabular-nums; padding-inline: 6px; border: 0; background: transparent; }
+  .inv-input.is-invalid { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .inv-derived__value { font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .inv-group__rows { display: grid; }
+  .inv-savebar {
+    position: fixed;
+    inset-inline: var(--s-3);
+    inset-block-end: calc(92px + env(safe-area-inset-bottom));
+    z-index: var(--z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-pop);
+    flex-wrap: wrap;
+  }
+  .inv-savebar[hidden] { display: none; }
+  .inv-savebar__count { font-size: var(--fs-small); font-weight: 800; color: var(--heading); }
+  .inv-receive { display: grid; gap: 8px; }
+  .inv-receive__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+  .inv-receive__qty { inline-size: 110px; min-height: 44px; text-align: center; }
+  .inv-price-preview { display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+  .inv-price-preview__row {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 6px 8px; border-block-end: 1px solid var(--line); min-inline-size: 0;
+  }
+  .inv-price-preview__row span { overflow-wrap: anywhere; }
+  @media (min-width: 900px) {
+    .inv-thead { display: grid; }
+    .inv-row {
+      grid-template-columns: minmax(180px, 2fr) 116px 132px 132px 124px 44px;
+      grid-template-areas: "item stock cost sale derived actions";
+      padding: 6px 12px;
+    }
+    .inv-cell--derived { display: flex; align-items: baseline; }
+    .inv-cell--stock .inv-cell__label,
+    .inv-cell--price .inv-cell__label { display: none; }
+    .inv-savebar { position: sticky; inset-inline: auto; inset-block-end: var(--s-4); }
+    .inv-input--stock { inline-size: 58px; min-width: 58px; }
+  }
+
   /* ---------------- horizontal bars (HTML, keeps label size) ----------- */
   .bars { display: flex; flex-direction: column; gap: var(--s-3); }
   .bar-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

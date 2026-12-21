@@ -38,6 +38,8 @@ begin
       ('authenticated', 'my_role()'),
       ('authenticated', 'add_expense(date,bigint,text,text)'),
       ('authenticated', 'adjust_stock(uuid,uuid,text,integer,text)'),
+      ('authenticated', 'adjust_stock_batch(jsonb)'),
+      ('authenticated', 'add_variants_batch(uuid,jsonb)'),
       ('authenticated', 'admin_delete_order(uuid)'),
       ('authenticated', 'admin_list_audit(integer)'),
       ('authenticated', 'admin_restore_order(bigint)'),
@@ -193,6 +195,8 @@ begin
     calls text[] := array[
       $q$public.add_expense('2026-01-01'::date, 1000, 'x', 'n')$q$,
       $q$public.adjust_stock(null::uuid, null::uuid, 'in', 1, 'n')$q$,
+      $q$public.adjust_stock_batch('[]'::jsonb)$q$,
+      $q$public.add_variants_batch(null::uuid, '[]'::jsonb)$q$,
       $q$public.admin_delete_order('00000000-0000-0000-0000-000000000001'::uuid)$q$,
       $q$public.admin_list_audit(10)$q$,
       $q$public.admin_restore_order(1)$q$,

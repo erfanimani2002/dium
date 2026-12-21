@@ -34,12 +34,15 @@ function between(src, start, end) {
   return src.slice(a, b);
 }
 
-// 1. the inventory list must not render a table any more
+// 1. the inventory list renders a compact row table (not a wide <table>)
 var inventory = between(screens, 'function inventoryList', 'function renderInventoryHistory');
 check(inventory.indexOf('table-wrap') === -1, 'inventoryList still builds a .table-wrap table');
-check(inventory.indexOf('inv-grid') !== -1, 'inventoryList no longer renders the .inv-grid card list');
-check(inventory.indexOf("class: 'inv-card'") !== -1, 'inventoryList no longer renders .inv-card');
-check(inventory.indexOf("class: 'inv-card__grid'") !== -1, 'inventoryList no longer renders .inv-card__grid');
+check(inventory.indexOf("class: 'inv-table'") !== -1, 'inventoryList no longer renders the .inv-table row table');
+check(inventory.indexOf("class: 'inv-thead'") !== -1, 'inventoryList no longer renders the .inv-thead sticky header');
+check(inventory.indexOf("class: 'inv-row'") !== -1, 'inventoryList no longer renders .inv-row');
+check(inventory.indexOf("class: 'inv-cell inv-cell--item'") !== -1, 'inventoryList no longer renders the item cell');
+check(inventory.indexOf("class: 'inv-savebar'") !== -1, 'inventoryList no longer renders the batch save bar');
+check(screens.indexOf('Inventory.matches') !== -1, 'inventory search lost token normalization');
 
 // 2. dataTable (accounting top sellers + order items) must render labelled rows
 var dataTable = between(screens, 'function dataTable', '\n  function ');
@@ -59,9 +62,13 @@ check(css.indexOf('.chart-axis') !== -1, 'chartLine axis labels (.chart-axis) ar
 
 // 5. every class the new markup uses must exist in the stylesheet
 var classes = [
-  'inv-grid', 'inv-card', 'inv-card__head', 'inv-card__title', 'inv-card__name',
-  'inv-card__grid', 'inv-card__field', 'inv-card__meta', 'inv-card__label',
-  'inv-card__foot', 'inv-card__stock',
+  'inv-toolbar', 'inv-toolbar__row', 'inv-toolbar__hint', 'inv-chips', 'inv-table',
+  'inv-thead', 'inv-body', 'inv-row', 'inv-cell', 'inv-cell--item', 'inv-cell--stock',
+  'inv-cell--price', 'inv-cell--derived', 'inv-cell--actions', 'inv-cell__label',
+  'inv-item__name', 'inv-item__variant', 'inv-item__badges', 'inv-stepper', 'inv-step',
+  'inv-input', 'inv-input--stock', 'inv-derived__value', 'inv-savebar', 'inv-savebar__count',
+  'inv-receive', 'inv-receive__row', 'inv-receive__qty', 'inv-price-preview',
+  'inv-price-preview__row', 'inv-group__rows', 'inv-stats',
   'data-list', 'data-item', 'data-item__title', 'data-item__cells',
   'data-item__cell', 'data-item__label', 'data-item__value',
   'bars', 'bar-row', 'bar-row__head', 'bar-row__label', 'bar-row__value',
@@ -88,4 +95,4 @@ if (fails.length) {
   process.exit(1);
 }
 
-console.log('PASS: inventory/accounting render as phone-friendly cards and every class is styled');
+console.log('PASS: inventory row table/accounting render as phone-friendly rows and every class is styled');

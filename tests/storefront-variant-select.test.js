@@ -327,6 +327,6 @@ ok('ui-shots: interactive/e2e flows drive the native select (no modal picker hoo
   shotsJs.indexOf("querySelector('#pdp-variants select')") >= 0 &&
   shotsJs.indexOf("select[data-cart-variant") >= 0 &&
   shotsJs.indexOf('shop-variant-picker') < 0 && shotsJs.indexOf('shop-picker__option') < 0);
-ok('sw: cache bumped to dium-v35', /CACHE = 'dium-v35'/.test(swJs));
+ok('sw: cache bumped to dium-v37', /CACHE = 'dium-v37'/.test(swJs));
 
 console.log('\n' + passed + ' checks passed');

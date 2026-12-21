@@ -51,6 +51,7 @@
 <script src="site/parse-customer.js"></script>
 <script src="site/postimport.js"></script>
 <script src="site/brands.js"></script>
+<script src="site/inventory.js"></script>
 <script>
 (function () {
   'use strict';
@@ -114,6 +115,7 @@
     var Calc = window.Calc;
     var PostImport = window.PostImport;
     var parseCustomerText = window.parseCustomerText;
+    var Inventory = window.Inventory;
 
     if (!Calc || !PostImport || !parseCustomerText) {
       summary.className = 'chip bad';
@@ -588,6 +590,39 @@
       ok('طرح برند: خالی کردن برند فعلی', plan({ isNew: false, typed: '', brand_id: 'b1', brand_name: 'شارلوت' }) === JSON.stringify({ brand_id: null, clear_brand: true }));
       ok('طرح برند: حفظ برند فعلی', plan({ isNew: false, typed: 'شارلوت', brand_id: 'b1', brand_name: 'شارلوت' }) === JSON.stringify({ brand_id: 'b1', clear_brand: false }));
       ok('طرح برند: نام جدید', plan({ isNew: false, typed: 'دیور', brand_id: null, brand_name: '' }) === JSON.stringify({ resolve: 'دیور' }));
+    })();
+
+    /* 13 — inventory helpers */
+    section('۱۳) کمک‌کننده‌های انبار (inventory.js)');
+    (function () {
+      ok('Inventory بارگذاری شد', !!Inventory && typeof Inventory.matches === 'function');
+      if (!Inventory) return;
+      ok('جستجوی چندکلمه‌ای با ارقام فارسی', Inventory.matches('کرم ۵۰ میلی‌لیتر دیوم', '50 دیوم'));
+      ok('ترتیب کلمات آزاد', Inventory.matches('کرم پودر سبک', 'سبک کرم'));
+      ok('کلمه غایب رد می‌شود', !Inventory.matches('کرم پودر', 'رژ'));
+      eq('ستون چسبانده‌شده', JSON.stringify(Inventory.parseColumn('۱٬۲۰۰\n۴۵۰\n\n۹')), JSON.stringify([1200, 450, null, 9]));
+      eq('ستون با تب', JSON.stringify(Inventory.parseColumn('12\tزیاد\n7\tکم')), JSON.stringify([12, 7]));
+
+      var bulk = Inventory.priceBulkPreview([
+        { product_id: 'p1', variant_id: null, sale_price: 100000, purchase_price: 60000, effective_sale: 100000, effective_cost: 60000 },
+        { product_id: 'p2', variant_id: 'v1', sale_price: null, purchase_price: 50000, effective_sale: 200000, effective_cost: 50000 }
+      ], { field: 'sale', op: 'increase_pct', value: 10 });
+      ok('پیش‌نمایش قیمت گروهی', bulk.ok && bulk.count === 2 && bulk.items[0].sale_price === 110000);
+      ok('واگرد قیمت، وراثت null را برمی‌گرداند', bulk.undoItems[1].sale_price === null);
+
+      var dirty = Inventory.buildDirty([
+        { key: 'p1::', product_id: 'p1', variant_id: null, stock: 5, sale_price: 100000, purchase_price: 60000 },
+        { key: 'p2::v1', product_id: 'p2', variant_id: 'v1', stock: 2, sale_price: null, purchase_price: 50000 }
+      ], {
+        'p1::': { stock: '۹', sale: '۱۲۰٬۰۰۰', cost: '۶۰٬۰۰۰' },
+        'p2::v1': { stock: '2', sale: '', cost: '۵۵٬۰۰۰' }
+      });
+      eq('مدل تغییر: تعداد', dirty.count, 3);
+      ok('مدل تغییر: فقط فیلدهای عوض‌شده', JSON.stringify(dirty.prices[0]) === JSON.stringify({ product_id: 'p1', variant_id: null, sale_price: 120000 }));
+      ok('استوک‌تیک از همان مدل', JSON.stringify(Inventory.stocktakeItems([{ key: 'a', product_id: 'p', variant_id: null, stock: 2 }], { a: '۵' })) === JSON.stringify([{ product_id: 'p', variant_id: null, counted: 5 }]));
+      ok('دریافت کالا: ماتریس نوع‌ها', Inventory.receiveItems({ id: 'p', variants: [{ id: 'v1' }, { id: 'v2' }] }, { v1: '۳', v2: '۰' }).count === 1);
+      var lines = Inventory.parseVariantLines('قرمز | ۹۵۰۰۰۰ | ۵۵۰۰۰۰ | ۲');
+      ok('افزودن گروهی انواع', lines.length === 1 && lines[0].sale_price === 950000 && lines[0].initial_stock === 2 && !lines[0].error);
     })();
 
     summary.className = 'chip ' + (failed ? 'bad' : 'ok');

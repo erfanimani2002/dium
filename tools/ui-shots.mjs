@@ -110,6 +110,18 @@ const PRESETS = {
     { name: 'kit/storefront-light', path: '/ui-kit.html#storefront', w: 1440, h: 1400, theme: 'light' }
   ],
   app: appPreset(),
+  inventory: (function () {
+    const probe = "(()=>{var host=document.getElementById('view-inventory');var rows=host?host.querySelectorAll('.inv-row'):[];var first=rows[0];var bar=host?host.querySelector('.inv-savebar'):null;var th=host?host.querySelector('.inv-thead'):null;return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,rows:rows.length,variants44:host?Array.prototype.slice.call(rows).filter(function(r){return r.textContent.indexOf('44 ml')>=0;}).length:0,thead:!!th,theadDisplay:th?getComputedStyle(th).display:null,savebar:!!bar,savebarHidden:bar?bar.hasAttribute('hidden'):null,first:first?{w:Math.round(first.getBoundingClientRect().width),h:Math.round(first.getBoundingClientRect().height)}:null};})()";
+    const dirtyProbe = "(()=>{var host=document.getElementById('view-inventory');var rows=host?host.querySelectorAll('.inv-row.is-dirty'):[];var bar=host?host.querySelector('.inv-savebar'):null;return {vw:innerWidth,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth,dirty:rows.length,savebar:!!bar,savebarHidden:bar?bar.hasAttribute('hidden'):null,count:bar?bar.textContent:null};})()";
+    const showEval = "(async function(){for(var i=0;i<100 && !(window.Screens && Screens.state.catalog && Screens.state.catalog.length);i++)await new Promise(function(r){setTimeout(r,80);});window.Screens&&Screens.show('inventory');for(var n=0;n<100;n++){var r=document.querySelector('#view-inventory .inv-row');if(r){await new Promise(function(res){setTimeout(res,450);});window.scrollTo(0,r.getBoundingClientRect().top+scrollY-260);return;}await new Promise(function(r){setTimeout(r,80);});}})()";
+    const dirtyEval = "(async function(){for(var i=0;i<100 && !(window.Screens && Screens.state.catalog && Screens.state.catalog.length);i++)await new Promise(function(r){setTimeout(r,80);});window.Screens&&Screens.show('inventory');for(var n=0;n<100;n++){var el=document.querySelector('#view-inventory .inv-input--stock');if(el){el.value='۹۹';el.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(function(res){setTimeout(res,450);});var row=el.closest('.inv-row');if(row)window.scrollTo(0,row.getBoundingClientRect().top+scrollY-260);return;}await new Promise(function(r){setTimeout(r,80);});}})()";
+    return [
+      { name: 'inventory/390-stress', path: '/site/manager.html?stress=1', w: 390, h: 844, theme: 'dark', viewportOnly: true, eval: showEval, wait: '#view-inventory .inv-row', probe: probe },
+      { name: 'inventory/1280-stress', path: '/site/manager.html?stress=1', w: 1280, h: 900, theme: 'dark', viewportOnly: true, eval: showEval, wait: '#view-inventory .inv-row', probe: probe },
+      { name: 'inventory/390-dirty', path: '/site/manager.html?stress=1', w: 390, h: 844, theme: 'dark', viewportOnly: true, eval: dirtyEval, wait: '#view-inventory .inv-row.is-dirty', probe: dirtyProbe },
+      { name: 'inventory/1280-dirty', path: '/site/manager.html?stress=1', w: 1280, h: 900, theme: 'dark', viewportOnly: true, eval: dirtyEval, wait: '#view-inventory .inv-row.is-dirty', probe: dirtyProbe }
+    ];
+  })(),
   track: trackPreset()
 };
 function trackPreset() {
@@ -135,10 +147,20 @@ function trackMockSource() {
 
 function mockSource() {
   const fixture = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'rpc-shapes.json'), 'utf8');
+  const inventory = fs.readFileSync(path.join(ROOT, 'tools', 'fixtures', 'inventory-40.json'), 'utf8');
   return `(function(){
     var F = ${fixture};
+    var INV = ${inventory};
+    var stress = location.search.indexOf('stress=1') >= 0;
     var session = { user: { id: 'owner-test', email: 'owner@dium.co' } };
     function rowsFor(table){
+      if (stress) {
+        if (table === 'products') return INV.products.slice();
+        if (table === 'product_variants') return INV.variants.slice();
+        if (table === 'brands') return INV.brands.slice();
+        if (table === 'stock_movements') return INV.movements.slice();
+        if (table === 'settings') return (F.tables.settings || []).slice();
+      }
       if (table === 'products') { var vs = F.tables.product_variants || []; return (F.tables.products || []).map(function(p){ var c = Object.assign({}, p); c.variants = vs.filter(function(v){ return v.product_id === p.id; }); return c; }); }
       if (table === 'profiles') return [{ user_id: 'owner-test', role: 'admin' }];
       return (F.tables[table] || []).slice();
@@ -694,7 +716,7 @@ await send('Runtime.enable');
    animation can be captured mid-flight (motion is verified separately). */
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 
-if (preset === 'app') {
+if (preset === 'app' || preset === 'inventory') {
   await send('Network.enable');
   await send('Network.setBlockedURLs', { urls: ['*cdn.jsdelivr.net*'] });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: mockSource() });

@@ -68,29 +68,41 @@ ok('pricePatch simple blank throws', (function () {
 
 /* ------------------------------------------------------- save handler */
 var invStart = screens.indexOf('function inventoryList');
-var invEnd = screens.indexOf('function inventoryForm', invStart);
-var inv = invStart >= 0 ? screens.slice(invStart, invEnd > invStart ? invEnd : invStart + 20000) : '';
+var invEnd = screens.indexOf('function renderInventoryHistory', invStart);
+var inv = invStart >= 0 ? screens.slice(invStart, invEnd > invStart ? invEnd : invStart + 40000) : '';
 ok('inventory list exists', inv.length > 1000);
-ok('savePrices computes a per-field patch with Calc.pricePatch',
-  /function savePrices\(\)[\s\S]*?Calc\.pricePatch\(currentPrices\(\), \{ sale: saleI\.value, cost: costI\.value \}, \{ variant: !!r\.v \}\)/.test(inv));
-ok('savePrices sends only keys present on the patch',
-  /Object\.keys\(patch\)\.forEach\(function \(k\) \{ item\[k\] = patch\[k\]; \}\);/.test(inv));
-ok('savePrices serializes overlapping saves instead of racing',
-  /if \(saving\) \{ pendingSave = true; return; \}/.test(inv) &&
-  /if \(pendingSave\) \{ pendingSave = false; savePrices\(\); \}/.test(inv));
-ok('savePrices no longer repaints the whole list after saving',
-  !/DB\.updatePrices\(\[[^\]]*\]\)[\s\S]{0,400}?reloadCatalog\(\)\.then\(paint\)/.test(inv));
-ok('savePrices patches the cached row and derived labels in place',
-  /function applyPricePatch\(patch\)[\s\S]*?target\.sale_price = patch\.sale_price;[\s\S]*?target\.purchase_price = patch\.purchase_price;/.test(inv) &&
-  /function refreshDerived\(\)[\s\S]*?marginEl\.textContent = pct\(unit\.margin\);[\s\S]*?valueEl\.textContent = money\(stockOf\(r\.p, r\.v\) \* \(Number\(res\.cost\) \|\| 0\)\);/.test(inv) &&
-  /cardRefreshers\.push\(\{ p: r\.p, run: refreshDerived \}\);/.test(inv));
-ok('variant override clears update the inherited placeholder',
-  /saleI\.placeholder = plain\(res\.sale\);/.test(inv) && /costI\.placeholder = plain\(res\.cost\);/.test(inv));
-ok('inventory exposes isEditingPrice for the realtime guard',
-  /function isEditingPrice\(\)[\s\S]*?S\.view !== 'inventory'[\s\S]*?closest\('\.inv-card'\)/.test(screens) &&
+ok('dirty model covers stock + per-field price edits through Inventory.buildDirty',
+  /Inventory\.buildDirty\(ctx\.allRows, ctx\.dirty\)/.test(inv) &&
+  /ctx\.dirty\[state\.row\.key\] = entry/.test(inv) &&
+  /stock: state\.stockI\.value, sale: state\.saleI\.value, cost: state\.costI\.value/.test(inv));
+ok('one batch save calls adjustStockBatch then chunked updatePrices (per-field items)',
+  /DB\.adjustStockBatch\(res\.stocks\)/.test(inv) &&
+  /Inventory\.chunk\(res\.prices, 300\)/.test(inv) &&
+  /DB\.updatePrices\(list\)/.test(inv));
+ok('save applies patches in place and never repaints the whole list',
+  /function applySaved\(ctx, res\)/.test(inv) &&
+  /clearDirty\(ctx, false\)/.test(inv) &&
+  /refreshAfterSave\(ctx\)/.test(inv) &&
+  !/DB\.adjustStockBatch\([^)]*\)[\s\S]{0,600}?reloadCatalog\(\)/.test(inv));
+ok('dirty rows are tracked with a sticky save bar and discard path',
+  /ctx\.saveBar\.hidden = n === 0/.test(inv) && /saveBtn\.disabled = n === 0/.test(inv) &&
+  /discardAll\(ctx, true\)/.test(inv) && /clearDirty\(ctx, true\)/.test(inv));
+ok('inputs mark dirty in place; no full paint on input events',
+  /function syncDirty\(ctx, state\)/.test(inv) &&
+  /state\.el\.classList\.toggle\('is-dirty', changed\)/.test(inv) &&
+  /input\.addEventListener\('input', function \(\) \{ syncDirty\(ctx, state\); \}\)/.test(inv));
+ok('inventory exposes isEditingPrice for the realtime guard (new row class)',
+  /function isEditingPrice\(\)[\s\S]*?S\.view !== 'inventory'[\s\S]*?closest\('\.inv-row'\)/.test(screens) &&
   /isEditingPrice: isEditingPrice/.test(screens));
-ok('realtime refresh is deferred while a price input is focused',
+ok('realtime refresh is deferred while an inventory input is focused',
   /function runRealtime\(table\)[\s\S]*?Screens\.isEditingPrice && Screens\.isEditingPrice\(\)[\s\S]*?setTimeout\(function \(\) \{ runRealtime\(table\); \}, 900\);/.test(app));
+ok('one batch save sends stock through a single adjustStockBatch call',
+  /DB\.adjustStockBatch\(res\.stocks\)/.test(inv) &&
+  !/res\.stocks\.forEach[\s\S]{0,200}DB\.adjustStock\(/.test(inv));
+ok('stock/price dirty inputs are batched together, not saved per keystroke',
+  /saveBtn\.addEventListener\('click'/.test(inv) &&
+  /discardBtn\.addEventListener\('click'/.test(inv) &&
+  !/input\.addEventListener\('input', function \(\) \{[\s\S]{0,120}DB\.(updatePrices|adjustStock)/.test(inv));
 ok('migration down mentions rollback', /020_inventory_price_save rolled back/.test(down));
 
 console.log('\n' + passed + ' checks passed');
