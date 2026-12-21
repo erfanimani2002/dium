@@ -101,15 +101,16 @@ ok('css: delivery strip is a slim full-width bar inside @layer screens',
       /\.shop-delivery-strip\s*\{[\s\S]*?min-block-size:\s*36px/.test(cssFlat) &&
       /\.shop-delivery-strip__text\s*\{[^}]*overflow-wrap:\s*anywhere/.test(cssFlat);
   })());
-ok('css: brands are 2 columns x 2 rows on mobile (extra hidden), one logo row on desktop',
+ok('css: brands are 2 columns x 2 rows on mobile (extra hidden), wrapping grid on desktop',
   /\.shop-home-brands\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(cssFlat) &&
   /\.shop-home-brands \.shop-brand-chip:nth-child\(n\+5\)\s*\{\s*display:\s*none;\s*\}/.test(cssFlat) &&
-  /@media \(min-width: 1024px\)\s*\{\s*\.shop-home-brands\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*nowrap;[^}]*justify-content:\s*center/.test(cssFlat) &&
-  /\.shop-home-brands \.shop-brand-chip\s*\{[^}]*flex:\s*1 1 0/.test(cssFlat));
-ok('css: categories are 2x2 on mobile (extra hidden), one row up to 6 on desktop',
+  /@media \(min-width: 1024px\)\s*\{\s*\.shop-home-brands\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(150px,\s*1fr\)\)/.test(cssFlat) &&
+  /\.shop-home-brands \.shop-brand-chip\s*\{[^}]*display:\s*flex/.test(cssFlat));
+ok('css: categories are 2x2 on mobile (extra hidden), wrapping grid on desktop',
   /\.shop-home-cats\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(cssFlat) &&
   /\.shop-home-cats \.shop-cat:nth-child\(n\+5\)\s*\{\s*display:\s*none;\s*\}/.test(cssFlat) &&
-  /\.shop-home-cats\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*nowrap;[^}]*justify-content:\s*center/.test(cssFlat));
+  /\.shop-home-cats\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(150px,\s*1fr\)\)/.test(cssFlat) &&
+  /\.shop-home-cats \.shop-cat\s*\{[^}]*display:\s*flex/.test(cssFlat));
 ok('css: product rows are horizontal snap rails, hidden scrollbar, peeking fixed-width cards',
   /\.shop-home-row\s*\{[\s\S]*?--shop-home-row-card:\s*clamp\(/.test(cssFlat) &&
   /\.shop-home-row\s*\{[\s\S]*?overflow-x:\s*auto/.test(cssFlat) &&

@@ -114,16 +114,38 @@
   <section class="shop-section" aria-labelledby="shop-categories-title">
     <div class="shop-section__head">
       <h2 class="shop-section__title" id="shop-categories-title" data-i18n="categories">دسته‌بندی‌ها</h2>
+      <div class="shop-rail__nav" data-rail-nav="shop-categories" aria-label="پیمایش دسته‌بندی‌ها" hidden>
+        <button type="button" class="shop-rail__btn" data-rail-scroll="prev" data-rail-target="shop-categories" aria-label="دسته‌بندی‌های قبلی" aria-controls="shop-categories">
+          <span class="icon-slot" data-shop-icon="chevron-start" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="shop-rail__btn" data-rail-scroll="next" data-rail-target="shop-categories" aria-label="دسته‌بندی‌های بعدی" aria-controls="shop-categories">
+          <span class="icon-slot" data-shop-icon="chevron-end" aria-hidden="true"></span>
+        </button>
+      </div>
     </div>
-    <div class="shop-cats" id="shop-categories"><div class="shop-empty">در حال بارگذاری…</div></div>
+    <div class="shop-rail" data-shop-rail="shop-categories">
+      <div class="shop-cats" id="shop-categories"><div class="shop-empty">در حال بارگذاری…</div></div>
+    </div>
   </section>
 
   <section class="shop-section shop-section--compact" aria-labelledby="shop-brands-title">
     <div class="shop-section__head">
       <h2 class="shop-section__title" id="shop-brands-title" data-i18n="brands">برندها</h2>
-      <a class="shop-section__link" href="/brands">همهٔ برندها</a>
+      <div class="shop-section__tools">
+        <div class="shop-rail__nav" data-rail-nav="shop-brands" aria-label="پیمایش برندها" hidden>
+          <button type="button" class="shop-rail__btn" data-rail-scroll="prev" data-rail-target="shop-brands" aria-label="برندهای قبلی" aria-controls="shop-brands">
+            <span class="icon-slot" data-shop-icon="chevron-start" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="shop-rail__btn" data-rail-scroll="next" data-rail-target="shop-brands" aria-label="برندهای بعدی" aria-controls="shop-brands">
+            <span class="icon-slot" data-shop-icon="chevron-end" aria-hidden="true"></span>
+          </button>
+        </div>
+        <a class="shop-section__link" href="/brands">همهٔ برندها</a>
+      </div>
     </div>
-    <div class="shop-brands" id="shop-brands"><div class="shop-empty">در حال بارگذاری…</div></div>
+    <div class="shop-rail" data-shop-rail="shop-brands">
+      <div class="shop-brands" id="shop-brands"><div class="shop-empty">در حال بارگذاری…</div></div>
+    </div>
   </section>
 
   <section class="shop-section" id="shop-products" aria-labelledby="shop-products-title">

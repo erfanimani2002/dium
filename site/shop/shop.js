@@ -42,6 +42,148 @@
     onScroll();
   }
 
+  /* Category / brand rails: overflow-only RTL-aware arrows, wheel + drag
+     scrolling and focus reveal. On desktop the rails become wrapping grids
+     (no overflow), so the arrows hide themselves. */
+  function wireRails() {
+    if (!doc.querySelectorAll) return;
+    function rtlOf(el) {
+      try {
+        var cs = root.getComputedStyle ? root.getComputedStyle(el) : null;
+        if (cs && cs.direction) return cs.direction === 'rtl';
+      } catch (e) { /* ignore */ }
+      return !doc.documentElement || doc.documentElement.dir !== 'ltr';
+    }
+    function maxScroll(el) { return Math.max(0, el.scrollWidth - el.clientWidth); }
+    function schemeOf(el) {
+      if (!rtlOf(el)) return 'ltr';
+      if (el.scrollLeft > 0) return 'pos';
+      return 'neg';
+    }
+    function posOf(el) {
+      var scheme = schemeOf(el);
+      if (scheme === 'ltr') return Math.max(0, el.scrollLeft);
+      if (scheme === 'neg') return Math.max(0, -el.scrollLeft);
+      return Math.max(0, maxScroll(el) - el.scrollLeft);
+    }
+    function scrollToPos(el, pos, smooth) {
+      var scheme = schemeOf(el);
+      var max = maxScroll(el);
+      var p = Math.max(0, Math.min(max, pos));
+      var left = scheme === 'ltr' ? p : (scheme === 'neg' ? -p : max - p);
+      try { el.scrollTo({ left: left, behavior: smooth ? 'smooth' : 'auto' }); }
+      catch (e) { el.scrollLeft = left; }
+    }
+    function reduced() {
+      try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+      catch (e) { return false; }
+    }
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-shop-rail]'), function (wrap) {
+      var id = wrap.getAttribute('data-shop-rail');
+      var el = id && doc.getElementById ? doc.getElementById(id) : null;
+      if (!el) return;
+      var nav = doc.querySelector ? doc.querySelector('[data-rail-nav="' + id + '"]') : null;
+      var prev = null, next = null;
+      var btns = doc.querySelectorAll ? doc.querySelectorAll('[data-rail-scroll][data-rail-target="' + id + '"]') : [];
+      Array.prototype.forEach.call(btns, function (b) {
+        if (b.getAttribute('data-rail-scroll') === 'prev') prev = b;
+        if (b.getAttribute('data-rail-scroll') === 'next') next = b;
+      });
+      var overflow = false;
+      function update() {
+        var max = maxScroll(el);
+        overflow = max > 2;
+        wrap.classList.toggle('is-overflowing', overflow);
+        if (nav) nav.hidden = !overflow;
+        if (!overflow) {
+          wrap.classList.add('at-start');
+          wrap.classList.add('at-end');
+          if (prev) prev.disabled = true;
+          if (next) next.disabled = true;
+          return;
+        }
+        var p = posOf(el);
+        var atStart = p <= 2;
+        var atEnd = p >= max - 2;
+        wrap.classList.toggle('at-start', atStart);
+        wrap.classList.toggle('at-end', atEnd);
+        if (prev) prev.disabled = atStart;
+        if (next) next.disabled = atEnd;
+      }
+      function step(dir) {
+        var amount = Math.max(180, Math.round(el.clientWidth * 0.8));
+        var p = posOf(el);
+        scrollToPos(el, dir === 'next' ? p + amount : p - amount, !reduced());
+      }
+      if (prev) prev.addEventListener('click', function () { step('prev'); });
+      if (next) next.addEventListener('click', function () { step('next'); });
+      el.addEventListener('scroll', update, { passive: true });
+      el.addEventListener('wheel', function (e) {
+        if (!overflow) return;
+        var dy = Number(e.deltaY) || 0;
+        var dx = Number(e.deltaX) || 0;
+        if (Math.abs(dy) <= Math.abs(dx)) return;
+        var max = maxScroll(el);
+        var target = posOf(el) + dy;
+        if (target <= 0 || target >= max) return;
+        if (e.preventDefault) e.preventDefault();
+        el.scrollLeft += schemeOf(el) === 'ltr' ? dy : -dy;
+      }, { passive: false });
+      var down = false, moved = false, startX = 0, startLeft = 0, suppress = false;
+      el.addEventListener('pointerdown', function (e) {
+        if (!overflow || e.pointerType === 'touch') return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        down = true; moved = false;
+        startX = e.clientX;
+        startLeft = el.scrollLeft;
+      });
+      el.addEventListener('pointermove', function (e) {
+        if (!down) return;
+        var delta = e.clientX - startX;
+        if (!moved && Math.abs(delta) > 6) {
+          moved = true;
+          el.classList.add('is-dragging');
+          try { if (el.setPointerCapture && e.pointerId != null) el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        }
+        if (moved) el.scrollLeft = startLeft - delta;
+      });
+      function endDrag() {
+        if (!down) return;
+        down = false;
+        el.classList.remove('is-dragging');
+        if (moved) {
+          suppress = true;
+          setTimeout(function () { suppress = false; }, 0);
+        }
+        moved = false;
+      }
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+      el.addEventListener('lostpointercapture', endDrag);
+      el.addEventListener('click', function (e) {
+        if (suppress) {
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
+        }
+      }, true);
+      el.addEventListener('dragstart', function (e) { if (overflow && e.preventDefault) e.preventDefault(); });
+      el.addEventListener('focusin', function (e) {
+        var t = e.target;
+        if (!overflow || !t || !t.scrollIntoView) return;
+        try { t.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch (err) { /* ignore */ }
+      });
+      if (root.MutationObserver) {
+        try { new root.MutationObserver(update).observe(el, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
+      }
+      if (root.ResizeObserver) {
+        try { new root.ResizeObserver(update).observe(el); } catch (e) { /* ignore */ }
+      }
+      root.addEventListener('resize', update);
+      update();
+      setTimeout(update, 400);
+    });
+  }
+
   /* Mobile drawer categories: rendered lazily from the home RPC on first open,
      with loading / empty / error (retry) states and the current category marked. */
   function drawerCategories() {
@@ -209,6 +351,7 @@
   function boot() {
     applyI18n();
     wireHeaderShrink();
+    wireRails();
     wireDrawer();
     wireSearch();
     if (root.ShopSearch) root.ShopSearch.attach();
