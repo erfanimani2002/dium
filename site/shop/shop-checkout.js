@@ -38,8 +38,14 @@
           name: l.name, variant_name: l.variant_name, qty: l.qty, price: l.price, image: l.image
         };
         if (!p) { item._invalid = 'محصول دیگر در فروشگاه نیست'; return item; }
-        if (l.variant_id) v = (p.variants || []).filter(function (x) { return x.id === l.variant_id; })[0];
+        var variants = p.variants || [];
+        if (l.variant_id) v = variants.filter(function (x) { return x.id === l.variant_id; })[0];
         if (l.variant_id && !v) { item._invalid = 'نوع انتخاب‌شده حذف شده است'; return item; }
+        if (!l.variant_id && variants.length) {
+          item.name = p.name; item.image = p.image; item.price = p.price;
+          item._invalid = 'نوع محصول را انتخاب کنید';
+          return item;
+        }
         item.name = p.name; item.image = p.image; item.price = v ? v.price : p.price;
         item._available = v ? v.available : p.available;
         var stockRaw = v ? v.stock : p.stock;
@@ -68,15 +74,17 @@
     }).join('') + '</ol>';
   }
   function itemsHtml() {
-    return '<div class="shop-cart__lines">' + state.lines.map(function (l) {
-      return '<div class="shop-cart__line' + (l._invalid ? ' is-bad' : '') + '">' +
-        (l.image ? '<img src="' + esc(root.ShopDB.photoUrl(l.image)) + '" alt="" width="72" height="72">' : '') +
-        '<div class="shop-cart__body"><b>' + esc(l.name) + '</b>' +
-          (l.variant_name ? '<span>' + esc(l.variant_name) + '</span>' : '') +
-          '<span class="shop-cart__unit">' + esc(root.ShopUI.price(l.price)) + ' × ' + root.ShopUI.fa(l.qty) + '</span>' +
-          (l._invalid ? '<span class="shop-cart__note shop-cart__note--bad">' + esc(l._invalid) + '</span>' : '') +
+    return '<div class="shop-checkout-lines">' + state.lines.map(function (l) {
+      return '<div class="shop-checkout-line' + (l._invalid ? ' is-bad' : '') + '">' +
+        '<div class="shop-checkout-line__thumb">' +
+          (l.image ? '<img src="' + esc(root.ShopDB.photoUrl(l.image)) + '" alt="" width="72" height="72">' : '') +
         '</div>' +
-        '<div class="shop-cart__line-total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
+        '<div class="shop-checkout-line__body"><b>' + esc(l.name) + '</b>' +
+          (l.variant_name ? '<span class="shop-checkout-line__variant">' + esc(l.variant_name) + '</span>' : '') +
+          '<span class="shop-checkout-line__unit">' + esc(root.ShopUI.price(l.price)) + ' × ' + root.ShopUI.fa(l.qty) + '</span>' +
+          (l._invalid ? '<span class="shop-checkout-line__note shop-checkout-line__note--bad">' + esc(l._invalid) + '</span>' : '') +
+        '</div>' +
+        '<div class="shop-checkout-line__total">' + esc(root.ShopUI.price((Number(l.price) || 0) * (Number(l.qty) || 0))) + '</div>' +
       '</div>';
     }).join('') + '</div>';
   }
@@ -156,12 +164,12 @@
 
   function step2Html() {
     return '<section class="shop-form card"><h2>۲. بررسی و تأیید سفارش</h2>' +
-      '<p>روش ارسال: <b>پست</b> — هزینه ' + esc(root.ShopUI.price(shipping())) + '</p>' +
-      itemsHtml() + summaryHtml() + discountHtml() +
+      '<p>روش ارسال: <b>پست</b></p>' +
+      itemsHtml() + '<div class="shop-checkout__summary">' + summaryHtml() + '</div>' + discountHtml() +
       '<label class="checkbox shop-terms"><input type="checkbox" id="co-terms"> قوانین و شرایط خرید را می‌پذیرم (مبلغ نهایی در همین صفحه نمایش داده شده است).</label>' +
       '<p class="field__hint">پس از ثبت سفارش، اطلاعات کارت برای واریز و امکان ثبت رسید نمایش داده می‌شود. ۳۰ دقیقه برای واریز و ثبت رسید فرصت دارید.</p>' +
       '<div class="shop-form__actions">' + errorHtml() +
-        '<div class="shop-pay-links"><a href="/terms" target="_blank" rel="noopener noreferrer">قوانین و مقررات</a>' +
+        '<div class="shop-pay-links"><button type="button" class="shop-pay-links__btn" id="co-terms-open" data-terms-open>قوانین و مقررات</button>' +
           '<span aria-hidden="true">·</span>' +
           '<a href="/shipping-returns" target="_blank" rel="noopener noreferrer">ارسال و بازگشت کالا</a></div>' +
         '<button type="button" class="btn btn--quiet" id="co-back">بازگشت</button>' +
@@ -219,6 +227,13 @@
         saveData();
       }
       state.step = Math.min(2, state.step + 1); render();
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-terms-open]'), function (btn) {
+      btn.addEventListener('click', function () {
+        if (root.ShopTerms && root.ShopTerms.openModal) {
+          root.ShopTerms.openModal({ trigger: btn, checkbox: doc.getElementById('co-terms') });
+        }
+      });
     });
     var apply = $('#co-discount-apply');
     if (apply) apply.addEventListener('click', function () {

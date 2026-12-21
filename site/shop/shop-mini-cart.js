@@ -25,7 +25,8 @@
         '<header class="shop-mini__head"><strong>سبد خرید</strong>' +
           '<button type="button" class="shop-icon-btn" data-mini-close aria-label="بستن">×</button></header>' +
         '<div class="shop-mini__lines" id="shop-mini-lines"></div>' +
-        '<footer class="shop-mini__foot"><span id="shop-mini-total"></span>' +
+        '<footer class="shop-mini__foot"><div class="shop-mini__sum"><span id="shop-mini-total"></span>' +
+          '<small class="shop-mini__ship-hint">هزینه ارسال در مرحله بعد، بعد از انتخاب روش ارسال نمایش داده می‌شود.</small></div>' +
           '<a class="btn btn--primary" href="/cart">مشاهده سبد</a></footer>' +
       '</aside>';
     doc.body.appendChild(wrap);
@@ -59,7 +60,7 @@
     if (!box) return;
     box.innerHTML = lines.length ? lines.map(lineHtml).join('') : '<p class="shop-empty">سبد خالی است.</p>';
     var total = doc.getElementById('shop-mini-total');
-    if (total) total.textContent = 'جمع: ' + root.ShopUI.price(root.ShopCart.subtotal(lines));
+    if (total) total.textContent = 'جمع کالاها: ' + root.ShopUI.price(root.ShopCart.subtotal(lines));
   }
 
   var lastFocus = null;

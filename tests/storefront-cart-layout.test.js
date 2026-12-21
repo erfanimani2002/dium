@@ -68,7 +68,7 @@ ok('js: line markup wraps qty + total in .shop-cart__foot', /'<div class="shop-c
 ok('js: cart actions preserved (qty/remove/clear/checkout)', ['data-cart-minus', 'data-cart-plus', 'data-cart-remove', 'cart-clear', 'cart-checkout', 'setQty', 'remove(', 'clear(', "'/checkout'"]
   .every(function (s) { return cartPageJs.indexOf(s) >= 0; }));
 
-ok('sw: cache bumped to dium-v27', /CACHE = 'dium-v27'/.test(swJs));
+ok('sw: cache bumped to dium-v28', /CACHE = 'dium-v28'/.test(swJs));
 ok('ui-shots: cart preset covers 320-1280 + tall 390', /PRESETS\['storefront-cart'\]/.test(shotsJs) &&
   /\[320, 360, 390, 430, 600, 768, 900, 1024, 1280\]/.test(shotsJs) && /390-cart-full/.test(shotsJs));
 
@@ -145,7 +145,7 @@ var summary = {
   set innerHTML(v) {
     summary._html = String(v);
     summary._part = {};
-    ['cart-shipping', 'cart-total', 'cart-checkout', 'cart-clear'].forEach(function (id) {
+    ['cart-checkout', 'cart-clear'].forEach(function (id) {
       var re = new RegExp('<[^>]*id="' + id + '"[^>]*>');
       var m = summary._html.match(re);
       if (m) {
@@ -199,6 +199,7 @@ var cartState = {
 var products = {};
 var toasts = [];
 var settingsFee = 190000;
+var settingsCalls = 0;
 
 global.window = global;
 global.document = documentStub;
@@ -220,7 +221,7 @@ global.ShopDB = {
     var p = products[slug];
     return p ? Promise.resolve(p) : Promise.resolve(null);
   },
-  settings: function () { return Promise.resolve({ post_fee: settingsFee }); }
+  settings: function () { settingsCalls++; return Promise.resolve({ post_fee: settingsFee }); }
 };
 
 require('../site/shop/shop-cart-page.js');
@@ -267,12 +268,16 @@ function priceText(n) { return faNum(n) + ' تومان'; }
     chunks[1].indexOf('حداکثر موجودی: ۲ عدد') >= 0);
   ok('line: no revalidation notes on fresh data', lastHostHtml.indexOf('قیمت به‌روزرسانی شد') < 0 && lastHostHtml.indexOf('تعداد به موجودی محدود شد') < 0);
 
-  /* summary + settings + checkout */
-  ok('summary: title, subtotal and checkout button', summary._html.indexOf('<h2>خلاصه سفارش</h2>') >= 0 &&
+  /* summary + checkout (no premature shipping fee) */
+  ok('summary: title, goods subtotal and checkout button', summary._html.indexOf('<h2>خلاصه سفارش</h2>') >= 0 &&
+    summary._html.indexOf('جمع کالاها') >= 0 &&
     summary._html.indexOf(priceText(890000 + 2 * 640000)) >= 0 &&
     /id="cart-checkout"/.test(summary._html) && summary._part['cart-checkout']);
-  ok('summary: shipping + total filled after settings load', summary._part['cart-shipping'].textContent === priceText(190000) &&
-    summary._part['cart-total'].textContent === priceText(890000 + 2 * 640000 + 190000));
+  ok('summary: shipping hint shown, no shipping/total rows, no settings fetch',
+    summary._html.indexOf('هزینه ارسال در مرحله بعد، بعد از انتخاب روش ارسال نمایش داده می‌شود.') >= 0 &&
+    summary._html.indexOf('هزینه ارسال (پست)') < 0 && summary._html.indexOf('cart-shipping') < 0 &&
+    summary._html.indexOf('cart-total') < 0 && summary._html.indexOf('مبلغ قابل پرداخت') < 0 &&
+    settingsCalls === 0);
   summary._part['cart-checkout'].click();
   eq('summary: checkout navigates to /checkout', global.location.href, '/checkout');
 

@@ -87,6 +87,41 @@
       list.forEach(function (l) { if (same(l, productId, variantId)) l.qty = n; });
       write(list);
     },
+    /* Pick / change the variant of a cart line. If the same product + chosen
+       variant is already in the cart the two lines merge (quantities add,
+       capped to the variant's stock / 99) instead of leaving duplicates. */
+    changeVariant: function (productId, variantId, variant, max) {
+      if (!variant || !variant.id) return { ok: false, merged: false, qty: 0 };
+      var list = read();
+      var source = list.filter(function (l) { return same(l, productId, variantId || null); })[0];
+      if (!source) return { ok: false, merged: false, qty: 0 };
+      var cap = 99;
+      if (max !== undefined && max !== null) {
+        var m = Number(max);
+        if (isFinite(m) && m >= 1) cap = Math.max(1, Math.min(99, Math.floor(m)));
+      }
+      var target = list.filter(function (l) {
+        return l !== source && l.product_id === productId && (l.variant_id || null) === variant.id;
+      })[0];
+      if (target) {
+        target.qty = Math.max(1, Math.min(cap, (Number(target.qty) || 0) + (Number(source.qty) || 0)));
+        target.variant_name = variant.name || '';
+        target.price = Number(variant.price) || 0;
+        if (variant.slug) target.slug = variant.slug;
+        list = list.filter(function (l) { return l !== source; });
+        write(list);
+        return { ok: true, merged: true, qty: target.qty };
+      }
+      source.variant_id = variant.id;
+      source.variant_name = variant.name || '';
+      source.price = Number(variant.price) || 0;
+      if (variant.slug) source.slug = variant.slug;
+      if (max !== undefined && max !== null) {
+        source.qty = Math.max(1, Math.min(cap, Number(source.qty) || 1));
+      }
+      write(list);
+      return { ok: true, merged: false, qty: Number(source.qty) || 1 };
+    },
     remove: function (productId, variantId) {
       write(read().filter(function (l) { return !same(l, productId, variantId); }));
     },

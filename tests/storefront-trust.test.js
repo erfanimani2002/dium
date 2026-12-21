@@ -350,7 +350,9 @@ ok('robots.txt still blocks manager/track/transactional pages', ['/manager', '/t
 var checkoutJs = read('site/shop/shop-checkout.js');
 ok('checkout: summary shows goods + post fee + total', checkoutJs.indexOf('جمع کالاها') >= 0 &&
   checkoutJs.indexOf('هزینه ارسال (پست)') >= 0 && checkoutJs.indexOf('مبلغ قابل پرداخت') >= 0);
-ok('checkout: terms + returns links next to the pay button', /class="shop-pay-links"[\s\S]*?href="\/terms"[\s\S]*?href="\/shipping-returns"[\s\S]*?id="co-place"/.test(checkoutJs));
+ok('checkout: terms modal opener + returns link next to the pay button', /class="shop-pay-links"[\s\S]*?data-terms-open[\s\S]*?href="\/shipping-returns"[\s\S]*?id="co-place"/.test(checkoutJs) &&
+  checkoutJs.indexOf('href="/terms"') < 0);
+ok('checkout: terms modal script loads before checkout', /<script src="\/shop\/shop-terms\.js"><\/script>\s*<script src="\/shop\/shop-checkout\.js">/.test(read('site/checkout.html')));
 ok('checkout: existing hooks preserved', ['id="co-place"', 'id="co-terms"', 'id="co-back"'].every(function (id) { return checkoutJs.indexOf(id) >= 0; }));
 
 console.log('\n' + passed + ' storefront trust checks passed');

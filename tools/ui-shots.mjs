@@ -408,7 +408,8 @@ PRESETS['storefront-interactions'] = [
       "document.getElementById('co-address').value='خیابان نمونه، پلاک ۱';document.getElementById('co-postal').value='1234567890';" +
       "document.getElementById('co-next').click();" +
       "setTimeout(function(){var b=document.getElementById('co-next');if(b)b.click();},400);})()",
-    wait: '#co-terms'
+    wait: '#co-terms',
+    probe: "(()=>{var de=document.documentElement;var R=function(e){if(!e)return null;var r=e.getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height),r:Math.round(r.right)}};var items=Array.prototype.slice.call(document.querySelectorAll('.shop-checkout-line'));return {vw:innerWidth,overflow:de.scrollWidth>de.clientWidth,scrollW:de.scrollWidth,inlineSummary:getComputedStyle(document.querySelector('.shop-checkout__summary')).display,aside:getComputedStyle(document.querySelector('.shop-checkout-aside')).display,items:items.map(function(i){return {rect:R(i),bad:i.classList.contains('is-bad'),note:!!i.querySelector('.shop-checkout-line__note')}}),summary:R(document.querySelector('.shop-checkout__summary')),actions:R(document.querySelector('.shop-form__actions'))};})()"
   },
   { name: 'interactions/390-cart-empty', path: '/cart?empty=1', w: 390, h: 844, viewportOnly: true, wait: '#cart-root .shop-empty' },
   { name: 'interactions/390-wishlist-empty', path: '/wishlist?empty=1', w: 390, h: 844, viewportOnly: true, wait: '#wishlist-root .shop-empty' },
