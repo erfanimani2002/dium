@@ -290,6 +290,7 @@
       var lb = lightbox;
       lightbox = null;
       lb.classList.remove('is-open');
+      if (doc.documentElement && doc.documentElement.classList) doc.documentElement.classList.remove('shop-lightbox-open');
       doc.removeEventListener('keydown', onLbKey);
       setTimeout(function () { if (lb.parentNode) lb.parentNode.removeChild(lb); }, 240);
       if (lastFocus && lastFocus.focus) lastFocus.focus();
@@ -305,6 +306,7 @@
       lightbox.innerHTML = '<button type="button" class="shop-lightbox__close" aria-label="بستن">' + icon('close') + '</button>' +
         '<img src="' + esc(image) + '" alt="' + esc(alt || '') + '">';
       doc.body.appendChild(lightbox);
+      if (doc.documentElement && doc.documentElement.classList) doc.documentElement.classList.add('shop-lightbox-open');
       root.requestAnimationFrame(function () { lightbox.classList.add('is-open'); });
       lightbox.addEventListener('click', function (e) {
         if (e.target === lightbox || (e.target.closest && e.target.closest('.shop-lightbox__close'))) closeLightbox();

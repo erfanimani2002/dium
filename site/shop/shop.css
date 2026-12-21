@@ -104,6 +104,29 @@
     transition: box-shadow var(--dur) var(--ease);
   }
   .shop-header.is-scrolled { box-shadow: var(--shadow-ambient); }
+  /* Mobile-only auto-hiding header: hides on scroll down, returns on scroll
+     up / at the top / while a header control or overlay is active. Transform
+     and opacity only, so the sticky layout never shifts. */
+  @media (max-width: 1023px) {
+    .shop-header {
+      will-change: transform;
+      transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+    }
+    .shop-header.is-hidden {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+  }
+  /* Scroll-locked overlays put overflow:hidden on <html>, which stops the
+     sticky header from sticking while the page is scrolled; keep the header
+     pinned to the viewport for those overlays so it never leaves with the page. */
+  html.shop-drawer-open .shop-header,
+  html.shop-quick-open .shop-header,
+  html.shop-terms-open .shop-header {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-start: 0;
+  }
   /* Mobile header: a compact top row (menu / logo / actions) with a full-width
      search row underneath. The desktop layout switches back to one flex row. */
   .shop-header__top {
@@ -3272,7 +3295,7 @@
     .shop-main, .shop-tabbar__lens, .shop-drawer, .shop-sheet, .shop-sheet-scrim,
     .shop-icon-btn, .shop-card, .shop-card__photo img, .shop-card__wish, .shop-card__add, .shop-skip, .shop-brand-card,
     .shop-cat, .shop-brand-chip, .shop-service, .shop-drawer__cat, .shop-drawer__cats-retry,
-    .shop-hero__slide, .shop-hero__nav, .shop-hero__dot-mark {
+    .shop-hero__slide, .shop-hero__nav, .shop-hero__dot-mark, .shop-header {
       animation: none !important;
       transition: none !important;
     }

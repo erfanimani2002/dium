@@ -32,14 +32,115 @@
     badge.hidden = n === 0;
   }
 
+  /* Pure scroll-direction decision for the mobile auto-hiding header.
+     Returns { hidden, anchor }: `anchor` only advances when the threshold is
+     crossed (or at the top / while suppressed), so small scroll gestures
+     accumulate instead of firing on every pixel. Negative scrollY (rubber
+     band) is clamped to 0 and always shows the header. */
+  function headerScrollStep(prevY, y, opts) {
+    opts = opts || {};
+    var threshold = Number(opts.threshold);
+    if (!isFinite(threshold) || threshold <= 0) threshold = 10;
+    var top = opts.top == null ? 8 : Number(opts.top);
+    if (!isFinite(top) || top < 0) top = 8;
+    var prev = Math.max(0, Number(prevY) || 0);
+    var cur = Math.max(0, Number(y) || 0);
+    var hidden = !!opts.hidden;
+    if (cur <= top) return { hidden: false, anchor: cur };
+    if (opts.suppressed) return { hidden: false, anchor: cur };
+    var delta = cur - prev;
+    if (delta > threshold) return { hidden: true, anchor: cur };
+    if (delta < -threshold) return { hidden: false, anchor: cur };
+    return { hidden: hidden, anchor: prev };
+  }
+  root.ShopHeaderScroll = { step: headerScrollStep };
+
   function wireHeaderShrink() {
     var header = $('#shop-header');
     if (!header) return;
-    var onScroll = function () {
-      header.classList.toggle('is-scrolled', root.scrollY > 8);
-    };
+    var desktop = root.matchMedia ? root.matchMedia('(min-width: 1024px)') : null;
+    var hidden = false;
+    var anchor = Math.max(0, Number(root.scrollY) || 0);
+    var ticking = false;
+
+    function isDesktop() {
+      if (desktop) return !!desktop.matches;
+      return (Number(root.innerWidth) || 0) >= 1024;
+    }
+    function focusInHeader() {
+      var a = doc.activeElement;
+      return !!(a && header.contains && header.contains(a));
+    }
+    function overlayOpen() {
+      var html = doc.documentElement;
+      if (html && html.classList &&
+        (html.classList.contains('shop-drawer-open') ||
+         html.classList.contains('shop-terms-open') ||
+         html.classList.contains('shop-quick-open') ||
+         html.classList.contains('shop-lightbox-open'))) return true;
+      var mini = doc.getElementById('shop-mini');
+      if (mini && !mini.hidden) return true;
+      var suggest = doc.getElementById('shop-suggest');
+      return !!(suggest && !suggest.hidden);
+    }
+    function apply(next) {
+      hidden = !!next;
+      header.classList.toggle('is-hidden', hidden);
+    }
+    function show(syncAnchor) {
+      apply(false);
+      if (syncAnchor) anchor = Math.max(0, Number(root.scrollY) || 0);
+    }
+    function evaluate() {
+      ticking = false;
+      var y = Math.max(0, Number(root.scrollY) || 0);
+      header.classList.toggle('is-scrolled', y > 8);
+      if (isDesktop()) {
+        anchor = y;
+        apply(false);
+        return;
+      }
+      var suppress = overlayOpen() || focusInHeader();
+      var res = headerScrollStep(anchor, y, { hidden: hidden, suppressed: suppress });
+      anchor = res.anchor;
+      apply(res.hidden);
+    }
+    function onScroll() {
+      if (ticking) return;
+      if (!root.requestAnimationFrame) { evaluate(); return; }
+      ticking = true;
+      root.requestAnimationFrame(evaluate);
+    }
+    function forceShow() { show(true); }
     root.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    root.addEventListener('resize', forceShow);
+    root.addEventListener('load', forceShow);
+    root.addEventListener('pageshow', forceShow);
+    root.addEventListener('hashchange', forceShow);
+    root.addEventListener('popstate', forceShow);
+    root.addEventListener('dium:cart-added', forceShow);
+    if (desktop && desktop.addEventListener) desktop.addEventListener('change', forceShow);
+    else if (desktop && desktop.addListener) desktop.addListener(forceShow);
+    doc.addEventListener('focusin', function (e) {
+      if (e && e.target && header.contains && header.contains(e.target)) show(true);
+    });
+    doc.addEventListener('click', function (e) {
+      var t = e && e.target;
+      var link = t && t.closest ? t.closest('a[href^="#"]') : null;
+      if (link) show(true);
+      if (root.requestAnimationFrame) {
+        root.requestAnimationFrame(function () { if (overlayOpen()) show(true); });
+      }
+    }, true);
+    if (root.MutationObserver && doc.documentElement) {
+      try {
+        new root.MutationObserver(function () {
+          if (overlayOpen() || focusInHeader()) show(true);
+        }).observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] });
+      } catch (e) { /* ignore */ }
+    }
+    apply(false);
+    header.classList.toggle('is-scrolled', anchor > 8);
   }
 
   /* Category / brand rails: overflow-only RTL-aware arrows, wheel + drag
