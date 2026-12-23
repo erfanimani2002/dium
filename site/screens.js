@@ -439,13 +439,15 @@
     }
     try { allCategories = (await DB.categories()) || []; } catch (e) { allCategories = []; }
     var photo = { file: null, remove: false, preview: p && p.photo_path ? DB.photoUrl(p.photo_path) : '' };
+    var productHasVariants = !!(p && (p.variants || []).length);
+    var stockEditable = !p || !productHasVariants;
     var rows = (p && p.variants ? p.variants.slice() : []).map(function (v) {
-      return { id: v.id, name: v.name, sale_price: v.sale_price, purchase_price: v.purchase_price, stock: v.stock, phantom_stock: v.phantom_stock || 0, archived: v.archived, sort_order: v.sort_order, _new: false };
+      return { id: v.id, name: v.name, sale_price: v.sale_price, purchase_price: v.purchase_price, stock: Number(v.stock) || 0, phantom_stock: v.phantom_stock || 0, archived: v.archived, sort_order: v.sort_order, _new: false, _stock0: Number(v.stock) || 0 };
     });
     var name = input({ value: p ? p.name : '', placeholder: 'مثلاً کرم مرطوب‌کننده', maxlength: 160 });
     var sale = UI.moneyInput({ value: p ? plain(p.sale_price) : '', placeholder: '۶۵۰٬۰۰۰' });
     var cost = UI.moneyInput({ value: p ? plain(p.purchase_price) : '', placeholder: '۵۰۰٬۰۰۰' });
-    var stock = UI.moneyInput({ value: '0', placeholder: '۰' });
+    var stock = UI.moneyInput({ value: p && !productHasVariants ? String(Number(p.stock) || 0) : '0', placeholder: '۰' });
     var phantom = S.phantomReady ? UI.moneyInput({ value: p ? String(p.phantom_stock || 0) : '0', placeholder: '۰' }) : null;
     var manual = E('input', { type: 'checkbox', checked: !!(p && p.manual_unavailable) });
     var archived = E('input', { type: 'checkbox', checked: !!(p && p.archived) });
@@ -546,7 +548,7 @@
         variantsBox.appendChild(E('div', { class: 'card', style: 'padding:12px' },
           UI.field('نام نوع', nameI),
           E('div', { class: 'grid grid--3' }, UI.field('فروش', saleI), UI.field('خرید', costI),
-            isNew ? UI.field('موجودی', stockI) : UI.field('موجودی', E('input', { class: 'field__input', value: fa(r.stock || 0), disabled: true })),
+            UI.field('موجودی', stockI),
             phantomI ? UI.field('موجودی کاذب (پیش‌فروش)', phantomI) : null),
           E('div', { class: 'cluster cluster--between' },
             E('label', { class: 'checkbox' }, arch, 'آرشیو'),
@@ -645,7 +647,9 @@
       E('div', { class: 'grid grid--2' }, UI.field('قیمت فروش (تومان)', sale), UI.field('قیمت خرید (تومان)', cost)),
       E('div', { class: 'grid grid--2' },
         isNew ? UI.field('موجودی اولیه (محصول ساده)', stock, 'اگر نوع اضافه می‌کنید، موجودی را در هر نوع وارد کنید.')
-          : UI.field('موجودی فعلی', E('input', { class: 'field__input', value: fa(Calc.productStock(p, p.variants)) + ' عدد', disabled: true })),
+          : stockEditable
+            ? UI.field('موجودی', stock, 'تغییر موجودی محصول ساده به‌صورت یک حرکت «اصلاح موجودی» ثبت می‌شود.')
+            : UI.field('موجودی فعلی', E('input', { class: 'field__input', value: fa(Calc.productStock(p, p.variants)) + ' عدد', disabled: true })),
         E('div', { class: 'stack', style: 'gap:6px' }, E('span', { class: 'field__label', text: 'وضعیت' }),
           E('label', { class: 'checkbox' }, manual, 'ناموجود دستی'),
           E('label', { class: 'checkbox' }, archived, 'آرشیو')),
@@ -691,6 +695,11 @@
             var costVal = cost.value.trim() === '' ? 0 : Calc.parseMoney(cost.value, 'قیمت خرید');
             var validRows = rows.filter(function (r) { return r.name.trim() !== '' || r._new; });
             validRows.forEach(function (r, i) { if (!r.name.trim()) throw new Error('نام نوع ' + fa(i + 1) + ' خالی است'); });
+            var simpleStock = null;
+            if (validRows.length === 0) {
+              simpleStock = UI.parseInt10(stock.value);
+              if (simpleStock == null) throw new Error('موجودی نامعتبر است');
+            }
             var path = p ? p.photo_path : '';
             if (photo.remove) path = '';
             if (photo.file) {
@@ -712,15 +721,21 @@
             var productPayload = Object.assign({
               id: p ? p.id : null, name: nm, photo_path: path, sale_price: saleVal, purchase_price: costVal,
               manual_unavailable: manual.checked, archived: archived.checked, sort_order: p ? p.sort_order : 0,
-              initial_stock: isNew && validRows.length === 0 ? (UI.parseInt10(stock.value) || 0) : 0
+              initial_stock: isNew && validRows.length === 0 ? (simpleStock || 0) : 0
             }, brandPayload);
             if (phantom) productPayload.phantom_stock = Math.max(0, UI.parseInt10(phantom.value) || 0);
             var id = await DB.saveProduct(productPayload);
+            if (!isNew && stockEditable && validRows.length === 0 && simpleStock !== (Number(p.stock) || 0)) {
+              await DB.adjustStock(id, null, 'adjust', simpleStock, 'ویرایش محصول');
+            }
             for (var j = 0; j < validRows.length; j++) {
               var r = validRows[j];
               var variantPayload = { id: r.id, product_id: id, name: r.name.trim(), sale_price: r.sale_price, purchase_price: r.purchase_price, initial_stock: r._new ? (Number(r.stock) || 0) : 0, archived: !!r.archived, sort_order: j };
               if (S.phantomReady) variantPayload.phantom_stock = Math.max(0, Number(r.phantom_stock) || 0);
               await DB.saveVariant(variantPayload);
+              if (!r._new && Number(r.stock) !== r._stock0) {
+                await DB.adjustStock(id, r.id, 'adjust', Math.max(0, Number(r.stock) || 0), 'ویرایش محصول');
+              }
             }
             var slugVal = sfSlug.value.trim();
             if (sfVisible.checked && !slugVal) throw new Error('برای نمایش در فروشگاه، نشانی محصول (slug) را وارد کنید');
@@ -782,7 +797,9 @@
         (p.variants || []).forEach(function (v) {
           var resolved = Calc.resolvePrice(p, v);
           out.push({
-            key: inventoryKey(p, v), p: p, v: v, brandId: p.brand_id || '', brand: brand,
+            key: inventoryKey(p, v), p: p, v: v,
+            product_id: p.id, variant_id: v.id,
+            brandId: p.brand_id || '', brand: brand,
             stock: Number(v.stock) || 0, phantom: Number(v.phantom_stock) || 0,
             sale_price: v.sale_price == null ? null : Number(v.sale_price),
             purchase_price: v.purchase_price == null ? null : Number(v.purchase_price),
@@ -793,7 +810,9 @@
       } else {
         var resolved = Calc.resolvePrice(p, null);
         out.push({
-          key: inventoryKey(p, null), p: p, v: null, brandId: p.brand_id || '', brand: brand,
+          key: inventoryKey(p, null), p: p, v: null,
+          product_id: p.id, variant_id: null,
+          brandId: p.brand_id || '', brand: brand,
           stock: Number(p.stock) || 0, phantom: Number(p.phantom_stock) || 0,
           sale_price: p.sale_price == null ? null : Number(p.sale_price),
           purchase_price: p.purchase_price == null ? null : Number(p.purchase_price),

@@ -156,7 +156,7 @@ ok('bulk variant parser: missing name reports an error', !!I.parseVariantLines('
 ok('manager loads inventory.js before screens.js',
   manager.indexOf('src="inventory.js"') >= 0 && manager.indexOf('src="inventory.js"') < manager.indexOf('src="screens.js"'));
 ok('service worker shell includes inventory.js', sw.indexOf("./inventory.js") >= 0 &&
-  /CACHE = 'dium-v38'/.test(sw));
+  /CACHE = 'dium-v39'/.test(sw));
 ok('inventoryList: sticky toolbar/header + row table + save bar',
   screens.indexOf("class: 'inv-toolbar'") >= 0 && screens.indexOf("class: 'inv-thead'") >= 0 &&
   screens.indexOf("class: 'inv-table'") >= 0 && screens.indexOf("class: 'inv-row'") >= 0 &&
@@ -167,6 +167,15 @@ ok('inventoryList: token search + incremental render (40 rows/frame)',
 ok('inventoryList: keyboard navigation between rows and paste-column handler',
   /focusRowInput\(state, field, 1\)/.test(screens) && /applyPaste\(ctx, state, field, text\)/.test(screens) &&
   /e\.clipboardData/.test(screens));
+ok('inventoryModelRows: every row carries product_id/variant_id for dirty writes',
+  /product_id: p\.id, variant_id: v\.id/.test(screens) &&
+  /product_id: p\.id, variant_id: null/.test(screens));
+ok('product editor: existing simple/variant stock is editable and saved via adjustStock',
+  /_stock0: Number\(v\.stock\) \|\| 0/.test(screens) &&
+  /DB\.adjustStock\(id, null, 'adjust', simpleStock/.test(screens) &&
+  /DB\.adjustStock\(id, r\.id, 'adjust'/.test(screens) &&
+  /UI\.field\('موجودی', stockI\)/.test(screens) &&
+  !/isNew \? UI\.field\('موجودی', stockI\)/.test(screens));
 ok('inventoryList: dirty tracking + one batch save + unsaved guard',
   /Inventory\.buildDirty\(ctx\.allRows, ctx\.dirty\)/.test(screens) &&
   /DB\.adjustStockBatch\(res\.stocks\)/.test(screens) &&
