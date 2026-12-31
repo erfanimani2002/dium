@@ -57,7 +57,11 @@ const GLOBAL_HEADERS = {
 function headersFor(pathname) {
   const h = { ...GLOBAL_HEADERS };
   if (pathname === '/sw.js' || pathname === '/manifest.json') h['Cache-Control'] = 'no-cache';
-  if (pathname === '/manager' || pathname === '/track') h['X-Robots-Tag'] = 'noindex, nofollow';
+  if (pathname === '/manager' || pathname === '/track' || pathname === '/cart' ||
+      pathname === '/wishlist' || pathname === '/checkout' || pathname === '/order' ||
+      pathname.startsWith('/order/')) {
+    h['X-Robots-Tag'] = 'noindex, nofollow';
+  }
   return h;
 }
 

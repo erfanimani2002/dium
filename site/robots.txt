@@ -9,4 +9,9 @@ Disallow: /wishlist
 Disallow: /checkout
 Disallow: /order
 
+# the server-renderer endpoint is not a public page (crawlers should use the
+# clean storefront URLs; noindex pages like /shop?q=… stay crawlable so the
+# noindex meta is seen)
+Disallow: /api/
+
 Sitemap: https://diumgirl.ir/sitemap.xml
