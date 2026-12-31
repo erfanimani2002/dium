@@ -38,7 +38,7 @@
     var out = item.available === false;
     var hasAvail = item.available === true || item.available === false;
     var image = item.image
-      ? '<img src="' + esc(photo(item)) + '" alt="" loading="lazy" width="400" height="400" decoding="async">'
+      ? '<img src="' + esc(photo(item)) + '" alt="' + esc((item.name || '') + (item.brand ? ' ' + item.brand : '')) + '" loading="lazy" width="400" height="400" decoding="async">'
       : '<span class="shop-card__placeholder" aria-hidden="true"><img src="/assets/logos/dium-tache-icon.svg" alt="" width="120" height="120" loading="lazy"></span>';
     var badge = disc > 0 ? '<span class="shop-card__discount">٪' + esc(fa(disc)) + '</span>' : '';
     var compare = item.compare_at ? '<span class="shop-price__was">' + esc(price(item.compare_at)) + '</span>' : '';
@@ -132,7 +132,7 @@
     var src = categoryImage(c);
     var name = (c && c.name) || '';
     var img = src
-      ? '<img src="' + esc(src) + '" alt="" width="320" height="320" loading="lazy">'
+      ? '<img src="' + esc(src) + '" alt="' + esc(name) + '" width="320" height="320" loading="lazy">'
       : '<span class="shop-cat__placeholder" aria-hidden="true">' + icon('grid') + '</span>';
     return '<a class="shop-cat" href="/category/' + encodeURIComponent((c && c.slug) || '') + '">' +
       '<span class="shop-cat__media">' + img + '</span>' +
@@ -149,7 +149,7 @@
   function brandChip(b) {
     var photo = logoIsPhoto(b && b.logo);
     var logo = b && b.logo
-      ? '<img class="shop-brand-chip__logo' + (photo ? ' shop-brand-chip__logo--cover' : '') + '" src="' + esc(media(b.logo)) + '" alt="" width="160" height="160" loading="lazy">'
+      ? '<img class="shop-brand-chip__logo' + (photo ? ' shop-brand-chip__logo--cover' : '') + '" src="' + esc(media(b.logo)) + '" alt="' + esc((b && b.name) || '') + '" width="160" height="160" loading="lazy">'
       : '<span class="shop-brand-chip__mark" aria-hidden="true">' + esc(String((b && b.name) || '?').trim().charAt(0)) + '</span>';
     return '<a class="shop-brand-chip" href="/brand/' + encodeURIComponent((b && b.slug) || '') + '">' +
       '<span class="shop-brand-chip__media">' + logo + '</span>' +
@@ -165,11 +165,17 @@
   }
   function gallerySrc(img) { return img.primary ? photo({ image: img.path }) : media(img.path); }
   function galleryFa(n) { return root.ShopI18n && root.ShopI18n.faNum ? root.ShopI18n.faNum(n) : String(n); }
+  function galleryAlt(product, img) {
+    if (img && img.alt) return img.alt;
+    var name = (product && product.name) || '';
+    var brand = (product && product.brand) || '';
+    return brand ? (name + ' ' + brand) : name;
+  }
   function galleryMainHtml(product, img, i) {
     if (img.kind === 'video') {
       return '<video controls playsinline preload="metadata" src="' + esc(gallerySrc(img)) + '"></video>';
     }
-    return '<img src="' + esc(gallerySrc(img)) + '" alt="' + esc(img.alt || product.name) + '" width="1200" height="1500"' +
+    return '<img src="' + esc(gallerySrc(img)) + '" alt="' + esc(galleryAlt(product, img)) + '" width="1200" height="1500"' +
       (i === 0 ? ' fetchpriority="high" loading="eager"' : ' loading="lazy"') + ' decoding="async">';
   }
   function galleryThumbHtml(product, img, i, total) {
@@ -217,7 +223,10 @@
 
     var multiple = images.length > 1;
     var current = 0;
-    host.innerHTML = galleryMarkup(product);
+    /* Hydrate server-rendered gallery markup instead of replacing it (avoids
+       re-requesting the LCP image and a layout shift on DOMContentLoaded). */
+    var preserve = !!(host.querySelector && host.querySelector('#shop-gallery-main'));
+    if (!preserve) host.innerHTML = galleryMarkup(product);
 
     var main = host.querySelector('#shop-gallery-main');
     var mediaEl = host.querySelector('#shop-gallery-media');
@@ -233,7 +242,7 @@
     function paint(i, opts) {
       opts = opts || {};
       current = Math.max(0, Math.min(images.length - 1, Number(i) || 0));
-      if (mediaEl) mediaEl.innerHTML = mainHtml(images[current], current);
+      if (mediaEl && !opts.skipMedia) mediaEl.innerHTML = mainHtml(images[current], current);
       Array.prototype.forEach.call(host.querySelectorAll('.shop-gallery__thumb'), function (b) {
         var on = Number(b.dataset.index) === current;
         b.classList.toggle('is-active', on);
@@ -262,7 +271,7 @@
     });
     if (prevBtn) prevBtn.addEventListener('click', function () { step(-1); });
     if (nextBtn) nextBtn.addEventListener('click', function () { step(1); });
-    if (multiple) paint(0);
+    if (multiple) paint(0, { skipMedia: preserve });
 
     /* Keyboard: RTL means ArrowLeft advances, ArrowRight goes back. */
     if (main) {
@@ -285,8 +294,10 @@
       }, { passive: true });
     }
 
-    /* preload the first image; later images stay lazy */
-    if (images[0].kind !== 'video' && doc.head && doc.createElement) {
+    /* preload the first image; later images stay lazy. Skip when the SSR head
+       already emitted a preload for the product image. */
+    var hasPreload = !!(doc.head && doc.head.querySelector && doc.head.querySelector('link[rel="preload"][as="image"]'));
+    if (images[0].kind !== 'video' && doc.head && doc.createElement && !hasPreload) {
       var link = doc.createElement('link');
       link.rel = 'preload';
       link.as = 'image';
@@ -342,7 +353,7 @@
         if (e.target && e.target.closest && (e.target.closest('[data-gallery-prev]') || e.target.closest('[data-gallery-next]'))) return;
         var img = images[current];
         if (!img || img.kind === 'video') return;
-        openLightbox(src(img), img.alt || product.name);
+        openLightbox(src(img), galleryAlt(product, img));
       });
     }
 
@@ -394,11 +405,14 @@
     if (host) host.hidden = !list.length;
     if (!list.length) { if (onChange) onChange(null); return { selected: null }; }
     var selected = null;
-    var markup = variantsMarkup(product, host && host.id ? host.id : 'shop-variants');
-    var label = markup.label;
-    var selectId = markup.selectId;
-    host.innerHTML = markup.html;
-    var select = host.querySelector('select');
+    /* Hydrate an existing server-rendered select instead of replacing it. */
+    var select = host.querySelector ? host.querySelector('select[data-variant-select]') : null;
+    if (!(select && select.getAttribute && select.getAttribute('data-variant-select') !== null)) select = null;
+    if (!select) {
+      var markup = variantsMarkup(product, host && host.id ? host.id : 'shop-variants');
+      host.innerHTML = markup.html;
+      select = host.querySelector('select');
+    }
     if (select) {
       select.addEventListener('change', function () {
         selected = list.filter(function (v) { return v.id === select.value; })[0] || null;

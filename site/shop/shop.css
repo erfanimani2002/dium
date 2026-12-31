@@ -3368,4 +3368,10 @@
     .shop-card__wish, .shop-card__actions { display: none !important; }
     .shop-main { animation: none; }
   }
+
+  /* Stage 2.6 additive CLS stabilization: the 68ch prose measure changed when
+     Vazirmatn swapped in (ch depends on the active font). This fixed rem
+     measure matches the loaded-font width (the original 68ch rule stays above
+     for the contract; narrow viewports are constrained by the container). */
+  .shop-prose { max-inline-size: 36.25rem; }
 }

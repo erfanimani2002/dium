@@ -6,7 +6,7 @@ const SITE_NAME = 'دیوم';
 const SITE_BUSINESS_NAME = 'فروشگاه اینترنتی دیوم';
 const DEFAULT_TITLE = 'دیوم | فروشگاه آنلاین لوازم آرایشی';
 const DEFAULT_DESCRIPTION = 'فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.';
-const DEFAULT_OG_IMAGE = SITE_ORIGIN + '/assets/logos/dium-tache-avatar.png';
+const DEFAULT_OG_IMAGE = SITE_ORIGIN + '/assets/og/dium-og.jpg';
 const DEFAULT_OG_IMAGE_ALT = 'دیوم';
 const PAGE_SIZE = 24;
 

@@ -141,7 +141,9 @@
     hero.classList.add('is-single');
   }
 
-  function mountHero(rawSlides, rawInterval) {
+  function mountHero(rawSlides, rawInterval, opts) {
+    opts = opts || {};
+    var preserve = !!opts.preserveMarkup;
     var hero = $('#shop-hero');
     if (!hero) return false;
     var slides = normalizeSlides(rawSlides);
@@ -151,13 +153,13 @@
 
     hero.classList.remove('is-fallback');
     hero.classList.toggle('is-single', slides.length < 2);
-    host.innerHTML = slidesMarkup(slides);
+    if (!preserve) host.innerHTML = slidesMarkup(slides);
 
     var slideEls = Array.prototype.slice.call(host.querySelectorAll('.shop-hero__slide'));
     var prevBtn = $('#shop-hero-prev');
     var nextBtn = $('#shop-hero-next');
     var dotsHost = $('#shop-hero-dots');
-    if (dotsHost) dotsHost.innerHTML = dotsMarkup(slides);
+    if (dotsHost && !preserve) dotsHost.innerHTML = dotsMarkup(slides);
     var dotEls = dotsHost ? Array.prototype.slice.call(dotsHost.querySelectorAll('.shop-hero__dot')) : [];
     var single = slides.length < 2;
     if (prevBtn) prevBtn.hidden = single;
@@ -444,7 +446,7 @@
       title: 'دیوم | فروشگاه آنلاین لوازم آرایشی',
       description: 'فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.',
       canonical: origin + '/',
-      image: origin + '/assets/logos/dium-tache-avatar.png'
+      image: origin + '/assets/og/dium-og.jpg'
     });
     root.ShopUI.jsonLd('ld-site', {
       '@context': 'https://schema.org',
@@ -460,11 +462,21 @@
 
     wireRowScrolling();
     var ssr = readSsrData();
-    var homePromise = (ssr && ssr.route === 'home' && ssr.data && ssr.data.home)
-      ? Promise.resolve(ssr.data.home)
-      : root.ShopDB.home();
+    var ssrHome = (ssr && ssr.route === 'home' && ssr.data && ssr.data.home) ? ssr.data.home : null;
+    var homePromise = ssrHome ? Promise.resolve(ssrHome) : root.ShopDB.home();
     homePromise.then(function (home) {
       home = home || {};
+      if (ssrHome) {
+        /* Sections are already server-rendered; wire the slider without
+           replacing markup so the hero LCP image is not re-requested. */
+        if (root.ShopWishlist) root.ShopWishlist.paint();
+        if (Array.isArray(home.hero_slides)) {
+          root.ShopHome.mount(home.hero_slides, home.hero_interval, { preserveMarkup: true });
+        } else {
+          root.ShopDB.settings().then(applyHero).catch(function (e) { console.error(e); });
+        }
+        return;
+      }
       var sections = buildSections(home);
       paintBrands(sections.brands, sections.brandsVisible);
       paintRow('home-discounted-section', 'home-discounted', sections.discounted, sections.discountedVisible);

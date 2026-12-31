@@ -6,6 +6,10 @@
   'use strict';
 
   function cfg() { return root.ShopConfig || {}; }
+  function isSsrPage() {
+    return !!(doc.documentElement && doc.documentElement.getAttribute &&
+      doc.documentElement.getAttribute('data-ssr'));
+  }
   function faNum(v) {
     if (root.ShopI18n && typeof root.ShopI18n.faNum === 'function') return root.ShopI18n.faNum(v);
     var fa = '۰۱۲۳۴۵۶۷۸۹';
@@ -143,6 +147,10 @@
     var section = doc.getElementById ? doc.getElementById('home-faq') : null;
     var host = doc.getElementById ? doc.getElementById('home-faq-list') : null;
     if (!host) return false;
+    if (isSsrPage() && host.firstElementChild) {
+      if (section) section.hidden = false;
+      return true;
+    }
     var all = items();
     if (!all.length) {
       if (section) section.hidden = true;
@@ -158,6 +166,7 @@
   function mountPage() {
     var host = doc.getElementById ? doc.getElementById('faq-list') : null;
     if (!host) return false;
+    if (isSsrPage() && host.firstElementChild) return true;
     var all = items();
     host.innerHTML = accordionHtml(all);
     if (root.ShopUI && typeof root.ShopUI.jsonLd === 'function') root.ShopUI.jsonLd('ld-faq', jsonLd(all));

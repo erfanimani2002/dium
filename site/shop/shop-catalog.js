@@ -205,9 +205,15 @@
     state.page = Math.max(1, Number(u.searchParams.get('page')) || 1);
     var ssr = readSsrData();
     if (ssr && ssr.route === 'shop' && ssr.data) {
-      renderFacets(ssr.data.facets || { categories: [], brands: [] });
+      /* Keep server-rendered facets/grid/pager DOM intact (no image re-fetch
+         or layout shift); just restore internal state and wire the controls. */
+      var facets = ssr.data.facets || { categories: [], brands: [] };
+      state.facets = {
+        categories: Array.isArray(facets.categories) ? facets.categories : [],
+        brands: Array.isArray(facets.brands) ? facets.brands : []
+      };
       state.page = Math.max(1, Number(ssr.data.page) || state.page);
-      render(ssr.data.result || { total: 0, items: [] });
+      state.total = Number(ssr.data.result && ssr.data.result.total) || 0;
       syncControls();
       wire();
       return;

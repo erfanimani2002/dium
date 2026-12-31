@@ -155,7 +155,8 @@
     var categories = p.categories || [];
     var cat0 = categories[0];
     var maxPerLine = maxQtyFrom(settings);
-    host.innerHTML = pdpMarkup(p, opts);
+    var preserve = !!opts.preserveMarkup;
+    if (!preserve) host.innerHTML = pdpMarkup(p, opts);
 
     var gallery = root.ShopUI.gallery(p, $('#pdp-gallery'));
 
@@ -258,7 +259,7 @@
     var similarHost = $('#pdp-similar');
     if (similarHost) {
       if (Array.isArray(opts.similar)) {
-        root.ShopUI.grid(opts.similar, similarHost);
+        if (!preserve) root.ShopUI.grid(opts.similar, similarHost);
       } else {
         var cat = categories[0] && categories[0].slug;
         if (cat) {
@@ -297,7 +298,8 @@
     if (ssr && ssr.route === 'product' && ssr.data && ssr.data.product && ssr.data.product.slug === slug) {
       render(host, ssr.data.product, ssr.data.settings || {}, {
         similar: Array.isArray(ssr.data.similar) ? ssr.data.similar : [],
-        brandSlug: ssr.data.brandSlug || ''
+        brandSlug: ssr.data.brandSlug || '',
+        preserveMarkup: true
       });
       return;
     }

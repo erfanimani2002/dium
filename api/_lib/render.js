@@ -273,6 +273,20 @@ async function renderHome(ctx) {
     html = setHiddenById(html, 'home-faq', true);
   }
 
+  var preloads = [];
+  if (slides.length) {
+    var slide0 = slides[0];
+    var mobilePath = slide0.mobile || slide0.desktop;
+    var desktopPath = slide0.desktop || slide0.mobile;
+    var mobileUrl = mobilePath ? ui.ShopDB.mediaUrl(mobilePath) : '';
+    var desktopUrl = desktopPath ? ui.ShopDB.mediaUrl(desktopPath) : '';
+    if (desktopUrl && mobileUrl && desktopUrl !== mobileUrl) {
+      preloads.push({ href: desktopUrl, media: '(min-width: 768px)', priority: 'high' });
+      preloads.push({ href: mobileUrl, media: '(max-width: 767px)', priority: 'high' });
+    } else if (desktopUrl || mobileUrl) {
+      preloads.push({ href: desktopUrl || mobileUrl, priority: 'high' });
+    }
+  }
   var head = {
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
@@ -280,6 +294,7 @@ async function renderHome(ctx) {
     ogType: 'website',
     image: DEFAULT_OG_IMAGE,
     imageAlt: DEFAULT_OG_IMAGE_ALT,
+    preloads: preloads,
     jsonLd: [
       { id: 'ld-site', data: websiteJsonLd() },
       { id: 'ld-org', data: businessJsonLd(ui.ShopConfig) }
@@ -455,6 +470,7 @@ async function renderProduct(ctx, slug) {
     ogType: 'product',
     image: images[0] || '',
     imageAlt: cleanText(p.name),
+    preloads: images[0] ? [{ href: images[0], priority: 'high' }] : [],
     jsonLd: [
       { id: 'ld-product', data: ui.ShopProduct.productSchema(p, { url: canonical, brandUrl: brandUrl }) },
       { id: 'ld-breadcrumb', data: breadcrumbJsonLd(crumbs) }

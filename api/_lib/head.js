@@ -38,6 +38,16 @@ function buildHead(opts) {
   var imageAlt = clean(opts.imageAlt) || DEFAULT_OG_IMAGE_ALT;
   var lines = [];
 
+  var preloads = Array.isArray(opts.preloads) ? opts.preloads : [];
+  for (var p = 0; p < preloads.length; p++) {
+    var pre = preloads[p];
+    if (!pre || !pre.href) continue;
+    var attrs = ' rel="preload" as="image" href="' + escAttr(absoluteUrl(pre.href)) + '"';
+    if (pre.media) attrs += ' media="' + escAttr(pre.media) + '"';
+    if (pre.priority) attrs += ' fetchpriority="' + escAttr(pre.priority) + '"';
+    lines.push('<link' + attrs + '>');
+  }
+
   lines.push('<title>' + esc(title) + '</title>');
   if (description) lines.push('<meta name="description" content="' + escAttr(description) + '">');
   if (robots) lines.push('<meta name="robots" content="' + escAttr(robots) + '">');

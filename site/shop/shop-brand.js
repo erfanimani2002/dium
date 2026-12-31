@@ -30,7 +30,7 @@
       return '<a class="shop-brand-card" href="/brand/' + encodeURIComponent(b.slug) + '">' +
         '<span class="shop-brand-card__media">' +
           (b.logo
-            ? '<img class="shop-brand-card__logo' + (photo ? ' shop-brand-card__logo--cover' : '') + '" src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="" width="160" height="160" loading="lazy">'
+            ? '<img class="shop-brand-card__logo' + (photo ? ' shop-brand-card__logo--cover' : '') + '" src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name || '') + '" width="160" height="160" loading="lazy">'
             : '<span class="shop-brand-card__mark" aria-hidden="true">' + esc(String(b.name || '?').trim().charAt(0)) + '</span>') +
         '</span>' +
         '<span class="shop-brand-card__body">' +
@@ -95,9 +95,10 @@
     var page = doc.body.getAttribute('data-shop-page');
     var ssr = readSsrData();
     if (ssr && ssr.route === page && ssr.data) {
-      if (page === 'brands') { renderBrands(host, ssr.data.brands || []); return; }
-      if (page === 'brand') { renderBrand(host, ssr.data.brand || null); return; }
-      if (page === 'category') { renderCategory(host, ssr.data.category || null); return; }
+      /* Server-rendered markup is already final; keep the same DOM so card
+         images are not recreated after first paint. */
+      if (root.ShopWishlist) root.ShopWishlist.paint();
+      return;
     }
     host.innerHTML = '<div class="shop-empty">در حال بارگذاری…</div>';
     if (page === 'brands') {

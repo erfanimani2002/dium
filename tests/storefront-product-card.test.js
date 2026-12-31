@@ -57,7 +57,8 @@ var html = U.card(item);
 ok('article root', /^<article class="shop-card">/.test(html));
 ok('stage present', html.indexOf('<div class="shop-card__stage">') >= 0);
 ok('square photo link is aria-hidden + untabbable', /<a class="shop-card__photo" href="\/product\/lip%20gloss" tabindex="-1" aria-hidden="true">/.test(html));
-ok('main image uses photoUrl and empty alt', html.indexOf('<img src="/img/one.webp" alt=""') >= 0);
+ok('main image uses photoUrl with contextual product+brand alt',
+  html.indexOf('<img src="/img/one.webp" alt="رژ &lt;لب&gt; دیوم &amp; کو"') >= 0);
 ok('lazy image attributes', /loading="lazy" width="400" height="400" decoding="async"/.test(html));
 ok('discount marker', html.indexOf('<span class="shop-card__discount">٪19</span>') >= 0);
 ok('wishlist hook attrs', html.indexOf('class="shop-card__wish" data-wish="p1"') >= 0 &&
