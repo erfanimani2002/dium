@@ -287,8 +287,9 @@
     var images = productImages(p);
     var brandSlug = opts.brandSlug || '';
     root.ShopUI.setMeta({
-      title: p.seo_title || (p.name + ' | دیوم'),
-      description: p.seo_description || p.short_description || p.description || undefined,
+      title: p.seo_title || ((p.name || 'محصول') + ' | دیوم'),
+      description: p.seo_description || p.short_description || p.description ||
+        ((p.name || 'محصول') + (p.brand ? ' از برند ' + p.brand : '') + ' در فروشگاه اینترنتی دیوم.'),
       canonical: url,
       type: 'product',
       image: images[0] || undefined

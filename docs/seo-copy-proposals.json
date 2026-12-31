@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "status": "proposed-not-applied",
+  "note": "Owner review only. Do NOT apply these values to Supabase without explicit owner approval. Text uses only real catalog facts (category/brand names and the products currently listed under them) and no product claims. Category seo_title values get ' | دیوم' appended by api/_lib/meta.js. Empty categories remain noindex and excluded from the sitemap until they contain visible products.",
+  "categories": [
+    {
+      "slug": "cat-mxxupu7e",
+      "name": "برنزر",
+      "empty": false,
+      "basis": ["پودر برنز (YSL)"],
+      "fields": {
+        "seo_title": "برنزر و پودر برنز YSL",
+        "seo_description": "دسته‌بندی برنزر در فروشگاه اینترنتی دیوم؛ شامل پودر برنز YSL. قیمت و موجودی را در صفحهٔ محصول ببینید و سفارش خود را آنلاین ثبت کنید."
+      }
+    },
+    {
+      "slug": "cat-mxxuq0n1",
+      "name": "پنکک",
+      "empty": false,
+      "basis": ["پنکک (Kiko)"],
+      "fields": {
+        "seo_title": "پنکک Kiko",
+        "seo_description": "دسته‌بندی پنکک در فروشگاه اینترنتی دیوم؛ شامل پنکک Kiko. قیمت و موجودی را در صفحهٔ محصول ببینید و سفارش خود را آنلاین ثبت کنید."
+      }
+    },
+    {
+      "slug": "cat-mxxuq8vr",
+      "name": "پودر فیکس",
+      "empty": true,
+      "basis": [],
+      "fields": {
+        "seo_title": "پودر فیکس",
+        "seo_description": "دسته‌بندی پودر فیکس در فروشگاه اینترنتی دیوم. در حال حاضر محصولی در این دسته برای نمایش ثبت نشده است."
+      }
+    },
+    {
+      "slug": "cat-mxqhxc05",
+      "name": "رژ لب",
+      "empty": false,
+      "basis": ["رژلب (Charlotte Tilbury)"],
+      "fields": {
+        "seo_title": "رژ لب Charlotte Tilbury",
+        "seo_description": "دسته‌بندی رژ لب در فروشگاه اینترنتی دیوم؛ شامل رژلب Charlotte Tilbury. قیمت و موجودی را در صفحهٔ محصول ببینید و سفارش خود را آنلاین ثبت کنید."
+      }
+    },
+    {
+      "slug": "cat-mxqhy2ye",
+      "name": "رژگونه",
+      "empty": false,
+      "basis": ["رژگونه (Kiko)", "رژگونه قلبی (Charlotte Tilbury)", "پالت رژگونه و هایلایتر (Charlotte Tilbury)"],
+      "fields": {
+        "seo_title": "رژگونه Kiko و Charlotte Tilbury",
+        "seo_description": "دسته‌بندی رژگونه در فروشگاه اینترنتی دیوم؛ شامل رژگونه Kiko، رژگونه قلبی و پالت رژگونه و هایلایتر Charlotte Tilbury. قیمت و موجودی را در صفحهٔ هر محصول ببینید."
+      }
+    },
+    {
+      "slug": "cat-mxqhyaq5",
+      "name": "سایه",
+      "empty": false,
+      "basis": ["پالت سایه (YSL)"],
+      "fields": {
+        "seo_title": "سایه و پالت سایه YSL",
+        "seo_description": "دسته‌بندی سایه در فروشگاه اینترنتی دیوم؛ شامل پالت سایه YSL. قیمت و موجودی را در صفحهٔ محصول ببینید و سفارش خود را آنلاین ثبت کنید."
+      }
+    },
+    {
+      "slug": "cat-mxqhyu8q",
+      "name": "کانتور",
+      "empty": true,
+      "basis": [],
+      "fields": {
+        "seo_title": "کانتور",
+        "seo_description": "دسته‌بندی کانتور در فروشگاه اینترنتی دیوم. در حال حاضر محصولی در این دسته برای نمایش ثبت نشده است."
+      }
+    },
+    {
+      "slug": "cat-mxqhx4nx",
+      "name": "کانسیلر",
+      "empty": false,
+      "basis": ["کانسیلر (Charlotte Tilbury)"],
+      "fields": {
+        "seo_title": "کانسیلر Charlotte Tilbury",
+        "seo_description": "دسته‌بندی کانسیلر در فروشگاه اینترنتی دیوم؛ شامل کانسیلر Charlotte Tilbury. قیمت و موجودی را در صفحهٔ محصول ببینید و سفارش خود را آنلاین ثبت کنید."
+      }
+    },
+    {
+      "slug": "cat-mxqhwv36",
+      "name": "کرم پودر",
+      "empty": false,
+      "basis": ["کوشن (Dior)", "کرم پودر (Charlotte Tilbury)"],
+      "fields": {
+        "seo_title": "کرم پودر و کوشن Dior و Charlotte Tilbury",
+        "seo_description": "دسته‌بندی کرم پودر در فروشگاه اینترنتی دیوم؛ شامل کوشن Dior و کرم پودر Charlotte Tilbury. قیمت و موجودی را در صفحهٔ هر محصول ببینید."
+      }
+    },
+    {
+      "slug": "cat-mxxupafy",
+      "name": "لیپ گلاس",
+      "empty": false,
+      "basis": ["لیپ گلاس (Gisou)", "لیپ گلاس (Kiko)"],
+      "fields": {
+        "seo_title": "لیپ گلاس Gisou و Kiko",
+        "seo_description": "دسته‌بندی لیپ گلاس در فروشگاه اینترنتی دیوم؛ شامل لیپ گلاس Gisou و Kiko. قیمت و موجودی را در صفحهٔ هر محصول ببینید."
+      }
+    },
+    {
+      "slug": "cat-mxqhwkg7",
+      "name": "هایلایتر",
+      "empty": false,
+      "basis": ["هایلایتر (Rare beauty)", "هایلایتر مایع (Rare beauty)", "هایلایتر چرمی (Dior)", "پالت رژگونه و هایلایتر (Charlotte Tilbury)"],
+      "fields": {
+        "seo_title": "هایلایتر Rare Beauty، Dior و Charlotte Tilbury",
+        "seo_description": "دسته‌بندی هایلایتر در فروشگاه اینترنتی دیوم؛ شامل هایلایتر Rare beauty، هایلایتر مایع Rare beauty، هایلایتر چرمی Dior و پالت رژگونه و هایلایتر Charlotte Tilbury. قیمت و موجودی را در صفحهٔ هر محصول ببینید."
+      }
+    }
+  ],
+  "brands": [
+    {
+      "slug": "charlottetilbury-brand",
+      "name": "Charlotte Tilbury",
+      "basis": ["رژلب", "کرم پودر", "کانسیلر", "رژگونه قلبی", "پالت رژگونه و هایلایتر"],
+      "fields": {
+        "description": "محصولات برند Charlotte Tilbury در فروشگاه اینترنتی دیوم؛ شامل رژلب، کرم پودر، کانسیلر، رژگونه قلبی و پالت رژگونه و هایلایتر. قیمت و موجودی هر محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    },
+    {
+      "slug": "dior-brand",
+      "name": "Dior",
+      "basis": ["کوشن", "هایلایتر چرمی"],
+      "fields": {
+        "description": "محصولات برند Dior در فروشگاه اینترنتی دیوم؛ شامل کوشن و هایلایتر چرمی. قیمت و موجودی هر محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    },
+    {
+      "slug": "gisou-brand",
+      "name": "Gisou",
+      "basis": ["لیپ گلاس"],
+      "fields": {
+        "description": "محصولات برند Gisou در فروشگاه اینترنتی دیوم؛ شامل لیپ گلاس. قیمت و موجودی محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    },
+    {
+      "slug": "kiko-brand",
+      "name": "Kiko",
+      "basis": ["پنکک", "رژگونه", "لیپ گلاس"],
+      "fields": {
+        "description": "محصولات برند Kiko در فروشگاه اینترنتی دیوم؛ شامل پنکک، رژگونه و لیپ گلاس. قیمت و موجودی هر محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    },
+    {
+      "slug": "rarebeauty-brand",
+      "name": "Rare beauty",
+      "basis": ["هایلایتر", "هایلایتر مایع"],
+      "fields": {
+        "description": "محصولات برند Rare beauty در فروشگاه اینترنتی دیوم؛ شامل هایلایتر و هایلایتر مایع. قیمت و موجودی هر محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    },
+    {
+      "slug": "rhode-brand",
+      "name": "Rhode",
+      "basis": ["آبرسان"],
+      "fields": {
+        "description": "محصولات برند Rhode در فروشگاه اینترنتی دیوم؛ شامل آبرسان. قیمت و موجودی محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    },
+    {
+      "slug": "ysl-brand",
+      "name": "YSL",
+      "basis": ["پالت سایه", "پودر برنز"],
+      "fields": {
+        "description": "محصولات برند YSL در فروشگاه اینترنتی دیوم؛ شامل پالت سایه و پودر برنز. قیمت و موجودی هر محصول در صفحهٔ آن نمایش داده می‌شود."
+      }
+    }
+  ]
+}

@@ -18,14 +18,11 @@ const { esc, injectHead, injectNoindexMeta, injectSsrData, markServerRendered,
 const { buildHead, absoluteUrl } = require('./head');
 const { getConfig, client } = require('./data');
 const { loadLegacy } = require('./legacy');
+const metaRules = require('./meta');
 const {
   SITE_ORIGIN,
   SITE_NAME,
   SITE_BUSINESS_NAME,
-  DEFAULT_TITLE,
-  DEFAULT_DESCRIPTION,
-  DEFAULT_OG_IMAGE,
-  DEFAULT_OG_IMAGE_ALT,
   PAGE_SIZE,
   CACHE_INDEXABLE,
   CACHE_NOINDEX,
@@ -43,10 +40,6 @@ const SHELLS = {
   faq: 'faq.html'
 };
 
-const SHOP_TITLE = 'فروشگاه دیوم | فروشگاه آنلاین لوازم آرایشی';
-const FAQ_TITLE = 'سوالات متداول | فروشگاه اینترنتی دیوم';
-const FAQ_DESCRIPTION = 'پاسخ پرسش‌های رایج دربارهٔ ارسال، پرداخت کارت‌به‌کارت، مهلت پرداخت، لغو سفارش، بازگشت کالا، بازپرداخت و پیگیری سفارش در فروشگاه اینترنتی دیوم.';
-const BRANDS_DESCRIPTION = 'فهرست برندهای موجود در فروشگاه اینترنتی دیوم.';
 const DEFAULT_NOT_FOUND = 'صفحه‌ای که دنبالش بودید پیدا نشد یا دیگر در فروشگاه نیست.';
 const SHOP_FILTER_KEYS = ['q', 'brand', 'category', 'min', 'max', 'available', 'discounted', 'sort'];
 const SORT_OPTIONS = [
@@ -287,19 +280,13 @@ async function renderHome(ctx) {
       preloads.push({ href: desktopUrl || mobileUrl, priority: 'high' });
     }
   }
-  var head = {
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    canonical: '/',
-    ogType: 'website',
-    image: DEFAULT_OG_IMAGE,
-    imageAlt: DEFAULT_OG_IMAGE_ALT,
+  var head = Object.assign(metaRules.homeMeta(), {
     preloads: preloads,
     jsonLd: [
       { id: 'ld-site', data: websiteJsonLd() },
       { id: 'ld-org', data: businessJsonLd(ui.ShopConfig) }
     ]
-  };
+  });
   html = finishPage(html, 'home', head, { route: 'home', data: { home: home } });
   return indexable(html);
 }
@@ -406,24 +393,16 @@ async function renderShop(ctx, searchParams) {
   html = setPagerAnchor(html, 'shop-prev', links.prev);
   html = setPagerAnchor(html, 'shop-next', links.next);
 
-  var canonical = SITE_ORIGIN + '/shop';
-  if (!isVariant && validPagination) canonical += '?page=' + page;
-  var title = (!isVariant && validPagination)
-    ? 'صفحه ' + ui.ShopI18n.faNum(page) + ' | ' + SHOP_TITLE
-    : SHOP_TITLE;
-  var head = {
-    title: title,
-    description: DEFAULT_DESCRIPTION,
-    canonical: canonical,
-    robots: isVariant ? 'noindex, follow' : '',
-    ogType: 'website',
-    image: DEFAULT_OG_IMAGE,
-    imageAlt: DEFAULT_OG_IMAGE_ALT,
+  var head = Object.assign(metaRules.shopMeta({
+    page: page,
+    pagination: validPagination,
+    variant: isVariant
+  }), {
     jsonLd: [{
       id: 'ld-breadcrumb',
       data: breadcrumbJsonLd([{ name: 'خانه', path: '/' }, { name: 'فروشگاه', path: '/shop' }])
     }]
-  };
+  });
   html = finishPage(html, 'shop', head, {
     route: 'shop',
     data: { facets: facets, page: page, result: result }
@@ -451,26 +430,19 @@ async function renderProduct(ctx, slug) {
   var canonical = SITE_ORIGIN + '/product/' + encodeURIComponent(p.slug || slug);
   var images = ui.ShopProduct.productImages(p);
   var brandUrl = brandSlug ? SITE_ORIGIN + '/brand/' + encodeURIComponent(brandSlug) : '';
-  var description = cleanText(p.seo_description || p.short_description || p.description || '');
   var crumbs = [{ name: 'خانه', path: '/' }, { name: 'فروشگاه', path: '/shop' }];
   if (cat0) crumbs.push({ name: cat0.name, path: '/category/' + encodeURIComponent(cat0.slug) });
   crumbs.push({ name: p.name, path: '/product/' + encodeURIComponent(p.slug || slug) });
 
   var html = readShell('product.html');
   html = replaceInnerById(html, 'product-root', ui.ShopProduct.markup(p, { similar: similar, brandSlug: brandSlug }));
-  var head = {
-    title: cleanText(p.seo_title) || (cleanText(p.name) + ' | ' + SITE_NAME),
-    description: description,
-    canonical: canonical,
-    ogType: 'product',
-    image: images[0] || '',
-    imageAlt: cleanText(p.name),
+  var head = Object.assign(metaRules.productMeta(p, canonical, { image: images[0] || '' }), {
     preloads: images[0] ? [{ href: images[0], priority: 'high' }] : [],
     jsonLd: [
       { id: 'ld-product', data: ui.ShopProduct.productSchema(p, { url: canonical, brandUrl: brandUrl }) },
       { id: 'ld-breadcrumb', data: breadcrumbJsonLd(crumbs) }
     ]
-  };
+  });
   html = finishPage(html, 'product', head, {
     route: 'product',
     data: { product: p, settings: settings, similar: similar, brandSlug: brandSlug }
@@ -515,14 +487,10 @@ async function renderCategory(ctx, slug) {
   var html = readShell('category.html');
   html = replaceInnerById(html, 'brand-root', ui.ShopBrand.categoryMarkup(c));
   var emptyCategory = products.length === 0;
-  var head = {
-    title: (cleanText(c.seo_title) || cleanText(c.name) || 'دسته‌بندی') + ' | ' + SITE_NAME,
-    description: cleanText(c.seo_description || ''),
-    canonical: canonical,
-    robots: emptyCategory ? 'noindex, follow' : '',
-    ogType: 'website',
-    image: image || '',
-    imageAlt: cleanText(c.name),
+  var head = Object.assign(metaRules.categoryMeta(c, canonical, {
+    empty: emptyCategory,
+    image: image || ''
+  }), {
     jsonLd: [{
       id: 'ld-breadcrumb',
       data: breadcrumbJsonLd([
@@ -531,7 +499,7 @@ async function renderCategory(ctx, slug) {
         { name: c.name, path: '/category/' + encodeURIComponent(c.slug || slug) }
       ])
     }]
-  };
+  });
   html = finishPage(html, 'category', head, { route: 'category', data: { category: c } });
   return emptyCategory ? noindexCacheable(html) : indexable(html);
 }
@@ -545,13 +513,7 @@ async function renderBrand(ctx, slug) {
   var image = b.logo ? ui.ShopDB.mediaUrl(b.logo) : '';
   var html = readShell('brand.html');
   html = replaceInnerById(html, 'brand-root', ui.ShopBrand.brandMarkup(b));
-  var head = {
-    title: (cleanText(b.name) || 'برند') + ' | ' + SITE_NAME,
-    description: cleanText(b.description || ''),
-    canonical: canonical,
-    ogType: 'website',
-    image: image || '',
-    imageAlt: cleanText(b.name),
+  var head = Object.assign(metaRules.brandMeta(b, canonical, { image: image || '' }), {
     jsonLd: [{
       id: 'ld-breadcrumb',
       data: breadcrumbJsonLd([
@@ -560,7 +522,7 @@ async function renderBrand(ctx, slug) {
         { name: b.name, path: '/brand/' + encodeURIComponent(b.slug || slug) }
       ])
     }]
-  };
+  });
   html = finishPage(html, 'brand', head, { route: 'brand', data: { brand: b } });
   return indexable(html);
 }
@@ -571,18 +533,12 @@ async function renderBrands(ctx) {
   var ui = ctx.legacy;
   var html = readShell('brands.html');
   html = replaceInnerById(html, 'brand-root', ui.ShopBrand.brandsMarkup(list));
-  var head = {
-    title: 'برندها | ' + SITE_NAME,
-    description: BRANDS_DESCRIPTION,
-    canonical: '/brands',
-    ogType: 'website',
-    image: DEFAULT_OG_IMAGE,
-    imageAlt: DEFAULT_OG_IMAGE_ALT,
+  var head = Object.assign(metaRules.brandsMeta(), {
     jsonLd: [{
       id: 'ld-breadcrumb',
       data: breadcrumbJsonLd([{ name: 'خانه', path: '/' }, { name: 'برندها', path: '/brands' }])
     }]
-  };
+  });
   html = finishPage(html, 'brands', head, { route: 'brands', data: { brands: list } });
   return indexable(html);
 }
@@ -592,13 +548,7 @@ async function renderFaq(ctx) {
   var items = ui.ShopFaq.items();
   var html = readShell('faq.html');
   html = replaceInnerById(html, 'faq-list', ui.ShopFaq.accordionHtml(items));
-  var head = {
-    title: FAQ_TITLE,
-    description: FAQ_DESCRIPTION,
-    canonical: '/faq',
-    ogType: 'website',
-    image: DEFAULT_OG_IMAGE,
-    imageAlt: DEFAULT_OG_IMAGE_ALT,
+  var head = Object.assign(metaRules.faqMeta(), {
     jsonLd: [
       { id: 'ld-faq', data: ui.ShopFaq.jsonLd(items) },
       {
@@ -606,7 +556,7 @@ async function renderFaq(ctx) {
         data: breadcrumbJsonLd([{ name: 'خانه', path: '/' }, { name: 'سوالات متداول', path: '/faq' }])
       }
     ]
-  };
+  });
   html = finishPage(html, 'faq', head, null);
   return indexable(html);
 }
