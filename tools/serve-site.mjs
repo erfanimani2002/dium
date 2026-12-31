@@ -20,11 +20,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
+const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
+const { renderFromRequest } = require(path.join(ROOT, 'api', 'render.js'));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -95,7 +98,36 @@ function notFound(res, method) {
   res.end(method === 'HEAD' ? undefined : body);
 }
 
-const server = http.createServer((req, res) => {
+/* vercel.json `routes`: server-rendered storefront routes handled by
+   api/render.js before the static shells are considered. */
+const SSR_ROUTES = [
+  [/^\/$/, 'home', null],
+  [/^\/shop$/, 'shop', null],
+  [/^\/brands$/, 'brands', null],
+  [/^\/faq$/, 'faq', null],
+  [/^\/product$/, 'product', null],
+  [/^\/product\/([^/]+)$/, 'product', 1],
+  [/^\/category$/, 'category', null],
+  [/^\/category\/([^/]+)$/, 'category', 1],
+  [/^\/brand$/, 'brand', null],
+  [/^\/brand\/([^/]+)$/, 'brand', 1]
+];
+
+async function serveSsr(res, method, pathname, search, route, slug) {
+  const u = new URL('http://localhost/api/render');
+  u.searchParams.set('__route', route);
+  if (slug != null) u.searchParams.set('__slug', slug);
+  const original = new URLSearchParams(search || '');
+  original.forEach((value, key) => {
+    if (key !== '__route' && key !== '__slug') u.searchParams.set(key, value);
+  });
+  const result = await renderFromRequest(u);
+  const body = Buffer.from(result.body || '', 'utf8');
+  res.writeHead(result.status, { ...(result.headers || {}), 'Content-Length': String(body.length) });
+  res.end(method === 'HEAD' ? undefined : body);
+}
+
+async function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { ...GLOBAL_HEADERS, Allow: 'GET, HEAD' });
     res.end();
@@ -120,16 +152,12 @@ const server = http.createServer((req, res) => {
     return redirect(res, pathname.replace(/\.html?$/i, ''), search, req.method);
   }
 
-  /* vercel.json rewrites: dynamic storefront shells */
-  const REWRITES = [
-    [/^\/product\/[^/]+$/, 'product.html'],
-    [/^\/brand\/[^/]+$/, 'brand.html'],
-    [/^\/category\/[^/]+$/, 'category.html']
-  ];
-  for (const [re, dest] of REWRITES) {
-    if (re.test(pathname)) {
-      const target = path.join(SITE, dest);
-      return isFile(target) ? serveFile(res, target, pathname, req.method) : notFound(res, req.method);
+  /* vercel.json routes: server-rendered storefront pages (before static files) */
+  for (const [re, route, group] of SSR_ROUTES) {
+    const m = re.exec(pathname);
+    if (m) {
+      const slug = group == null ? null : m[group];
+      return serveSsr(res, req.method, pathname, search, route, slug);
     }
   }
 
@@ -159,6 +187,16 @@ const server = http.createServer((req, res) => {
   }
 
   return notFound(res, req.method);
+}
+
+const server = http.createServer((req, res) => {
+  handle(req, res).catch((err) => {
+    console.error(err);
+    if (!res.headersSent) {
+      res.writeHead(500, { ...GLOBAL_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    res.end('server error');
+  });
 });
 
 server.listen(PORT, HOST, () => {

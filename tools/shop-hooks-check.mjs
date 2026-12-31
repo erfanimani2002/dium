@@ -107,9 +107,13 @@ function extractReads(js) {
   return { ids, data, classes };
 }
 
-/* --------------------------------------------- generated hooks (any shop JS) */
+/* --------------------------------------------- generated hooks (shop JS + SSR) */
+/* The server renderer (api/_lib/html.js) injects the `#dium-ssr-data` payload
+   into server-rendered HTML; count its literal markup as generated too. */
 const shopJsFiles = walk(path.join(SITE, 'shop')).filter((p) => p.endsWith('.js'));
-const allShopJs = shopJsFiles.map(read).join('\n');
+const ssrFiles = [path.join(ROOT, 'api', '_lib', 'html.js'), path.join(ROOT, 'api', '_lib', 'render.js')]
+  .filter((p) => fs.existsSync(p));
+const allShopJs = shopJsFiles.concat(ssrFiles).map(read).join('\n');
 
 function extractGenerated(js) {
   const ids = new Set();

@@ -7,14 +7,23 @@
     var parts = root.location.pathname.replace(/\/+$/, '').split('/');
     return decodeURIComponent(parts[parts.length - 1] || '');
   }
-  function notFound(host, msg) {
-    host.innerHTML = '<div class="shop-empty shop-empty--error">' + esc(msg || 'موردی پیدا نشد.') +
+  function notFoundHtml(msg) {
+    return '<div class="shop-empty shop-empty--error">' + esc(msg || 'موردی پیدا نشد.') +
       '<a class="btn btn--primary btn--sm" href="/shop">بازگشت به فروشگاه</a></div>';
   }
+  function notFound(host, msg) {
+    host.innerHTML = notFoundHtml(msg);
+  }
+  function readSsrData() {
+    if (!doc.getElementById) return null;
+    var el = doc.getElementById('dium-ssr-data');
+    if (!el || !el.textContent) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
 
-  function renderBrands(host, list) {
-    if (!list || !list.length) { notFound(host, 'برندی ثبت نشده است.'); return; }
-    host.innerHTML = '<header class="shop-page-head shop-page-head--catalog"><div>' +
+  function brandsMarkup(list) {
+    if (!list || !list.length) return notFoundHtml('برندی ثبت نشده است.');
+    return '<header class="shop-page-head shop-page-head--catalog"><div>' +
       '<span class="shop-eyebrow">DIUM · COSMETICS</span><h1>برندها</h1></div></header>' +
       '<div class="shop-brand-grid">' + list.map(function (b) {
       var photo = root.ShopUI.logoIsPhoto(b.logo);
@@ -30,17 +39,34 @@
         '</span>' +
       '</a>';
     }).join('') + '</div>';
+  }
+
+  function brandMarkup(b) {
+    return '<header class="shop-page-head">' +
+      (b.logo ? '<img class="shop-page-head__logo" src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name) + '" width="96" height="96">' : '') +
+      '<div><h1>' + esc(b.name) + '</h1>' + (b.description ? '<p>' + esc(b.description) + '</p>' : '') + '</div>' +
+      '</header><div class="shop-grid" id="brand-grid">' +
+      root.ShopUI.gridHtml(b.products) + '</div>';
+  }
+
+  function categoryMarkup(c) {
+    var categoryImg = root.ShopUI.categoryImage(c);
+    return '<header class="shop-page-head">' +
+      (categoryImg ? '<img class="shop-page-head__logo" src="' + esc(categoryImg) + '" alt="' + esc(c.name) + '" width="96" height="96">' : '') +
+      '<div><h1>' + esc(c.name) + '</h1>' + (c.seo_description ? '<p>' + esc(c.seo_description) + '</p>' : '') + '</div>' +
+      '</header><div class="shop-grid" id="category-grid">' +
+      root.ShopUI.gridHtml(c.products) + '</div>';
+  }
+
+  function renderBrands(host, list) {
+    if (!list || !list.length) { notFound(host, 'برندی ثبت نشده است.'); return; }
+    host.innerHTML = brandsMarkup(list);
     root.ShopUI.setMeta({ title: 'برندها | دیوم', canonical: root.location.origin + '/brands' });
   }
 
   function renderBrand(host, b) {
     if (!b) { notFound(host, 'برند پیدا نشد.'); return; }
-    host.innerHTML =
-      '<header class="shop-page-head">' +
-        (b.logo ? '<img class="shop-page-head__logo" src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name) + '" width="96" height="96">' : '') +
-        '<div><h1>' + esc(b.name) + '</h1>' + (b.description ? '<p>' + esc(b.description) + '</p>' : '') + '</div>' +
-      '</header><div class="shop-grid" id="brand-grid"></div>';
-    root.ShopUI.grid(b.products, $('#brand-grid'));
+    host.innerHTML = brandMarkup(b);
     root.ShopUI.setMeta({
       title: b.name + ' | دیوم',
       description: b.description || undefined,
@@ -52,12 +78,7 @@
   function renderCategory(host, c) {
     if (!c) { notFound(host, 'دسته پیدا نشد.'); return; }
     var categoryImg = root.ShopUI.categoryImage(c);
-    host.innerHTML =
-      '<header class="shop-page-head">' +
-        (categoryImg ? '<img class="shop-page-head__logo" src="' + esc(categoryImg) + '" alt="' + esc(c.name) + '" width="96" height="96">' : '') +
-        '<div><h1>' + esc(c.name) + '</h1>' + (c.seo_description ? '<p>' + esc(c.seo_description) + '</p>' : '') + '</div>' +
-      '</header><div class="shop-grid" id="category-grid"></div>';
-    root.ShopUI.grid(c.products, $('#category-grid'));
+    host.innerHTML = categoryMarkup(c);
     root.ShopUI.setMeta({
       title: (c.seo_title || c.name) + ' | دیوم',
       description: c.seo_description || undefined,
@@ -70,6 +91,12 @@
     var host = $('#brand-root');
     if (!host) return;
     var page = doc.body.getAttribute('data-shop-page');
+    var ssr = readSsrData();
+    if (ssr && ssr.route === page && ssr.data) {
+      if (page === 'brands') { renderBrands(host, ssr.data.brands || []); return; }
+      if (page === 'brand') { renderBrand(host, ssr.data.brand || null); return; }
+      if (page === 'category') { renderCategory(host, ssr.data.category || null); return; }
+    }
     host.innerHTML = '<div class="shop-empty">در حال بارگذاری…</div>';
     if (page === 'brands') {
       root.ShopDB.brands().then(function (list) { renderBrands(host, list); }).catch(function (e) { root.ShopUI.error(host, 'دریافت برندها ناموفق بود.'); console.error(e); });
@@ -83,6 +110,17 @@
       root.ShopDB.category(slug).then(function (c) { renderCategory(host, c); }).catch(function (e) { root.ShopUI.error(host, 'دریافت دسته ناموفق بود.'); console.error(e); });
     }
   }
+
+  root.ShopBrand = {
+    brandsMarkup: brandsMarkup,
+    brandMarkup: brandMarkup,
+    categoryMarkup: categoryMarkup,
+    notFoundHtml: notFoundHtml,
+    renderBrands: renderBrands,
+    renderBrand: renderBrand,
+    renderCategory: renderCategory,
+    readSsrData: readSsrData
+  };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
   else boot();

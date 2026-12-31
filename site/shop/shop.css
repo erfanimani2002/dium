@@ -1989,6 +1989,7 @@
     color: var(--text-muted);
     font-size: var(--fs-small);
   }
+  .shop-pagination [aria-disabled="true"] { opacity: .45; pointer-events: none; }
   @media (min-width: 900px) {
     .shop-catalog-layout { grid-template-columns: var(--shop-sidebar-w) minmax(0, 1fr); gap: var(--s-6); }
     .shop-filterbar { display: none; }

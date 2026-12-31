@@ -23,33 +23,63 @@
       '<a class="btn btn--primary btn--sm" href="/shop">بازگشت به فروشگاه</a></div>';
   }
 
-  function render(host, p, settings) {
+  function readSsrData() {
+    if (!doc.getElementById) return null;
+    var el = doc.getElementById('dium-ssr-data');
+    if (!el || !el.textContent) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
+
+  /* Shared price block: used by the server-rendered PDP markup, the client
+     render (paintPrice) and variant selection so HTML never diverges. */
+  function priceMarkup(p, price, avail) {
+    var compare = p.compare_at && p.compare_at > price
+      ? '<span class="shop-price__was">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
+    var disc = p.compare_at > price ? Math.round((p.compare_at - price) * 100 / p.compare_at) : 0;
+    return '<b class="shop-price__now">' + esc(root.ShopUI.price(price)) + '</b>' + compare +
+      (disc ? '<span class="shop-pill shop-pill--disc">٪' + esc(root.ShopUI.fa(disc)) + '</span>' : '') +
+      (avail ? '' : '<span class="shop-pill shop-pill--out">ناموجود</span>');
+  }
+
+  /* Pure markup for the whole PDP host. Shared by the Vercel renderer and the
+     client render() below. opts.similar (array) pre-fills related products;
+     when omitted the client fetches them after render. */
+  function pdpMarkup(p, opts) {
+    opts = opts || {};
     var categories = p.categories || [];
     var cat0 = categories[0];
-    var maxPerLine = maxQtyFrom(settings);
-    host.innerHTML =
-      '<nav class="shop-breadcrumb" aria-label="مسیر صفحه">' +
+    var similar = Array.isArray(opts.similar) ? opts.similar : null;
+    var similarHtml = similar
+      ? (similar.length
+          ? similar.map(function (it) { return root.ShopUI.card(it); }).join('')
+          : '<div class="shop-empty"><strong class="shop-empty__title">محصولی مشابهی نیست.</strong></div>')
+      : '';
+    var variantsInfo = root.ShopUI.variantsMarkup
+      ? root.ShopUI.variantsMarkup(p, 'pdp-variants')
+      : { hidden: !(p.variants || []).length, html: '' };
+    var avail = isAvailable(p);
+    return '<nav class="shop-breadcrumb" aria-label="مسیر صفحه">' +
         '<a href="/">خانه</a>' + root.ShopIcons.svg('chevron-start', { rtl: false }) +
         '<a href="/shop">فروشگاه</a>' +
         (cat0 ? root.ShopIcons.svg('chevron-start', { rtl: false }) + '<a href="/category/' + encodeURIComponent(cat0.slug) + '">' + esc(cat0.name) + '</a>' : '') +
         root.ShopIcons.svg('chevron-start', { rtl: false }) + '<span aria-current="page">' + esc(p.name) + '</span>' +
       '</nav>' +
       '<div class="shop-pdp">' +
-        '<div class="shop-pdp__gallery" id="pdp-gallery"></div>' +
+        '<div class="shop-pdp__gallery" id="pdp-gallery">' + root.ShopUI.galleryMarkup(p) + '</div>' +
         '<div class="shop-pdp__info">' +
           '<div class="shop-pdp__buybox">' +
             '<a class="shop-pdp__brand" href="/brands">' + esc(p.brand || '') + '</a>' +
             '<h1 class="shop-pdp__title">' + esc(p.name) + '</h1>' +
-            '<div class="shop-pdp__price shop-price" id="pdp-price" aria-live="polite"></div>' +
+            '<div class="shop-pdp__price shop-price" id="pdp-price" aria-live="polite">' + priceMarkup(p, Number(p.price) || 0, avail) + '</div>' +
             (p.short_description ? '<p class="shop-pdp__short">' + esc(p.short_description) + '</p>' : '') +
-            '<div class="shop-variants" id="pdp-variants" hidden></div>' +
+            '<div class="shop-variants" id="pdp-variants"' + (variantsInfo.hidden ? ' hidden' : '') + '>' + variantsInfo.html + '</div>' +
             '<div class="shop-pdp__buy" id="pdp-buy">' +
               '<div class="shop-qty" role="group" aria-label="تعداد">' +
                 '<button type="button" class="shop-qty__btn" id="pdp-minus" aria-label="کمتر">−</button>' +
                 '<input class="shop-qty__input" id="pdp-qty" value="۱" inputmode="numeric" aria-label="تعداد">' +
                 '<button type="button" class="shop-qty__btn" id="pdp-plus" aria-label="بیشتر">+</button>' +
               '</div>' +
-              '<button type="button" class="btn btn--primary btn--lg grow" id="pdp-add">افزودن به سبد</button>' +
+              '<button type="button" class="btn btn--primary btn--lg grow" id="pdp-add"' + (avail ? '' : ' disabled') + '>افزودن به سبد</button>' +
             '</div>' +
             '<span class="shop-pdp__stock" id="pdp-stock-note" aria-live="polite"></span>' +
             '<span class="sr-only" id="pdp-qty-live" aria-live="polite"></span>' +
@@ -57,20 +87,27 @@
               '<button type="button" class="btn btn--quiet btn--sm" id="pdp-share">' + root.ShopIcons.svg('share') + ' اشتراک‌گذاری</button>' +
               '<button type="button" class="btn btn--quiet btn--sm" id="pdp-wishlist" data-soon>' + root.ShopIcons.svg('heart') + ' علاقه‌مندی</button>' +
             '</div>' +
-            '<div id="pdp-details"></div>' +
+            '<div id="pdp-details">' + root.ShopUI.details(p.details) + '</div>' +
             (p.description ? '<div class="shop-pdp__desc">' + esc(p.description).replace(/\n/g, '<br>') + '</div>' : '') +
           '</div>' +
         '</div>' +
       '</div>' +
       '<section class="shop-section"><div class="shop-section__head"><h2 class="shop-section__title">محصولات مشابه</h2></div>' +
-        '<div class="shop-grid" id="pdp-similar"></div></section>' +
+        '<div class="shop-grid" id="pdp-similar">' + similarHtml + '</div></section>' +
       '<div class="shop-sticky-buy glass glass--thick" id="pdp-sticky" hidden>' +
-        '<span id="pdp-sticky-price"></span>' +
-        '<button type="button" class="btn btn--primary" id="pdp-sticky-add">افزودن به سبد</button>' +
+        '<span id="pdp-sticky-price">' + esc(root.ShopUI.price(p.price)) + '</span>' +
+        '<button type="button" class="btn btn--primary" id="pdp-sticky-add"' + (avail ? '' : ' disabled') + '>افزودن به سبد</button>' +
       '</div>';
+  }
+
+  function render(host, p, settings, opts) {
+    opts = opts || {};
+    var categories = p.categories || [];
+    var cat0 = categories[0];
+    var maxPerLine = maxQtyFrom(settings);
+    host.innerHTML = pdpMarkup(p, opts);
 
     var gallery = root.ShopUI.gallery(p, $('#pdp-gallery'));
-    $('#pdp-details').innerHTML = root.ShopUI.details(p.details);
 
     var selected = null;
     var qty = 1;
@@ -88,12 +125,7 @@
     }
     function paintPrice() {
       var price = variantPrice();
-      var compare = p.compare_at && p.compare_at > price
-        ? '<span class="shop-price__was">' + esc(root.ShopUI.price(p.compare_at)) + '</span>' : '';
-      var disc = p.compare_at > price ? Math.round((p.compare_at - price) * 100 / p.compare_at) : 0;
-      $('#pdp-price').innerHTML = '<b class="shop-price__now">' + esc(root.ShopUI.price(price)) + '</b>' + compare +
-        (disc ? '<span class="shop-pill shop-pill--disc">٪' + esc(root.ShopUI.fa(disc)) + '</span>' : '') +
-        (available() ? '' : '<span class="shop-pill shop-pill--out">ناموجود</span>');
+      $('#pdp-price').innerHTML = priceMarkup(p, price, available());
       var sp = $('#pdp-sticky-price'); if (sp) sp.textContent = root.ShopUI.price(price);
       var add = $('#pdp-add'), sadd = $('#pdp-sticky-add');
       if (add) add.disabled = !available();
@@ -173,14 +205,21 @@
       }, { threshold: 0 }).observe(buy);
     }
 
-    var cat = categories[0] && categories[0].slug;
-    if (cat) {
-      root.ShopDB.search({ p_category: cat, p_limit: 8 }).then(function (r) {
-        var items = (r.items || []).filter(function (x) { return x.id !== p.id; }).slice(0, 4);
-        root.ShopUI.grid(items, $('#pdp-similar'));
-      }).catch(function () { root.ShopUI.empty($('#pdp-similar'), 'محصول مشابهی نیست.'); });
-    } else {
-      root.ShopUI.empty($('#pdp-similar'), 'محصول مشابهی نیست.');
+    var similarHost = $('#pdp-similar');
+    if (similarHost) {
+      if (Array.isArray(opts.similar)) {
+        root.ShopUI.grid(opts.similar, similarHost);
+      } else {
+        var cat = categories[0] && categories[0].slug;
+        if (cat) {
+          root.ShopDB.search({ p_category: cat, p_limit: 8 }).then(function (r) {
+            var items = (r.items || []).filter(function (x) { return x.id !== p.id; }).slice(0, 4);
+            root.ShopUI.grid(items, similarHost);
+          }).catch(function () { root.ShopUI.empty(similarHost, 'محصول مشابهی نیست.'); });
+        } else {
+          root.ShopUI.empty(similarHost, 'محصولی مشابهی نیست.');
+        }
+      }
     }
 
     var url = root.location.origin + '/product/' + encodeURIComponent(p.slug || '');
@@ -212,8 +251,15 @@
   function boot() {
     var host = $('#product-root');
     if (!host) return;
-    host.innerHTML = '<div class="shop-empty">در حال بارگذاری…</div>';
     var slug = slugFromPath();
+    var ssr = readSsrData();
+    if (ssr && ssr.route === 'product' && ssr.data && ssr.data.product && ssr.data.product.slug === slug) {
+      render(host, ssr.data.product, ssr.data.settings || {}, {
+        similar: Array.isArray(ssr.data.similar) ? ssr.data.similar : []
+      });
+      return;
+    }
+    host.innerHTML = '<div class="shop-empty">در حال بارگذاری…</div>';
     if (!slug) { notFound(host); return; }
     root.ShopDB.product(slug).then(function (p) {
       if (!p) { notFound(host); return null; }
@@ -226,6 +272,14 @@
       console.error(e);
     });
   }
+
+  root.ShopProduct = {
+    markup: pdpMarkup,
+    priceMarkup: priceMarkup,
+    render: render,
+    notFound: notFound,
+    readSsrData: readSsrData
+  };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
   else boot();

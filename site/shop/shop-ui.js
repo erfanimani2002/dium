@@ -88,10 +88,17 @@
     '</article>';
   }
 
+  function gridHtml(items, emptyText) {
+    if (!items || !items.length) {
+      return '<div class="shop-empty"><strong class="shop-empty__title">' + esc(emptyText || 'محصولی برای نمایش نیست.') + '</strong></div>';
+    }
+    return (items || []).map(function (it) { return card(it); }).join('');
+  }
+
   function grid(items, host) {
     if (!host) return;
     if (!items || !items.length) { empty(host, 'محصولی برای نمایش نیست.'); return; }
-    host.innerHTML = (items || []).map(function (it) { return card(it); }).join('');
+    host.innerHTML = gridHtml(items);
     if (root.ShopWishlist) root.ShopWishlist.paint();
   }
 
@@ -151,51 +158,66 @@
       '</span></a>';
   }
 
-  function gallery(product, host) {
-    if (!host) return { current: 0, count: 0, showImage: function () { return false; } };
+  function galleryImages(product) {
     var images = (product.images || []).slice();
     if (!images.length && product.image) images.push({ path: product.image, alt: product.name, kind: 'image', primary: true });
+    return images;
+  }
+  function gallerySrc(img) { return img.primary ? photo({ image: img.path }) : media(img.path); }
+  function galleryFa(n) { return root.ShopI18n && root.ShopI18n.faNum ? root.ShopI18n.faNum(n) : String(n); }
+  function galleryMainHtml(product, img, i) {
+    if (img.kind === 'video') {
+      return '<video controls playsinline preload="metadata" src="' + esc(gallerySrc(img)) + '"></video>';
+    }
+    return '<img src="' + esc(gallerySrc(img)) + '" alt="' + esc(img.alt || product.name) + '" width="1200" height="1500"' +
+      (i === 0 ? ' fetchpriority="high" loading="eager"' : ' loading="lazy"') + ' decoding="async">';
+  }
+  function galleryThumbHtml(product, img, i, total) {
+    return '<button type="button" class="shop-gallery__thumb' + (i === 0 ? ' is-active' : '') +
+      '" data-index="' + i + '" aria-current="' + (i === 0 ? 'true' : 'false') +
+      '" aria-label="تصویر ' + galleryFa(i + 1) + ' از ' + galleryFa(total) + '">' +
+      (img.kind === 'video'
+        ? '<span class="shop-gallery__play">' + icon('image') + '</span>'
+        : '<img src="' + esc(gallerySrc(img)) + '" alt="" width="120" height="120" loading="lazy" decoding="async">') +
+    '</button>';
+  }
+  function galleryMarkup(product) {
+    var images = galleryImages(product);
+    if (!images.length) return '<div class="shop-gallery__main shop-gallery__main--empty"></div>';
+    var multiple = images.length > 1;
+    return '<div class="shop-gallery">' +
+      '<div class="shop-gallery__main" id="shop-gallery-main" tabindex="0" role="group" aria-label="تصاویر محصول">' +
+        '<div class="shop-gallery__media" id="shop-gallery-media">' + galleryMainHtml(product, images[0], 0) + '</div>' +
+        (multiple
+          ? '<button type="button" class="shop-gallery__nav shop-gallery__nav--prev" data-gallery-prev aria-label="تصویر قبلی">' + icon('chevron-start') + '</button>' +
+            '<button type="button" class="shop-gallery__nav shop-gallery__nav--next" data-gallery-next aria-label="تصویر بعدی">' + icon('chevron-end') + '</button>' +
+            '<span class="shop-gallery__count" id="shop-gallery-count" aria-live="polite">' + galleryFa(1) + ' از ' + galleryFa(images.length) + '</span>'
+          : '') +
+      '</div>' +
+      (multiple
+        ? '<div class="shop-gallery__thumbs" aria-label="تصاویر محصول">' +
+            images.map(function (img, i) { return galleryThumbHtml(product, img, i, images.length); }).join('') +
+          '</div>'
+        : '') +
+    '</div>';
+  }
+
+  function gallery(product, host) {
+    if (!host) return { current: 0, count: 0, showImage: function () { return false; } };
+    var images = galleryImages(product);
     if (!images.length) {
       host.innerHTML = '<div class="shop-gallery__main shop-gallery__main--empty"></div>';
       return { current: 0, count: 0, showImage: function () { return false; } };
     }
 
-    function src(img) { return img.primary ? photo({ image: img.path }) : media(img.path); }
-    function fa(n) { return root.ShopI18n && root.ShopI18n.faNum ? root.ShopI18n.faNum(n) : String(n); }
-    function mainHtml(img, i) {
-      if (img.kind === 'video') {
-        return '<video controls playsinline preload="metadata" src="' + esc(src(img)) + '"></video>';
-      }
-      return '<img src="' + esc(src(img)) + '" alt="' + esc(img.alt || product.name) + '" width="1200" height="1500"' +
-        (i === 0 ? ' fetchpriority="high" loading="eager"' : ' loading="lazy"') + ' decoding="async">';
-    }
-    function thumbHtml(img, i) {
-      return '<button type="button" class="shop-gallery__thumb' + (i === 0 ? ' is-active' : '') +
-        '" data-index="' + i + '" aria-current="' + (i === 0 ? 'true' : 'false') +
-        '" aria-label="تصویر ' + fa(i + 1) + ' از ' + fa(images.length) + '">' +
-        (img.kind === 'video'
-          ? '<span class="shop-gallery__play">' + icon('image') + '</span>'
-          : '<img src="' + esc(src(img)) + '" alt="" width="120" height="120" loading="lazy" decoding="async">') +
-      '</button>';
-    }
+    function src(img) { return gallerySrc(img); }
+    function fa(n) { return galleryFa(n); }
+    function mainHtml(img, i) { return galleryMainHtml(product, img, i); }
+    function thumbHtml(img, i) { return galleryThumbHtml(product, img, i, images.length); }
 
     var multiple = images.length > 1;
     var current = 0;
-    host.innerHTML = '<div class="shop-gallery">' +
-      '<div class="shop-gallery__main" id="shop-gallery-main" tabindex="0" role="group" aria-label="تصاویر محصول">' +
-        '<div class="shop-gallery__media" id="shop-gallery-media">' + mainHtml(images[0], 0) + '</div>' +
-        (multiple
-          ? '<button type="button" class="shop-gallery__nav shop-gallery__nav--prev" data-gallery-prev aria-label="تصویر قبلی">' + icon('chevron-start') + '</button>' +
-            '<button type="button" class="shop-gallery__nav shop-gallery__nav--next" data-gallery-next aria-label="تصویر بعدی">' + icon('chevron-end') + '</button>' +
-            '<span class="shop-gallery__count" id="shop-gallery-count" aria-live="polite">' + fa(1) + ' از ' + fa(images.length) + '</span>'
-          : '') +
-      '</div>' +
-      (multiple
-        ? '<div class="shop-gallery__thumbs" aria-label="تصاویر محصول">' +
-            images.map(thumbHtml).join('') +
-          '</div>'
-        : '') +
-    '</div>';
+    host.innerHTML = galleryMarkup(product);
 
     var main = host.querySelector('#shop-gallery-main');
     var mediaEl = host.querySelector('#shop-gallery-media');
@@ -351,17 +373,31 @@
     });
     return out;
   }
+  function variantsMarkup(product, hostId) {
+    var list = (product && product.variants) || [];
+    if (!list.length) return { hidden: true, html: '', label: '', selectId: '' };
+    var label = variantLabel(list);
+    var selectId = String(hostId || 'shop-variants') + '-select';
+    return {
+      hidden: false,
+      label: label,
+      selectId: selectId,
+      html: '<label class="shop-variants__label" for="' + esc(selectId) + '">' + esc(label) + '</label>' +
+        '<select class="shop-select shop-variants__select" id="' + esc(selectId) + '" name="variant" ' +
+          'data-variant-select aria-label="' + esc(label) + '" dir="rtl">' +
+        variantOptions(list, null) + '</select>'
+    };
+  }
+
   function variants(product, host, onChange) {
     var list = product.variants || [];
     if (host) host.hidden = !list.length;
     if (!list.length) { if (onChange) onChange(null); return { selected: null }; }
     var selected = null;
-    var label = variantLabel(list);
-    var selectId = (host && host.id ? host.id : 'shop-variants') + '-select';
-    host.innerHTML = '<label class="shop-variants__label" for="' + esc(selectId) + '">' + esc(label) + '</label>' +
-      '<select class="shop-select shop-variants__select" id="' + esc(selectId) + '" name="variant" ' +
-        'data-variant-select aria-label="' + esc(label) + '" dir="rtl">' +
-      variantOptions(list, null) + '</select>';
+    var markup = variantsMarkup(product, host && host.id ? host.id : 'shop-variants');
+    var label = markup.label;
+    var selectId = markup.selectId;
+    host.innerHTML = markup.html;
     var select = host.querySelector('select');
     if (select) {
       select.addEventListener('change', function () {
@@ -480,6 +516,14 @@
   }
 
   /* --------------------------------------------------------------- SEO */
+  /* True when the document was server-rendered by api/render. In that case the
+     head (title/description/canonical/OG/JSON-LD) is already authoritative and
+     client scripts must not rewrite it (especially never derive canonical from
+     location.origin, which would break on preview/custom hosts). */
+  function isSsr() {
+    return !!(doc && doc.documentElement && doc.documentElement.getAttribute &&
+      doc.documentElement.getAttribute('data-ssr'));
+  }
   function setProp(property, content) {
     if (!content) return;
     var el = doc.head.querySelector('meta[property="' + property + '"]');
@@ -503,6 +547,7 @@
   /* Keep the document head in step with the rendered page (title, description,
      canonical, Open Graph / Twitter, and an optional JSON-LD block). */
   function setMeta(opts) {
+    if (isSsr()) return;
     opts = opts || {};
     var canonical = opts.canonical || (root.location.origin + root.location.pathname);
     if (opts.title) doc.title = opts.title;
@@ -525,6 +570,7 @@
     link.href = canonical;
   }
   function jsonLd(id, data) {
+    if (isSsr()) return;
     var el = doc.getElementById(id);
     if (!el) {
       el = doc.createElement('script');
@@ -638,11 +684,11 @@
 
   root.ShopUI = {
     esc: esc, price: price, fa: fa, discountPct: discountPct,
-    card: card, grid: grid, empty: empty, error: error, skeleton: skeleton,
+    card: card, grid: grid, gridHtml: gridHtml, empty: empty, error: error, skeleton: skeleton,
     categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip, logoIsPhoto: logoIsPhoto,
-    gallery: gallery, variants: variants, variantLabel: variantLabel,
+    gallery: gallery, galleryMarkup: galleryMarkup, variants: variants, variantsMarkup: variantsMarkup, variantLabel: variantLabel,
     variantOptions: variantOptions, openVariantPicker: openVariantPicker,
     closeVariantPicker: closeVariantPicker, details: details, toast: toast, share: share,
-    setMeta: setMeta, jsonLd: jsonLd
+    setMeta: setMeta, jsonLd: jsonLd, isSsr: isSsr
   };
 })(window, document);

@@ -2,11 +2,25 @@
   "outputDirectory": "site",
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/render.js": {
+      "includeFiles": "site/**"
+    }
+  },
+  "routes": [
+    { "src": "^/$", "dest": "/api/render?__route=home" },
+    { "src": "^/shop$", "dest": "/api/render?__route=shop" },
+    { "src": "^/brands$", "dest": "/api/render?__route=brands" },
+    { "src": "^/faq$", "dest": "/api/render?__route=faq" },
+    { "src": "^/product$", "dest": "/api/render?__route=product" },
+    { "src": "^/product/([^/]+)$", "dest": "/api/render?__route=product&__slug=$1" },
+    { "src": "^/category$", "dest": "/api/render?__route=category" },
+    { "src": "^/category/([^/]+)$", "dest": "/api/render?__route=category&__slug=$1" },
+    { "src": "^/brand$", "dest": "/api/render?__route=brand" },
+    { "src": "^/brand/([^/]+)$", "dest": "/api/render?__route=brand&__slug=$1" }
+  ],
   "rewrites": [
-    { "source": "/sitemap.xml", "destination": "https://vrcgudrfndkikcczuwec.supabase.co/functions/v1/storefront-sitemap" },
-    { "source": "/product/(.*)", "destination": "/product" },
-    { "source": "/brand/(.*)", "destination": "/brand" },
-    { "source": "/category/(.*)", "destination": "/category" }
+    { "source": "/sitemap.xml", "destination": "https://vrcgudrfndkikcczuwec.supabase.co/functions/v1/storefront-sitemap" }
   ],
   "headers": [
     {

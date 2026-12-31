@@ -428,6 +428,13 @@
     setSection('home-all-section', true);
   }
 
+  function readSsrData() {
+    if (!doc.getElementById) return null;
+    var el = doc.getElementById('dium-ssr-data');
+    if (!el || !el.textContent) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
+
   function boot() {
     var host = $('#home-root');
     if (!host) return;
@@ -452,7 +459,11 @@
     });
 
     wireRowScrolling();
-    root.ShopDB.home().then(function (home) {
+    var ssr = readSsrData();
+    var homePromise = (ssr && ssr.route === 'home' && ssr.data && ssr.data.home)
+      ? Promise.resolve(ssr.data.home)
+      : root.ShopDB.home();
+    homePromise.then(function (home) {
       home = home || {};
       var sections = buildSections(home);
       paintBrands(sections.brands, sections.brandsVisible);
@@ -492,6 +503,7 @@
     SECTION_LIMITS: SECTION_LIMITS,
     buildSections: buildSections,
     scrollDelta: scrollDelta,
+    readSsrData: readSsrData,
     mount: mountHero
   };
 

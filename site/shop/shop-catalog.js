@@ -5,8 +5,68 @@
   var PAGE_SIZE = 24;
   var state = { page: 1, total: 0, facets: { categories: [], brands: [] } };
   function $(s, c) { return (c || doc).querySelector(s); }
-  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
-  function checked(id) { var el = document.getElementById(id); return !!(el && el.checked); }
+  function val(id) { var el = doc.getElementById(id); return el ? el.value : ''; }
+  function checked(id) { var el = doc.getElementById(id); return !!(el && el.checked); }
+
+  function readSsrData() {
+    if (!doc.getElementById) return null;
+    var el = doc.getElementById('dium-ssr-data');
+    if (!el || !el.textContent) return null;
+    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+  }
+
+  function queryObject(sp) {
+    var out = {};
+    ['q', 'brand', 'category', 'min', 'max', 'available', 'discounted', 'sort'].forEach(function (k) {
+      if (sp && typeof sp.get === 'function' && sp.has(k)) {
+        var v = sp.get(k);
+        if (v != null && v !== '') out[k] = v;
+      } else if (sp && Object.prototype.hasOwnProperty.call(sp, k) && sp[k] != null && sp[k] !== '') {
+        out[k] = String(sp[k]);
+      }
+    });
+    return out;
+  }
+
+  function shopUrl(query, page) {
+    var sp = new URLSearchParams();
+    var q = query || {};
+    ['q', 'brand', 'category', 'min', 'max', 'available', 'discounted', 'sort'].forEach(function (k) {
+      if (q[k] != null && q[k] !== '') sp.set(k, String(q[k]));
+    });
+    var n = Number(page) || 1;
+    if (n > 1) sp.set('page', String(n));
+    var qs = sp.toString();
+    return '/shop' + (qs ? '?' + qs : '');
+  }
+
+  function pagerLinks(query, page, total) {
+    var pages = Math.max(1, Math.ceil((Number(total) || 0) / PAGE_SIZE));
+    var p = Math.max(1, Number(page) || 1);
+    return {
+      show: (Number(total) || 0) > PAGE_SIZE,
+      pages: pages,
+      info: 'صفحه ' + root.ShopUI.fa(p) + ' از ' + root.ShopUI.fa(pages),
+      prev: p > 1 ? shopUrl(query, p - 1) : null,
+      next: p < pages ? shopUrl(query, p + 1) : null
+    };
+  }
+
+  function countText(total) {
+    var n = Number(total) || 0;
+    return n ? root.ShopUI.fa(n) + ' محصول' : '';
+  }
+
+  function selectOptionsHtml(items, label, valueKey, selected) {
+    var out = '<option value="">' + root.ShopUI.esc(label) + '</option>';
+    (items || []).forEach(function (it) {
+      var v = String(it && it[valueKey] != null ? it[valueKey] : '');
+      out += '<option value="' + root.ShopUI.esc(v) + '"' +
+        (selected != null && v === String(selected) ? ' selected' : '') + '>' +
+        root.ShopUI.esc(it && it.name || '') + '</option>';
+    });
+    return out;
+  }
 
   function currentParams() {
     var u = new URL(root.location.href);
@@ -54,36 +114,48 @@
     load();
   }
 
+  function setPagerLink(el, href) {
+    if (!el) return;
+    if (href) {
+      el.setAttribute('href', href);
+      el.removeAttribute('aria-disabled');
+      el.removeAttribute('tabindex');
+    } else {
+      el.removeAttribute('href');
+      el.setAttribute('aria-disabled', 'true');
+      el.setAttribute('tabindex', '-1');
+    }
+  }
+
   function render(result) {
     var grid = $('#shop-grid');
     state.total = Number(result && result.total) || 0;
-    ShopUI.grid(result ? result.items : [], grid);
+    root.ShopUI.grid(result ? result.items : [], grid);
     var count = $('#shop-count');
-    if (count) count.textContent = state.total ? ShopUI.fa(state.total) + ' محصول' : '';
+    if (count) count.textContent = countText(state.total);
+    var links = pagerLinks(queryObject(new URL(root.location.href).searchParams), state.page, state.total);
     var info = $('#shop-page-info');
-    var pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
-    if (info) info.textContent = 'صفحه ' + ShopUI.fa(state.page) + ' از ' + ShopUI.fa(pages);
-    var prev = $('#shop-prev'), next = $('#shop-next');
-    if (prev) prev.disabled = state.page <= 1;
-    if (next) next.disabled = state.page >= pages;
-    var pager = $('#shop-pagination'); if (pager) pager.hidden = state.total <= PAGE_SIZE;
+    if (info) info.textContent = links.info;
+    setPagerLink($('#shop-prev'), links.prev);
+    setPagerLink($('#shop-next'), links.next);
+    var pager = $('#shop-pagination'); if (pager) pager.hidden = !links.show;
   }
 
   function load() {
     var grid = $('#shop-grid');
-    ShopUI.skeleton(grid, 6);
-    ShopDB.search(currentParams()).then(render).catch(function (e) {
-      ShopUI.error(grid, 'دریافت محصولات ناموفق بود. اتصال را بررسی کنید.');
+    root.ShopUI.skeleton(grid, 6);
+    root.ShopDB.search(currentParams()).then(render).catch(function (e) {
+      root.ShopUI.error(grid, 'دریافت محصولات ناموفق بود. اتصال را بررسی کنید.');
       console.error(e);
     });
   }
 
   function fillSelect(id, items, label, valueKey) {
-    var sel = document.getElementById(id);
+    var sel = doc.getElementById(id);
     if (!sel) return;
     var first = sel.options[0] ? sel.options[0].outerHTML : '<option value="">' + label + '</option>';
     sel.innerHTML = first + (items || []).map(function (it) {
-      return '<option value="' + ShopUI.esc(it[valueKey]) + '">' + ShopUI.esc(it.name) + '</option>';
+      return '<option value="' + root.ShopUI.esc(it[valueKey]) + '">' + root.ShopUI.esc(it.name) + '</option>';
     }).join('');
   }
 
@@ -94,13 +166,13 @@
     var cats = $('#shop-categories');
     if (cats) {
       cats.innerHTML = state.facets.categories.length
-        ? state.facets.categories.map(function (c) { return ShopUI.categoryCard(c); }).join('')
+        ? state.facets.categories.map(function (c) { return root.ShopUI.categoryCard(c); }).join('')
         : '<div class="shop-empty">دسته‌بندی‌ای ثبت نشده است.</div>';
     }
     var brands = $('#shop-brands');
     if (brands) {
       brands.innerHTML = state.facets.brands.length
-        ? state.facets.brands.map(function (b) { return ShopUI.brandChip(b); }).join('')
+        ? state.facets.brands.map(function (b) { return root.ShopUI.brandChip(b); }).join('')
         : '<div class="shop-empty">برندی ثبت نشده است.</div>';
     }
     syncControls();
@@ -117,20 +189,48 @@
       root.history.replaceState(null, '', '/shop');
       state.page = 1; syncControls(); load();
     });
-    var prev = $('#shop-prev'); if (prev) prev.addEventListener('click', function () { if (state.page > 1) { state.page--; applyFromControls(false); } });
-    var next = $('#shop-next'); if (next) next.addEventListener('click', function () { state.page++; applyFromControls(false); });
+    var prev = $('#shop-prev'); if (prev) prev.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (state.page > 1) { state.page--; applyFromControls(false); }
+    });
+    var next = $('#shop-next'); if (next) next.addEventListener('click', function (e) {
+      e.preventDefault();
+      var links = pagerLinks(queryObject(new URL(root.location.href).searchParams), state.page, state.total);
+      if (links.next) { state.page++; applyFromControls(false); }
+    });
   }
 
   function boot() {
-    state.page = Math.max(1, Number(new URL(root.location.href).searchParams.get('page')) || 1);
+    var u = new URL(root.location.href);
+    state.page = Math.max(1, Number(u.searchParams.get('page')) || 1);
+    var ssr = readSsrData();
+    if (ssr && ssr.route === 'shop' && ssr.data) {
+      renderFacets(ssr.data.facets || { categories: [], brands: [] });
+      state.page = Math.max(1, Number(ssr.data.page) || state.page);
+      render(ssr.data.result || { total: 0, items: [] });
+      syncControls();
+      wire();
+      return;
+    }
     wire();
-    ShopDB.home().then(renderFacets).catch(function (e) {
+    root.ShopDB.home().then(renderFacets).catch(function (e) {
       console.error(e);
       renderFacets({ categories: [], brands: [] });
     });
     syncControls();
     load();
   }
+
+  root.ShopCatalog = {
+    PAGE_SIZE: PAGE_SIZE,
+    queryObject: queryObject,
+    shopUrl: shopUrl,
+    pagerLinks: pagerLinks,
+    countText: countText,
+    selectOptionsHtml: selectOptionsHtml,
+    setPagerLink: setPagerLink,
+    readSsrData: readSsrData
+  };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
   else boot();
