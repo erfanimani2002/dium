@@ -23,7 +23,8 @@
 
   function brandsMarkup(list) {
     if (!list || !list.length) return notFoundHtml('برندی ثبت نشده است.');
-    return '<header class="shop-page-head shop-page-head--catalog"><div>' +
+    return root.ShopUI.breadcrumb([{ name: 'خانه', href: '/' }, { name: 'برندها' }]) +
+      '<header class="shop-page-head shop-page-head--catalog"><div>' +
       '<span class="shop-eyebrow">DIUM · COSMETICS</span><h1>برندها</h1></div></header>' +
       '<div class="shop-brand-grid">' + list.map(function (b) {
       var photo = root.ShopUI.logoIsPhoto(b.logo);
@@ -42,7 +43,8 @@
   }
 
   function brandMarkup(b) {
-    return '<header class="shop-page-head">' +
+    return root.ShopUI.breadcrumb([{ name: 'خانه', href: '/' }, { name: 'برندها', href: '/brands' }, { name: b.name }]) +
+      '<header class="shop-page-head">' +
       (b.logo ? '<img class="shop-page-head__logo" src="' + esc(root.ShopDB.mediaUrl(b.logo)) + '" alt="' + esc(b.name) + '" width="96" height="96">' : '') +
       '<div><h1>' + esc(b.name) + '</h1>' + (b.description ? '<p>' + esc(b.description) + '</p>' : '') + '</div>' +
       '</header><div class="shop-grid" id="brand-grid">' +
@@ -51,7 +53,8 @@
 
   function categoryMarkup(c) {
     var categoryImg = root.ShopUI.categoryImage(c);
-    return '<header class="shop-page-head">' +
+    return root.ShopUI.breadcrumb([{ name: 'خانه', href: '/' }, { name: 'فروشگاه', href: '/shop' }, { name: c.name }]) +
+      '<header class="shop-page-head">' +
       (categoryImg ? '<img class="shop-page-head__logo" src="' + esc(categoryImg) + '" alt="' + esc(c.name) + '" width="96" height="96">' : '') +
       '<div><h1>' + esc(c.name) + '</h1>' + (c.seo_description ? '<p>' + esc(c.seo_description) + '</p>' : '') + '</div>' +
       '</header><div class="shop-grid" id="category-grid">' +

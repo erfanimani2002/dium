@@ -510,6 +510,19 @@
     skin_type: 'نوع پوست', usage: 'کاربرد', ingredients: 'ترکیبات',
     how_to_use: 'روش استفاده', warnings: 'هشدارها', authenticity: 'اصالت کالا'
   };
+  function breadcrumb(items) {
+    var list = items || [];
+    return '<nav class="shop-breadcrumb" aria-label="مسیر صفحه">' +
+      list.map(function (it, i) {
+        var sep = i > 0 ? icon('chevron-start', { rtl: false }) : '';
+        var label = i === list.length - 1
+          ? '<span aria-current="page">' + esc(it.name) + '</span>'
+          : '<a href="' + esc(it.href) + '">' + esc(it.name) + '</a>';
+        return sep + label;
+      }).join('') +
+    '</nav>';
+  }
+
   function details(details) {
     if (!details) return '';
     var rows = Object.keys(DETAIL_LABELS).filter(function (k) { return details[k]; }).map(function (k) {
@@ -705,7 +718,7 @@
     categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip, logoIsPhoto: logoIsPhoto,
     gallery: gallery, galleryMarkup: galleryMarkup, variants: variants, variantsMarkup: variantsMarkup, variantLabel: variantLabel,
     variantOptions: variantOptions, openVariantPicker: openVariantPicker,
-    closeVariantPicker: closeVariantPicker, details: details, toast: toast, share: share,
+    closeVariantPicker: closeVariantPicker, breadcrumb: breadcrumb, details: details, toast: toast, share: share,
     setMeta: setMeta, jsonLd: jsonLd, isSsr: isSsr
   };
 })(window, document);

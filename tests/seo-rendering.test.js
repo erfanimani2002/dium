@@ -385,8 +385,10 @@ function headOf(html) {
   });
   res = await render('product', 'product-test');
   eq('no-category product breadcrumb has 3 items', ldScripts(res.body)['ld-breadcrumb'].itemListElement.length, 3);
-  eq('no-category product makes no similar search call', calls.filter(function (c) { return c.name === 'storefront_search'; }).length, 0);
-  ok('no-category product shows no-similar empty state', res.body.indexOf('shop-empty__title') >= 0);
+  var brandSearch = calls.filter(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior-brand'; });
+  ok('no-category product falls back to brand search for related products', brandSearch.length === 1);
+  ok('no-category product still renders server-side related product links', res.body.indexOf('href="/product/product-similar"') >= 0);
+  ok('product PDP brand link points to brand page', res.body.indexOf('class="shop-pdp__brand" href="/brand/dior-brand"') >= 0);
 
   /* product unknown + bare product */
   rpcImpl = defaultRpc();

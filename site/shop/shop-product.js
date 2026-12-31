@@ -80,6 +80,16 @@
     return data;
   }
 
+  function findBrandSlug(name, list) {
+    var target = String(name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!target || !Array.isArray(list)) return '';
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (b && b.slug && String(b.name || '').replace(/\s+/g, ' ').trim().toLowerCase() === target) return String(b.slug);
+    }
+    return '';
+  }
+
   /* Shared price block: used by the server-rendered PDP markup, the client
      render (paintPrice) and variant selection so HTML never diverges. */
   function priceMarkup(p, price, avail) {
@@ -108,17 +118,16 @@
       ? root.ShopUI.variantsMarkup(p, 'pdp-variants')
       : { hidden: !(p.variants || []).length, html: '' };
     var avail = isAvailable(p);
-    return '<nav class="shop-breadcrumb" aria-label="مسیر صفحه">' +
-        '<a href="/">خانه</a>' + root.ShopIcons.svg('chevron-start', { rtl: false }) +
-        '<a href="/shop">فروشگاه</a>' +
-        (cat0 ? root.ShopIcons.svg('chevron-start', { rtl: false }) + '<a href="/category/' + encodeURIComponent(cat0.slug) + '">' + esc(cat0.name) + '</a>' : '') +
-        root.ShopIcons.svg('chevron-start', { rtl: false }) + '<span aria-current="page">' + esc(p.name) + '</span>' +
-      '</nav>' +
+    var crumbs = [{ name: 'خانه', href: '/' }, { name: 'فروشگاه', href: '/shop' }];
+    if (cat0) crumbs.push({ name: cat0.name, href: '/category/' + encodeURIComponent(cat0.slug) });
+    crumbs.push({ name: p.name });
+    var brandHref = opts.brandSlug ? '/brand/' + encodeURIComponent(opts.brandSlug) : '/brands';
+    return root.ShopUI.breadcrumb(crumbs) +
       '<div class="shop-pdp">' +
         '<div class="shop-pdp__gallery" id="pdp-gallery">' + root.ShopUI.galleryMarkup(p) + '</div>' +
         '<div class="shop-pdp__info">' +
           '<div class="shop-pdp__buybox">' +
-            '<a class="shop-pdp__brand" href="/brands">' + esc(p.brand || '') + '</a>' +
+            '<a class="shop-pdp__brand" href="' + esc(brandHref) + '">' + esc(p.brand || '') + '</a>' +
             '<h1 class="shop-pdp__title">' + esc(p.name) + '</h1>' +
             '<div class="shop-pdp__price shop-price" id="pdp-price" aria-live="polite">' + priceMarkup(p, Number(p.price) || 0, avail) + '</div>' +
             (p.short_description ? '<p class="shop-pdp__short">' + esc(p.short_description) + '</p>' : '') +
@@ -288,6 +297,21 @@
       url: url,
       brandUrl: brandSlug ? origin + '/brand/' + encodeURIComponent(brandSlug) : ''
     }));
+
+    /* Client fallback (non-SSR shell): resolve the brand slug after paint so
+       the brand chip still points at /brand/:slug when the list is available. */
+    if (!brandSlug && p.brand && !root.ShopUI.isSsr() && root.ShopDB && typeof root.ShopDB.brands === 'function') {
+      root.ShopDB.brands().then(function (list) {
+        var slug = findBrandSlug(p.brand, list);
+        if (!slug) return;
+        var link = host.querySelector ? host.querySelector('.shop-pdp__brand') : null;
+        if (link) link.setAttribute('href', '/brand/' + encodeURIComponent(slug));
+        root.ShopUI.jsonLd('ld-product', productSchema(p, {
+          url: url,
+          brandUrl: origin + '/brand/' + encodeURIComponent(slug)
+        }));
+      }).catch(function () {});
+    }
   }
 
   function boot() {
@@ -322,6 +346,7 @@
     priceMarkup: priceMarkup,
     productImages: productImages,
     productSchema: productSchema,
+    findBrandSlug: findBrandSlug,
     render: render,
     notFound: notFound,
     readSsrData: readSsrData

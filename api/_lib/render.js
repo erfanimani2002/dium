@@ -418,7 +418,11 @@ async function renderShop(ctx, searchParams) {
     robots: isVariant ? 'noindex, follow' : '',
     ogType: 'website',
     image: DEFAULT_OG_IMAGE,
-    imageAlt: DEFAULT_OG_IMAGE_ALT
+    imageAlt: DEFAULT_OG_IMAGE_ALT,
+    jsonLd: [{
+      id: 'ld-breadcrumb',
+      data: breadcrumbJsonLd([{ name: 'خانه', path: '/' }, { name: 'فروشگاه', path: '/shop' }])
+    }]
   };
   html = finishPage(html, 'shop', head, {
     route: 'shop',
@@ -441,20 +445,11 @@ async function renderProduct(ctx, slug) {
 
   var ui = ctx.legacy;
   var cat0 = (p.categories || [])[0];
-  var similar = [];
-  if (cat0 && cat0.slug) {
-    try {
-      var r = await ctx.api.search({ p_category: cat0.slug, p_limit: 8 });
-      var items = (r && Array.isArray(r.items)) ? r.items : [];
-      similar = items.filter(function (x) { return x && x.id !== p.id; }).slice(0, 4);
-    } catch (e) {
-      similar = [];
-    }
-  }
+  var brandSlug = findBrandSlug(p.brand, brands);
+  var similar = await loadRelated(ctx, p, cat0 && cat0.slug, brandSlug);
 
   var canonical = SITE_ORIGIN + '/product/' + encodeURIComponent(p.slug || slug);
   var images = ui.ShopProduct.productImages(p);
-  var brandSlug = findBrandSlug(p.brand, brands);
   var brandUrl = brandSlug ? SITE_ORIGIN + '/brand/' + encodeURIComponent(brandSlug) : '';
   var description = cleanText(p.seo_description || p.short_description || p.description || '');
   var crumbs = [{ name: 'خانه', path: '/' }, { name: 'فروشگاه', path: '/shop' }];
@@ -462,7 +457,7 @@ async function renderProduct(ctx, slug) {
   crumbs.push({ name: p.name, path: '/product/' + encodeURIComponent(p.slug || slug) });
 
   var html = readShell('product.html');
-  html = replaceInnerById(html, 'product-root', ui.ShopProduct.markup(p, { similar: similar }));
+  html = replaceInnerById(html, 'product-root', ui.ShopProduct.markup(p, { similar: similar, brandSlug: brandSlug }));
   var head = {
     title: cleanText(p.seo_title) || (cleanText(p.name) + ' | ' + SITE_NAME),
     description: description,
@@ -483,6 +478,32 @@ async function renderProduct(ctx, slug) {
   return indexable(html);
 }
 
+/* Related products: category first, then brand, then newest as a fallback so
+   a PDP with no category (e.g. product-mxq9tr9r) still exposes real internal
+   product links from server-rendered HTML. */
+async function loadRelated(ctx, p, catSlug, brandSlug) {
+  var items = [];
+  function add(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (x) {
+      if (!x || !x.id || x.id === p.id) return;
+      if (items.some(function (y) { return y.id === x.id; })) return;
+      items.push(x);
+    });
+  }
+  var requests = [];
+  if (catSlug) requests.push(ctx.api.search({ p_category: catSlug, p_limit: 8 }).catch(function () { return null; }));
+  if (brandSlug) requests.push(ctx.api.search({ p_brand: brandSlug, p_limit: 8 }).catch(function () { return null; }));
+  if (requests.length) {
+    var results = await Promise.all(requests);
+    results.forEach(function (r) { add(r && r.items); });
+  }
+  if (!items.length) {
+    try { add(((await ctx.api.search({ p_limit: 8 })) || {}).items); } catch (e) { /* keep empty */ }
+  }
+  return items.slice(0, 4);
+}
+
 async function renderCategory(ctx, slug) {
   if (!slug) return notFoundResponse('دسته پیدا نشد.');
   var c = await ctx.api.category(slug);
@@ -501,7 +522,15 @@ async function renderCategory(ctx, slug) {
     robots: emptyCategory ? 'noindex, follow' : '',
     ogType: 'website',
     image: image || '',
-    imageAlt: cleanText(c.name)
+    imageAlt: cleanText(c.name),
+    jsonLd: [{
+      id: 'ld-breadcrumb',
+      data: breadcrumbJsonLd([
+        { name: 'خانه', path: '/' },
+        { name: 'فروشگاه', path: '/shop' },
+        { name: c.name, path: '/category/' + encodeURIComponent(c.slug || slug) }
+      ])
+    }]
   };
   html = finishPage(html, 'category', head, { route: 'category', data: { category: c } });
   return emptyCategory ? noindexCacheable(html) : indexable(html);
@@ -522,7 +551,15 @@ async function renderBrand(ctx, slug) {
     canonical: canonical,
     ogType: 'website',
     image: image || '',
-    imageAlt: cleanText(b.name)
+    imageAlt: cleanText(b.name),
+    jsonLd: [{
+      id: 'ld-breadcrumb',
+      data: breadcrumbJsonLd([
+        { name: 'خانه', path: '/' },
+        { name: 'برندها', path: '/brands' },
+        { name: b.name, path: '/brand/' + encodeURIComponent(b.slug || slug) }
+      ])
+    }]
   };
   html = finishPage(html, 'brand', head, { route: 'brand', data: { brand: b } });
   return indexable(html);
@@ -540,7 +577,11 @@ async function renderBrands(ctx) {
     canonical: '/brands',
     ogType: 'website',
     image: DEFAULT_OG_IMAGE,
-    imageAlt: DEFAULT_OG_IMAGE_ALT
+    imageAlt: DEFAULT_OG_IMAGE_ALT,
+    jsonLd: [{
+      id: 'ld-breadcrumb',
+      data: breadcrumbJsonLd([{ name: 'خانه', path: '/' }, { name: 'برندها', path: '/brands' }])
+    }]
   };
   html = finishPage(html, 'brands', head, { route: 'brands', data: { brands: list } });
   return indexable(html);
