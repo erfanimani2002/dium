@@ -8,8 +8,7 @@
   regenerated storefront footers and the storefront trust test.
 - **Supabase**: `APP_URL` (and legacy lowercase `app_url`) secret set to
   `https://diumgirl.ir`; `notify`, `test-notify` and `storefront-sitemap` redeployed.
-- **Storefront fixes**: SW cache `dium-v41`; brand card `contain` logo padding restored
-  to the documented 12 % (test suite now expects the current cache version).
+- **Storefront/QA**: SW cache bumped to `dium-v41`; stale cache assertions updated.
 
 ## storefront bug-fix batch (unreleased) / 2026-12-22
 

@@ -1542,7 +1542,7 @@
   .shop-brand-card__logo {
     inline-size: 100%;
     block-size: 100%;
-    padding: 12%;
+    padding: 0;
     object-fit: contain;
     display: block;
     transition: transform var(--dur-slow) var(--ease);

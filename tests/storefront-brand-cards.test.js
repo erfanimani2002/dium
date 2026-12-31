@@ -71,8 +71,8 @@ ok('brands page: cards use media/body/name/desc structure (no loose 88px img)',
 
 ok('css: brand media is an edge-to-edge square with the soft stage gradient',
   /\.shop-brand-chip__media,\s*\.shop-brand-card__media\s*\{[^}]*display:\s*grid;[^}]*inline-size:\s*100%;[^}]*aspect-ratio:\s*1 \/ 1;[^}]*linear-gradient\(155deg,\s*var\(--shop-surface-inset\),\s*var\(--surface\)\)/.test(cssFlat));
-ok('css: logos are contain with 12% padding; cover modifier drops padding',
-  /\.shop-brand-chip__logo,\s*\.shop-brand-card__logo\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;[^}]*padding:\s*12%;[^}]*object-fit:\s*contain/.test(cssFlat) &&
+ok('css: logos fill the media area with padding 0 (contain/cover modes)',
+  /\.shop-brand-chip__logo,\s*\.shop-brand-card__logo\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;[^}]*padding:\s*0;[^}]*object-fit:\s*contain/.test(cssFlat) &&
   /\.shop-brand-chip__logo--cover,\s*\.shop-brand-card__logo--cover\s*\{[^}]*padding:\s*0;[^}]*object-fit:\s*cover/.test(cssFlat));
 ok('css: initial-letter mark fills the media area (100% x 100%, not a 64px circle)',
   /\.shop-brand-chip__mark,\s*\.shop-brand-card__mark\s*\{[^}]*inline-size:\s*100%;[^}]*block-size:\s*100%;[^}]*font-weight:\s*800;[^}]*font-size:\s*40px/.test(cssFlat) &&
