@@ -21,6 +21,7 @@ const { loadLegacy } = require('./legacy');
 const {
   SITE_ORIGIN,
   SITE_NAME,
+  SITE_BUSINESS_NAME,
   DEFAULT_TITLE,
   DEFAULT_DESCRIPTION,
   DEFAULT_OG_IMAGE,
@@ -131,12 +132,53 @@ function websiteJsonLd() {
     '@type': 'WebSite',
     name: SITE_NAME,
     url: SITE_ORIGIN + '/',
+    publisher: { '@id': SITE_ORIGIN + '/#localbusiness' },
     potentialAction: {
       '@type': 'SearchAction',
       target: SITE_ORIGIN + '/shop?q={search_term_string}',
       'query-input': 'required name=search_term_string'
     }
   };
+}
+
+/* LocalBusiness built only from ShopConfig facts (same facts as the static
+   JSON-LD on /contact and the visible footer/contact page). */
+function businessJsonLd(cfg) {
+  cfg = cfg || {};
+  var phones = Array.isArray(cfg.phones) ? cfg.phones : [];
+  var phone = phones.filter(function (p) { return p && p.key === 'landline'; })[0] || phones[0] || {};
+  var data = {
+    '@context': 'https://schema.org',
+    '@type': 'LocalBusiness',
+    '@id': SITE_ORIGIN + '/#localbusiness',
+    name: cfg.businessName || SITE_BUSINESS_NAME,
+    url: SITE_ORIGIN + '/'
+  };
+  if (phone.tel) data.telephone = phone.tel;
+  data.address = {
+    '@type': 'PostalAddress',
+    streetAddress: cfg.address || '',
+    postalCode: cfg.postalCodeLatin || cfg.postalCode || '',
+    addressCountry: 'IR'
+  };
+  data.openingHoursSpecification = [{
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'],
+    opens: '09:00',
+    closes: '19:00'
+  }];
+  if (cfg.instagramUrl) data.sameAs = [cfg.instagramUrl];
+  return data;
+}
+
+function findBrandSlug(brandName, brands) {
+  var target = cleanText(brandName).toLowerCase();
+  if (!target || !Array.isArray(brands)) return '';
+  for (var i = 0; i < brands.length; i++) {
+    var b = brands[i];
+    if (b && cleanText(b.name).toLowerCase() === target && b.slug) return String(b.slug);
+  }
+  return '';
 }
 
 function breadcrumbJsonLd(items) {
@@ -154,19 +196,9 @@ function breadcrumbJsonLd(items) {
   };
 }
 
-function productImageUrls(p, ShopDB) {
-  var imgs = Array.isArray(p.images) ? p.images.filter(function (img) {
-    return img && img.kind !== 'video' && img.path;
-  }) : [];
-  if (imgs.length) {
-    return imgs.map(function (img) {
-      return img.primary ? ShopDB.photoUrl(img.path) : ShopDB.mediaUrl(img.path);
-    });
-  }
-  return p.image ? [ShopDB.photoUrl(p.image)] : [];
-}
-
-/* Product + Offer JSON-LD.
+/* Product + Offer JSON-LD is built by the shared ShopProduct.productSchema
+   helper (site/shop/shop-product.js) so the server output and the client
+   fallback render cannot drift. Rules implemented there:
    - Prices are stored in integer toman; schema.org IRR is rial, so price is
      toman × 10 (approved owner rule; see docs/seo-audit.md).
    - Availability is boolean-only from the same public rule the buy box uses
@@ -176,32 +208,9 @@ function productImageUrls(p, ShopDB) {
      the product-level price. A single Offer stays truthful to the visible
      default and avoids inventing per-variant URLs/SKUs or exposing stock.
    - Images include every real gallery image; missing images are omitted
-     rather than fabricated. */
-function productJsonLd(p, canonical, ShopDB) {
-  var images = productImageUrls(p, ShopDB);
-  var toman = Number(p.price);
-  if (!isFinite(toman) || toman < 0) toman = 0;
-  var priceRial = Math.round(toman * 10);
-  var available = p.available !== false && p.in_stock !== false;
-  var description = cleanText(p.description || p.seo_description || '');
-  var data = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: cleanText(p.name),
-    url: canonical,
-    offers: {
-      '@type': 'Offer',
-      url: canonical,
-      priceCurrency: 'IRR',
-      price: priceRial,
-      availability: available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
-    }
-  };
-  if (images.length) data.image = images;
-  if (description) data.description = description;
-  if (p.brand) data.brand = { '@type': 'Brand', name: cleanText(p.brand) };
-  return data;
-}
+     rather than fabricated.
+   - The brand URL is added only when the real brand slug matches the public
+     storefront_brands list. */
 
 function finishPage(shellHtml, route, head, ssrData) {
   var html = injectHead(shellHtml, buildHead(head));
@@ -271,7 +280,10 @@ async function renderHome(ctx) {
     ogType: 'website',
     image: DEFAULT_OG_IMAGE,
     imageAlt: DEFAULT_OG_IMAGE_ALT,
-    jsonLd: [{ id: 'ld-site', data: websiteJsonLd() }]
+    jsonLd: [
+      { id: 'ld-site', data: websiteJsonLd() },
+      { id: 'ld-org', data: businessJsonLd(ui.ShopConfig) }
+    ]
   };
   html = finishPage(html, 'home', head, { route: 'home', data: { home: home } });
   return indexable(html);
@@ -404,10 +416,12 @@ async function renderProduct(ctx, slug) {
   if (!slug) return notFoundResponse('محصول پیدا نشد یا دیگر در فروشگاه نیست.');
   var fetched = await Promise.all([
     ctx.api.product(slug),
-    ctx.api.settings().catch(function () { return {}; })
+    ctx.api.settings().catch(function () { return {}; }),
+    ctx.api.brands().catch(function () { return []; })
   ]);
   var p = fetched[0];
   var settings = fetched[1] && typeof fetched[1] === 'object' ? fetched[1] : {};
+  var brands = Array.isArray(fetched[2]) ? fetched[2] : [];
   if (!p) return notFoundResponse('محصول پیدا نشد یا دیگر در فروشگاه نیست.');
 
   var ui = ctx.legacy;
@@ -424,7 +438,9 @@ async function renderProduct(ctx, slug) {
   }
 
   var canonical = SITE_ORIGIN + '/product/' + encodeURIComponent(p.slug || slug);
-  var images = productImageUrls(p, ui.ShopDB);
+  var images = ui.ShopProduct.productImages(p);
+  var brandSlug = findBrandSlug(p.brand, brands);
+  var brandUrl = brandSlug ? SITE_ORIGIN + '/brand/' + encodeURIComponent(brandSlug) : '';
   var description = cleanText(p.seo_description || p.short_description || p.description || '');
   var crumbs = [{ name: 'خانه', path: '/' }, { name: 'فروشگاه', path: '/shop' }];
   if (cat0) crumbs.push({ name: cat0.name, path: '/category/' + encodeURIComponent(cat0.slug) });
@@ -440,13 +456,13 @@ async function renderProduct(ctx, slug) {
     image: images[0] || '',
     imageAlt: cleanText(p.name),
     jsonLd: [
-      { id: 'ld-product', data: productJsonLd(p, canonical, ui.ShopDB) },
+      { id: 'ld-product', data: ui.ShopProduct.productSchema(p, { url: canonical, brandUrl: brandUrl }) },
       { id: 'ld-breadcrumb', data: breadcrumbJsonLd(crumbs) }
     ]
   };
   html = finishPage(html, 'product', head, {
     route: 'product',
-    data: { product: p, settings: settings, similar: similar }
+    data: { product: p, settings: settings, similar: similar, brandSlug: brandSlug }
   });
   return indexable(html);
 }
@@ -578,8 +594,8 @@ module.exports = {
   renderRoute,
   renderFromRequest,
   // exported for tests / diagnostics
-  productJsonLd,
   breadcrumbJsonLd,
   websiteJsonLd,
+  businessJsonLd,
   decodeSlug
 };

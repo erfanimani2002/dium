@@ -58,10 +58,12 @@
       root.ShopUI.gridHtml(c.products) + '</div>';
   }
 
+  function siteOrigin() { return (root.ShopUI && root.ShopUI.origin) || 'https://diumgirl.ir'; }
+
   function renderBrands(host, list) {
     if (!list || !list.length) { notFound(host, 'برندی ثبت نشده است.'); return; }
     host.innerHTML = brandsMarkup(list);
-    root.ShopUI.setMeta({ title: 'برندها | دیوم', canonical: root.location.origin + '/brands' });
+    root.ShopUI.setMeta({ title: 'برندها | دیوم', canonical: siteOrigin() + '/brands' });
   }
 
   function renderBrand(host, b) {
@@ -70,7 +72,7 @@
     root.ShopUI.setMeta({
       title: b.name + ' | دیوم',
       description: b.description || undefined,
-      canonical: root.location.origin + '/brand/' + encodeURIComponent(b.slug || ''),
+      canonical: siteOrigin() + '/brand/' + encodeURIComponent(b.slug || ''),
       image: b.logo ? root.ShopDB.mediaUrl(b.logo) : undefined
     });
   }
@@ -82,7 +84,7 @@
     root.ShopUI.setMeta({
       title: (c.seo_title || c.name) + ' | دیوم',
       description: c.seo_description || undefined,
-      canonical: root.location.origin + '/category/' + encodeURIComponent(c.slug || ''),
+      canonical: siteOrigin() + '/category/' + encodeURIComponent(c.slug || ''),
       image: categoryImg || undefined
     });
   }

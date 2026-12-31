@@ -30,6 +30,56 @@
     try { return JSON.parse(el.textContent); } catch (e) { return null; }
   }
 
+  /* Every real product gallery image (videos skipped). Falls back to the
+     legacy single product.image field; never invents a placeholder image. */
+  function productImages(p) {
+    var list = Array.isArray(p && p.images) ? p.images.filter(function (img) {
+      return img && img.kind !== 'video' && img.path;
+    }) : [];
+    if (list.length) {
+      return list.map(function (img) {
+        return img.primary ? root.ShopDB.photoUrl(img.path) : root.ShopDB.mediaUrl(img.path);
+      });
+    }
+    return p && p.image ? [root.ShopDB.photoUrl(p.image)] : [];
+  }
+
+  /* Product + Offer JSON-LD shared by the Vercel renderer and the client
+     fallback render. Prices are stored in integer toman; schema.org IRR is
+     rial, so price is toman × 10. Availability is boolean-only from the same
+     public rule as the buy box (`available !== false && in_stock !== false`).
+     No ratings/reviews/priceValidUntil; variants use one Offer at the visible
+     default product price (see docs/seo-audit.md). Missing images omitted. */
+  function productSchema(p, opts) {
+    opts = opts || {};
+    var canonical = opts.url || '';
+    var images = productImages(p);
+    var toman = Number(p && p.price);
+    if (!isFinite(toman) || toman < 0) toman = 0;
+    var available = isAvailable(p);
+    var description = String((p && (p.description || p.seo_description)) || '').replace(/\s+/g, ' ').trim();
+    var data = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: String((p && p.name) || '').replace(/\s+/g, ' ').trim(),
+      url: canonical,
+      offers: {
+        '@type': 'Offer',
+        url: canonical,
+        priceCurrency: 'IRR',
+        price: Math.round(toman * 10),
+        availability: available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+      }
+    };
+    if (images.length) data.image = images;
+    if (description) data.description = description;
+    if (p && p.brand) {
+      data.brand = { '@type': 'Brand', name: String(p.brand).replace(/\s+/g, ' ').trim() };
+      if (opts.brandUrl) data.brand.url = opts.brandUrl;
+    }
+    return data;
+  }
+
   /* Shared price block: used by the server-rendered PDP markup, the client
      render (paintPrice) and variant selection so HTML never diverges. */
   function priceMarkup(p, price, avail) {
@@ -222,30 +272,21 @@
       }
     }
 
-    var url = root.location.origin + '/product/' + encodeURIComponent(p.slug || '');
-    var fullName = p.brand ? (p.name + ' ' + p.brand) : p.name;
+    var origin = root.ShopUI.origin || 'https://diumgirl.ir';
+    var url = origin + '/product/' + encodeURIComponent(p.slug || '');
+    var images = productImages(p);
+    var brandSlug = opts.brandSlug || '';
     root.ShopUI.setMeta({
       title: p.seo_title || (p.name + ' | دیوم'),
-      description: p.seo_description || undefined,
+      description: p.seo_description || p.short_description || p.description || undefined,
       canonical: url,
       type: 'product',
-      image: p.image ? root.ShopDB.photoUrl(p.image) : undefined
+      image: images[0] || undefined
     });
-    root.ShopUI.jsonLd('ld-product', {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: fullName,
-      image: p.image ? [root.ShopDB.photoUrl(p.image)] : undefined,
-      description: p.seo_description || undefined,
-      brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
-      offers: {
-        '@type': 'Offer',
-        url: url,
-        priceCurrency: 'IRT',
-        price: Number(p.price) || 0,
-        availability: p.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
-      }
-    });
+    root.ShopUI.jsonLd('ld-product', productSchema(p, {
+      url: url,
+      brandUrl: brandSlug ? origin + '/brand/' + encodeURIComponent(brandSlug) : ''
+    }));
   }
 
   function boot() {
@@ -255,7 +296,8 @@
     var ssr = readSsrData();
     if (ssr && ssr.route === 'product' && ssr.data && ssr.data.product && ssr.data.product.slug === slug) {
       render(host, ssr.data.product, ssr.data.settings || {}, {
-        similar: Array.isArray(ssr.data.similar) ? ssr.data.similar : []
+        similar: Array.isArray(ssr.data.similar) ? ssr.data.similar : [],
+        brandSlug: ssr.data.brandSlug || ''
       });
       return;
     }
@@ -276,6 +318,8 @@
   root.ShopProduct = {
     markup: pdpMarkup,
     priceMarkup: priceMarkup,
+    productImages: productImages,
+    productSchema: productSchema,
     render: render,
     notFound: notFound,
     readSsrData: readSsrData

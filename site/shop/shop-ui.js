@@ -549,7 +549,7 @@
   function setMeta(opts) {
     if (isSsr()) return;
     opts = opts || {};
-    var canonical = opts.canonical || (root.location.origin + root.location.pathname);
+    var canonical = opts.canonical || (SITE_ORIGIN + root.location.pathname);
     if (opts.title) doc.title = opts.title;
     setName('description', opts.description);
     setProp('og:title', opts.title);
@@ -682,7 +682,10 @@
   }
   if (doc && doc.addEventListener) wireCardAdd();
 
+  var SITE_ORIGIN = 'https://diumgirl.ir';
+
   root.ShopUI = {
+    origin: SITE_ORIGIN,
     esc: esc, price: price, fa: fa, discountPct: discountPct,
     card: card, grid: grid, gridHtml: gridHtml, empty: empty, error: error, skeleton: skeleton,
     categoryImage: categoryImage, categoryCard: categoryCard, brandChip: brandChip, logoIsPhoto: logoIsPhoto,

@@ -439,7 +439,7 @@
     var host = $('#home-root');
     if (!host) return;
 
-    var origin = root.location.origin;
+    var origin = (root.ShopUI && root.ShopUI.origin) || 'https://diumgirl.ir';
     root.ShopUI.setMeta({
       title: 'دیوم | فروشگاه آنلاین لوازم آرایشی',
       description: 'فروشگاه آنلاین دیوم؛ خرید لوازم آرایشی با ارسال پستی و پرداخت کارت‌به‌کارت.',

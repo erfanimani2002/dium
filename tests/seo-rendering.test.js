@@ -206,8 +206,10 @@ function headOf(html) {
   eq('home one h1', count(html, '<h1'), 1);
   ok('home h1 present in raw HTML', html.indexOf('دیوم؛ فروشگاه آنلاین لوازم آرایشی') >= 0);
   var homeLd = ldScripts(html);
-  eq('home has only ld-site JSON-LD', Object.keys(homeLd), ['ld-site']);
+  eq('home JSON-LD set', Object.keys(homeLd).sort(), ['ld-org', 'ld-site']);
   eq('home WebSite JSON-LD', homeLd['ld-site']['@type'], 'WebSite');
+  eq('home LocalBusiness JSON-LD', homeLd['ld-org']['@type'], 'LocalBusiness');
+  eq('home LocalBusiness @id matches WebSite publisher', homeLd['ld-site'].publisher['@id'], homeLd['ld-org']['@id']);
   eq('home SearchAction target', homeLd['ld-site'].potentialAction.target, 'https://diumgirl.ir/shop?q={search_term_string}');
   eq('home ld-site url uses fixed origin', homeLd['ld-site'].url, 'https://diumgirl.ir/');
   ok('home hero slides server-rendered', html.indexOf('shop-hero__slide') >= 0 && !/id="shop-hero"[^>]*is-fallback/.test(html));
@@ -308,7 +310,7 @@ function headOf(html) {
   var ld = pLd['ld-product'];
   eq('product JSON-LD type', ld['@type'], 'Product');
   eq('product JSON-LD name', ld.name, 'کرم تست');
-  eq('product JSON-LD brand', ld.brand, { '@type': 'Brand', name: 'Dior' });
+  eq('product JSON-LD brand with URL', ld.brand, { '@type': 'Brand', name: 'Dior', url: 'https://diumgirl.ir/brand/dior-brand' });
   eq('product JSON-LD currency IRR', ld.offers.priceCurrency, 'IRR');
   eq('product JSON-LD price = toman x 10', ld.offers.price, 22000000);
   eq('product JSON-LD availability InStock', ld.offers.availability, 'https://schema.org/InStock');
