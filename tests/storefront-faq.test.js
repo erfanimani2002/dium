@@ -216,8 +216,8 @@ ok('index: FAQ section has the title, list host and starts hidden for JS to reve
 ok('faq.html: trust-page shell with canonical/OG/title/description/h1/breadcrumb/.shop-prose/#faq-list',
   /<html lang="fa" dir="rtl" data-theme="light">/.test(faqHtml) &&
   /<body class="shop-body" data-shop-page="faq">/.test(faqHtml) &&
-  faqHtml.indexOf('<link rel="canonical" href="https://dium.ir/faq">') >= 0 &&
-  faqHtml.indexOf('<meta property="og:url" content="https://dium.ir/faq">') >= 0 &&
+  faqHtml.indexOf('<link rel="canonical" href="https://diumgirl.ir/faq">') >= 0 &&
+  faqHtml.indexOf('<meta property="og:url" content="https://diumgirl.ir/faq">') >= 0 &&
   /<title>سوالات متداول \| فروشگاه اینترنتی دیوم<\/title>/.test(faqHtml) &&
   /class="shop-breadcrumb"/.test(faqHtml) && (faqHtml.match(/<h1[\s>]/g) || []).length === 1 &&
   /class="shop-prose"/.test(faqHtml) && /id="faq-list"/.test(faqHtml) &&

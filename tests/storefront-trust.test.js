@@ -55,9 +55,9 @@ eq('mobile display', CFG.phones[1].display, '۰۹۹۱۲۳۰۱۵۸۰');
 eq('mobile tel link', CFG.phones[1].tel, '+989912301580');
 eq('days', CFG.days, 'شنبه تا پنجشنبه');
 eq('hours', CFG.hours, '۹ صبح تا ۷ عصر');
-eq('instagram', CFG.instagram, 'dium.co');
-eq('instagram profile', CFG.instagramUrl, 'https://instagram.com/dium.co');
-eq('instagram DM', CFG.instagramDm, 'https://ig.me/m/dium.co');
+eq('instagram', CFG.instagram, 'diumgirl');
+eq('instagram profile', CFG.instagramUrl, 'https://instagram.com/diumgirl');
+eq('instagram DM', CFG.instagramDm, 'https://ig.me/m/diumgirl');
 eq('shipping days', CFG.shippingDays, '۳ تا ۵ روز کاری');
 eq('return days', CFG.returnDays, 7);
 eq('refund days', CFG.refundDays, 3);
@@ -177,11 +177,11 @@ NEW_PAGES.forEach(function (pg) {
   titles[pg.title] = (titles[pg.title] || 0) + 1;
   ok(pg.path + ': description matches', html.indexOf('<meta name="description" content="' + pg.description + '">') >= 0);
   descriptions[pg.description] = (descriptions[pg.description] || 0) + 1;
-  ok(pg.path + ': canonical https://dium.ir' + pg.path, html.indexOf('<link rel="canonical" href="https://dium.ir' + pg.path + '">') >= 0);
+  ok(pg.path + ': canonical https://diumgirl.ir' + pg.path, html.indexOf('<link rel="canonical" href="https://diumgirl.ir' + pg.path + '">') >= 0);
   ok(pg.path + ': OG tags present', ['og:type', 'og:site_name', 'og:locale', 'og:title', 'og:description', 'og:image'].every(function (p) {
     return new RegExp('<meta property="' + p + '" content="[^"]+"').test(html);
   }));
-  ok(pg.path + ': og:url matches canonical', html.indexOf('<meta property="og:url" content="https://dium.ir' + pg.path + '">') >= 0);
+  ok(pg.path + ': og:url matches canonical', html.indexOf('<meta property="og:url" content="https://diumgirl.ir' + pg.path + '">') >= 0);
   ok(pg.path + ': indexable (no noindex)', !/<meta name="robots" content="[^"]*noindex/i.test(html));
   eq(pg.path + ': exactly one h1', (html.match(/<h1[\s>]/g) || []).length, 1);
   ok(pg.path + ': has breadcrumb', /class="shop-breadcrumb"/.test(html) && html.indexOf('aria-current="page"') >= 0);
@@ -313,7 +313,7 @@ Object.keys(footerTargets).forEach(function (href) {
   ok('footer link target exists: ' + href, fs.existsSync(path.join(rootDir, file)));
   var html = read(file);
   var pathOnly = href.split('#')[0];
-  ok('footer link target canonical: ' + href, html.indexOf('<link rel="canonical" href="https://dium.ir' + pathOnly + '">') >= 0);
+  ok('footer link target canonical: ' + href, html.indexOf('<link rel="canonical" href="https://diumgirl.ir' + pathOnly + '">') >= 0);
 });
 NEW_PAGES.forEach(function (pg) {
   var html = read(pg.file);

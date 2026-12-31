@@ -1,3 +1,16 @@
+## production origin + Instagram handle (unreleased) / 2027-01-01 — diumgirl.ir
+
+- **Production origin**: moved canonical URLs, Open Graph/Twitter metadata, JSON-LD,
+  `site/robots.txt` sitemap and documentation from `https://dium.ir` to
+  `https://diumgirl.ir`. Historical entries below keep the legacy origin.
+- **Instagram**: handle changed from `dium.co` to `diumgirl` in `shop-config.js`
+  (profile + DM links), `site/contact.html`, `site/track.js`, `site/track.html`,
+  regenerated storefront footers and the storefront trust test.
+- **Supabase**: `APP_URL` (and legacy lowercase `app_url`) secret set to
+  `https://diumgirl.ir`; `notify`, `test-notify` and `storefront-sitemap` redeployed.
+- **Storefront fixes**: SW cache `dium-v41`; brand card `contain` logo padding restored
+  to the documented 12 % (test suite now expects the current cache version).
+
 ## storefront bug-fix batch (unreleased) / 2026-12-22
 
 Frontend-only storefront fixes (`site/shop/`, `site/shop.html`; no schema, RPC or migration changes):

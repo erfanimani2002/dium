@@ -33,7 +33,7 @@ var swJs = read('site/sw.js');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
 
 /* --------------------------------------------------------- static checks */
-ok('sw: cache bumped to dium-v39', /CACHE = 'dium-v39'/.test(swJs));
+ok('sw: cache bumped to dium-v39', /CACHE = 'dium-v41'/.test(swJs));
 ok('checkout.html: terms helper loads before checkout', /<script src="\/shop\/shop-terms\.js"><\/script>\s*<script src="\/shop\/shop-checkout\.js">/.test(checkoutHtml));
 
 ok('checkout js: dedicated checkout line markup, not cart lines', /class="shop-checkout-lines"/.test(checkoutJs) &&
@@ -853,13 +853,13 @@ function loadTermsModule(fetchImpl, doc) {
 
   var dirty = '<p onclick="evil()">سلام</p><script>alert(1)</script>' +
     '<a href="javascript:alert(2)">بد</a><img src="x" onerror="alert(3)">' +
-    '<iframe src="https://evil.test"></iframe><a href="https://dium.ir/contact">خوب</a>';
+    '<iframe src="https://evil.test"></iframe><a href="https://diumgirl.ir/contact">خوب</a>';
   var clean = T.sanitize(dirty);
   ok('terms sanitize: removes scripts/iframes/event handlers/javascript URLs',
     clean.indexOf('<script') < 0 && clean.indexOf('alert(1)') < 0 && clean.indexOf('<iframe') < 0 &&
     clean.indexOf('onclick') < 0 && clean.indexOf('onerror') < 0 && clean.indexOf('javascript:') < 0);
   ok('terms sanitize: keeps safe markup and https links',
-    clean.indexOf('<p>سلام</p>') >= 0 && clean.indexOf('href="https://dium.ir/contact"') >= 0);
+    clean.indexOf('<p>سلام</p>') >= 0 && clean.indexOf('href="https://diumgirl.ir/contact"') >= 0);
   var linked = T.linksNewTab('<p><a href="/contact">تماس</a> <a href="/x" target="_self">x</a></p>');
   ok('terms linksNewTab: adds target/rel to links without target',
     /<a href="\/contact" target="_blank" rel="noopener noreferrer">تماس<\/a>/.test(linked));

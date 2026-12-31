@@ -9,4 +9,4 @@ Disallow: /wishlist
 Disallow: /checkout
 Disallow: /order
 
-Sitemap: https://dium.ir/sitemap.xml
+Sitemap: https://diumgirl.ir/sitemap.xml
