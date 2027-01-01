@@ -336,3 +336,86 @@ Standing authorisation for approved Stage 2 only: one commit per green sub-stage
 3. **Product structured-data currency & offer policy:** Confirm the public product price unit is **toman** and approve emitting official schema.org `priceCurrency: "IRR"` with `price = toman × 10` (e.g., 2,200,000 تومان → 22,000,000 IRR), rather than non-standard `"IRT"` with the toman number. Also confirm whether to keep availability as boolean InStock/OutOfStock only (never stock numbers) and whether to include return/shipping policy in Offer only if derived from existing `/shipping-returns` facts.
 4. **Category/brand/product content & empty categories:** All 11 categories lack SEO title/description, all 7 brands lack descriptions, 2 categories have zero products (`cat-mxxuq8vr`, `cat-mxqhyu8q`), 2 products lack images (`product-mxq9vf4v`, `product-mxq9tr9r`), and 1 product (`product-mxq9tr9r`) has no category. Will you supply Persian copy/images/category assignment (no invented facts), and do you approve excluding/noindexing zero-product categories from listings/sitemap until they have products?
 5. **`/shop` query URLs & monitoring:** For search/filter/sort/page query URLs, do you approve keeping `/shop` canonical/indexable while making non-canonical query variants non-indexable and adding crawlable pagination anchors as the catalog grows? And confirm monitoring should be owner-managed via Google Search Console / Bing Webmaster Tools only, with **no analytics or tracker code added to the storefront** (privacy page unchanged)?
+
+---
+
+## Stage 2 final report (Stage 2.1 – 2.10)
+
+**Branch:** `seo-ssr` (pushed to `origin/seo-ssr`). **Not merged to `main`**: the Vercel Preview URL could not be discovered/tested from this environment (no `vercel`/`gh` CLI or Vercel/GitHub credentials; GitHub API repo lookup returned 404/private), so the required preview gate remains owner-verified before merge. No DB migrations were applied, no Edge Function was deployed, no Vercel/Supabase/domain settings were changed, and no trackers/analytics were added.
+
+### Sub-stage commits on `seo-ssr`
+
+| Sub-stage | Commit | Scope |
+|---|---|---|
+| 2.1 Rendering & metadata foundation | `6523f48` | Vercel serverless renderer (`api/render.js`, `api/_lib/*`), `vercel.json` `routes` + `functions.includeFiles`, SSR metadata/body/JSON-LD/SSR payload, real 404 page (`site/404.html`), client hydration/shared markup helpers, `/shop` query noindex/canonical + crawlable pagination anchors, tests `tests/seo-rendering.test.js` |
+| 2.3 Indexing control | `38c9c6e` | `robots.txt` (`/api/` disallow, noindex pages stay crawlable), X-Robots-Tag headers for cart/wishlist/checkout/order + order success, local serve-site header emulation, tests `tests/seo-indexing.test.js` |
+| 2.5 JSON-LD set | `6c14324` | Shared `ShopProduct.productSchema` (Product+Offer IRR ×10, boolean availability, all images, description rule, brand URL via `storefront_brands`/`storefront_brands` mapping), WebSite+SearchAction + LocalBusiness from ShopConfig on home, FAQPage only on `/faq`, BreadcrumbList on product/FAQ, contact LocalBusiness `@id` consistency, fixed client canonical origin, tests `tests/seo-structured-data.test.js` |
+| 2.6 Images / CLS / LCP | `3cc5f66` | Contextual alt text for product/category/brand/gallery main images; decorative duplicates stay `alt=""`; new 1200×630 38 KB `/assets/og/dium-og.jpg` replacing 1.06 MB PNG default OG; hero/product LCP preloads; SSR hydration preserves DOM (no image re-fetch/re-render); additive `.shop-prose` stable width; tests `tests/seo-images-performance.test.js` |
+| 2.7 Internal linking | `c8c94cd` | PDP brand chip → `/brand/:slug` (fallback `/brands`), server-rendered related products (category → brand → newest fallback, orphan-safe), visible breadcrumbs + BreadcrumbList on shop/category/brand/brands, home/shop/category/brand/product anchors in raw HTML, orphan product reachability, tests `tests/seo-linking.test.js` |
+| 2.2 Metadata rules + copy proposals | `2cf39ac` | Central `api/_lib/meta.js` title/description/canonical/robots/OG/Twitter rules for all templates, product factual fallback description, no generic description on category/brand when copy absent, H1 rule documented (product H1 = real product name), `docs/seo-copy-proposals.md/.json/.sql` (review only, not applied), tests `tests/seo-metadata.test.js` |
+| 2.4 Sitemap (prepare-only) | `654659c` | Shared `supabase/functions/_shared/sitemap.ts` + tests; empty-category exclusion via visible product categories; conservative on catalog failure; no fabricated `lastmod` (deferred: no reliable `updated_at` in public RPCs); `Content-Type` fix in function + Vercel header fallback; `docs/seo-sitemap-deploy.md` with exact deploy command; **not deployed**; tests `tests/seo-sitemap.test.js` |
+| 2.8 Keyword/content plan | `38ef504` | `docs/seo-keyword-plan.md`: Persian-primary real-catalog clusters, page→intent map, title/meta rules aligned with 2.2, owner copy brief, volume data UNVERIFIED |
+| 2.9 Monitoring/ops | `7a6ac1c` | `docs/seo-monitoring.md`: GSC + BWT setup, old-domain 301 requirement, sitemap deploy gate, raw-vs-rendered commands, no-tracker attestation, rollback checklist |
+| 2.10 Validation & final report | this commit | Meta keywords removed from static shells, final validation evidence, this report, `tests/seo-final.test.js` |
+
+### Validation evidence (local, 2027-01-01)
+
+**Test suites:** all **36** `tests/*.test.js` files pass; `tools/run-tests.mjs`, `tools/sync-shop-footer.mjs --check`, `tools/contrast.mjs`, `tools/function-contract.mjs`, `tools/shop-hooks-check.mjs`, `tools/run-sql-tests.mjs` pass; Deno tests (`sitemap.test.ts`, `format.test.ts`, `receipt-image.test.ts`) **29 passed / 0 failed** (including 6 new sitemap tests).
+
+**Raw HTTP matrix (local `tools/serve-site.mjs` SSR emulation + live public Supabase RPCs) — 29 routes checked:**
+
+| Route | Status | Raw HTML result |
+|---|---|---|
+| `/` | 200 | `data-ssr=home`, canonical `/`, one H1, `ld-site` + `ld-org`, OG `dium-og.jpg` |
+| `/shop` | 200 | `data-ssr=shop`, canonical `/shop`, indexable, `ld-breadcrumb`, initial product/category/brand anchors |
+| `/shop?q=کرم&sort=price_asc` | 200 | `noindex, follow`, canonical `/shop`, cache `s-maxage=60` |
+| `/product/product-mxxuj3u5` | 200 | `data-ssr=product`, canonical fixed, H1 `پنکک`, `ld-product` + `ld-breadcrumb`, PDP brand `/brand/kiko-brand`, related links |
+| `/product/product-mxq9tr9r` (orphan) | 200 | canonical, H1 `آبرسان`, brand `Rhode`, brand link `/brand/rhode-brand`, related fallback links |
+| `/product/product-mxq9vf4v` | 200 | canonical, H1 `رژلب`, legacy main image used, JSON-LD image present |
+| `/product/does-not-exist`, `/product` | 404 | 404 page, `noindex, follow` meta + `X-Robots-Tag`, no canonical, no JSON-LD, cache `no-store` |
+| `/category/cat-mxxupu7e` | 200 | indexable, H1 `برنزر`, breadcrumb + product anchors |
+| `/category/cat-mxxuq8vr`, `/category/cat-mxqhyu8q` | 200 | `noindex, follow`, canonical self, cache `s-maxage=60` (empty categories) |
+| `/category`, `/brand`, unknown category/brand | 404 | real 404 + noindex, no canonical |
+| `/brand/dior-brand`, `/brand/rhode-brand` | 200 | indexable, brand breadcrumb, brand products (incl. orphan on Rhode) |
+| `/brands`, `/faq` | 200 | indexable, breadcrumb; `/faq` has FAQPage + BreadcrumbList only |
+| `/contact`, `/privacy`, `/terms`, `/shipping-returns` | 200 | static trust pages unchanged, optimized OG image, no meta keywords |
+| `/cart`, `/checkout`, `/track`, `/manager` | 200 | `noindex, nofollow` meta + `X-Robots-Tag` header (local emulation) |
+| `/robots.txt`, `/sitemap.xml` local fallback | 200 | rules/sitemap present (local sitemap static route list) |
+
+**Internal link crawl:** 40 unique root-relative hrefs in main content of home/shop/product/category/brand/brands/FAQ; **0 broken/non-200 links**.
+
+**Raw vs rendered / browser (Chrome headless CDP, local SSR + live data):** all checked pages had one H1, expected JSON-LD ids, no console errors, and `data-ssr` present. Interactions verified with SSR hydration preserved: product add-to-cart (toast + localStorage line + header badge `۱`), variant select + add-to-cart (variant_id stored), cart page renders line + enabled `#cart-checkout` button (`ادامه به پرداخت`), shop filter submit updates URL (`?q=...`) and grid (16 → 2 cards, `۲ محصول`), home hero next slide advances (slide 0 → 1 of 4), FAQ `<details>` toggles. During one CDP run a transient Supabase timeout triggered the safe fallback shell (`no-store` + `noindex, follow`, no `data-ssr`, client rehydrated normally) — confirming fallback behavior.
+
+**Core Web Vitals lab before → after (local Chrome headless; field CrUX UNVERIFIED):**
+
+| Page | Before Stage 2 (audit baseline) | After Stage 2 local SSR |
+|---|---|---|
+| Home desktop | LCP 4,336 ms, CLS 0.0009, 1.67 MB transfer | LCP 2,368 ms; CLS 0.0008 |
+| Home mobile | LCP 1,608 ms, 1.52 MB transfer | LCP 1,420 ms; CLS 0 |
+| Shop desktop | LCP 1,808 ms, CLS 0.0544 | CLS 0.0011, LCP 1,480 ms |
+| Shop mobile | — | CLS 0, LCP 980 ms |
+| Product desktop | CLS **0.4423**, LCP 2,708 ms | CLS **0.0015**, LCP 2,036 ms |
+| Product mobile | CLS **0.8661**, LCP 2,248 ms | CLS **0**, LCP 1,284–2,928 ms (network variance; typical ~1.3–1.6 s) |
+| Category desktop | CLS **0.2858**, LCP 1,756 ms | CLS **0.0010**, LCP 1,396 ms |
+| Brand desktop | CLS **0.2857**, LCP 3,048 ms | CLS **0.0010**, LCP 964 ms |
+| Brands desktop | Local CLS ~0.1 (per SEO-12 baseline) | CLS **0.0012**, LCP 1,352 ms |
+| FAQ desktop | CLS **0.1937**, LCP 728 ms | CLS **0.0009**, LCP 420 ms |
+
+**Images / alt / OG:** default OG image upgraded from 1080×1080 1,057,187-byte PNG to 1200×630 38,230-byte JPEG (`/assets/og/dium-og.jpg`), referenced by all 16 storefront shells + SSR default + client fallback; old logo/avatar assets kept. Informative images now carry contextual alt (product cards `name + brand`, category cards `name`, brand chips/cards `brand name`, gallery main `product name + brand` with owner `img.alt` still winning); remaining empty-alt images are decorative duplicates (gallery thumbnails) and hero slides (no alt data — not invented). All images keep width/height attributes. Supabase image transformation endpoint was tested and returned **403** (not enabled), so responsive `srcset` remains deferred/UNVERIFIED (no external CDN/lib added); LCP improved via SSR + head preloads for hero and main product image.
+
+**Sitemap:** live `https://diumgirl.ir/sitemap.xml` still serves the old deployment (`content-type: text/plain`, 42 URLs incl. empty categories, no lastmod). Repo preparation unit-tested for 40 URLs with current catalog (8 static + 9 active categories + 7 brands + 16 products incl. orphan), excludes empty categories, no `lastmod`, `Content-Type: application/xml; charset=utf-8` + `nosniff`; **not deployed**. Deploy command and post-deploy verification are in `docs/seo-sitemap-deploy.md`; content-type stripping cause is UNVERIFIED until deploy (Vercel header fallback added).
+
+**Copy proposals:** `docs/seo-copy-proposals.md/.json/.sql` cover all 11 categories and 7 brands with factual Persian copy based only on live catalog data; status `proposed-not-applied`; SQL is guarded/not in migrations.
+
+**Housekeeping:** removed static `<meta name="keywords">` from all HTML shells (SSR `injectHead` strips keywords too); canonical/OG/Twitter/JSON-LD centralized; `/privacy` unchanged; no trackers/external storefront dependencies (only existing Supabase RPC/storage + self-hosted assets/Vazirmatn).
+
+### Remaining UNVERIFIED / Owner actions
+
+1. **Preview deployment URL & preview validation (blocker for merge):** Preview URL could not be fetched from this environment (no Vercel/GitHub credentials/API access). Owner should open the Vercel Preview deployment for `seo-ssr`, run the raw/rendered checks from `docs/seo-monitoring.md` (raw HTML, JSON-LD, 404s, `/shop` query noindex, checkout/add-to-cart, mobile), then merge `seo-ssr` → `main`. **Merge not performed** pending this preview gate.
+2. **Old-domain 301 (owner dashboard):** add `dium.ir` + `www.dium.ir` 301 redirects to `https://diumgirl.ir` (path + query preserving) in Vercel; verify no 200 alias. Required before GSC/BWT submission. Not changed by Stage 2.
+3. **Sitemap Edge Function deploy (approval-gated):** run `npx supabase functions deploy storefront-sitemap --project-ref vrcgudrfndkikcczuwec` after approval; verify `content-type: application/xml; charset=utf-8` (or `text/xml`), 40 URLs, no empty categories, no `lastmod`, sitemap includes orphan product. Check the Vercel `/sitemap.xml` header fallback on Preview/production.
+4. **GSC + Bing Webmaster Tools (owner-managed):** connect/verify properties, submit `https://diumgirl.ir/sitemap.xml` after (2)+(3), run URL Inspection / Rich Results Test / Schema Markup Validator / Core Web Vitals field reports. External rich-result and field-CWV validation is UNVERIFIED until production + indexing.
+5. **Copy review:** owner edits/approves `docs/seo-copy-proposals.*` and applies via normal workflow (no DB apply by Stage 2); optional brand `seo_title/seo_description` would need a separate approved RPC migration.
+6. **Product data gaps:** `product-mxq9vf4v` and `product-mxq9tr9r` have empty gallery `images` arrays (each retains one legacy main image used by PDP/JSON-LD; no images fabricated); `product-mxq9tr9r` has no category (reachable via brand/home/search/related/sitemap). Owner can supply images/category/copy.
+7. **Preview/production external checks:** Vercel Preview behavior of `routes`/`functions.includeFiles` and `:slug` capture + query preservation for `/shop` is UNVERIFIED until preview runs; all local filesystem tests pass via `serve-site` emulation. If Vercel's route preview behaves differently, fallback documented in `docs/seo-monitoring.md` rollback section.
+8. **Supabase image transformations:** 403/unavailable; responsive `srcset`/hero compression of owner-uploaded Supabase JPGs remains deferred until a verified transformation/asset pipeline is approved (current hero ~280 KB JPEG owner-managed; preload added).

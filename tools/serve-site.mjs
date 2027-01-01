@@ -102,6 +102,17 @@ function notFound(res, method) {
   res.end(method === 'HEAD' ? undefined : body);
 }
 
+/* Unmatched storefront routes mirror Vercel's static 404.html (404 status,
+   noindex meta, no canonical) instead of a bare text response. */
+function notFoundPage(res, method) {
+  const file = path.join(SITE, '404.html');
+  let body;
+  try { body = isFile(file) ? fs.readFileSync(file) : null; } catch { body = null; }
+  if (!body) return notFound(res, method);
+  res.writeHead(404, { ...headersFor('/404'), 'Content-Type': MIME['.html'], 'Content-Length': String(body.length) });
+  res.end(method === 'HEAD' ? undefined : body);
+}
+
 /* vercel.json `routes`: server-rendered storefront routes handled by
    api/render.js before the static shells are considered. */
 const SSR_ROUTES = [
@@ -190,7 +201,7 @@ async function handle(req, res) {
     return serveFile(res, path.join(file, 'index.html'), pathname, req.method);
   }
 
-  return notFound(res, req.method);
+  return notFoundPage(res, req.method);
 }
 
 const server = http.createServer((req, res) => {
