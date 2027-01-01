@@ -74,7 +74,7 @@ Check rendered DOM in Chrome DevTools: `document.documentElement.dataset.ssr`, o
 
 - Fast path: Vercel dashboard → Deployments → promote a previous known-good production deployment (Instant Rollback).
 - Code path: revert the Stage 2 commits on `main` (or revert the specific sub-stage) and push; Vercel rebuilds. Stage 2 commits are one per sub-stage (`git log --oneline` on `seo-ssr`).
-- If only the SSR function misbehaves: remove the `routes` rules and restore the old `rewrites` in `vercel.json` (old: `/product/(.*) → /product`, `/brand/(.*) → /brand`, `/category/(.*) → /category`; static shells exist in `site/`), keep `/sitemap.xml` rewrite. This restores the old static-shell behavior but also restores soft-404/weak-raw-HTML issues — use only temporarily.
+- If only the SSR function misbehaves: remove the SSR `rewrites` to `/api/render?...` and restore only the old `rewrites` in `vercel.json` (old: `/product/(.*) → /product`, `/brand/(.*) → /brand`, `/category/(.*) → /category`; static shells exist in `site/`), keep `/sitemap.xml` rewrite. This restores the old static-shell behavior but also restores soft-404/weak-raw-HTML issues — use only temporarily.
 - Function failure is already safe-by-default: `api/render.js` returns the static shell with `Cache-Control: no-store` and `noindex, follow` (`X-Robots-Tag`) instead of caching a broken/generic page. Confirm recovery by checking `/` raw HTML again for `data-ssr="home"`.
 
 **Sitemap Edge Function rollback (owner approval required):**
@@ -93,7 +93,7 @@ Check rendered DOM in Chrome DevTools: `document.documentElement.dataset.ssr`, o
 
 | Item | Stage 2 status | Owner action needed |
 |---|---|---|
-| SSR renderer (`api/render.js`, routes in `vercel.json`) | Code ready on `seo-ssr`; preview validation required before merge | Review preview URL, merge to `main` after green |
+| SSR renderer (`api/render.js`, rewrites in `vercel.json`) | Code ready on `seo-ssr`; preview validation required before merge | Review preview URL, merge to `main` after green |
 | Old-domain 301 `dium.ir` / `www.dium.ir` → `https://diumgirl.ir` | **Not changed** | Owner adds 301 rules in Vercel dashboard before GSC/BWT submission |
 | Sitemap Edge Function (`storefront-sitemap`) | **Prepared, not deployed** (unit tests pass) | Approve + run deploy command in `docs/seo-sitemap-deploy.md`; verify content-type/URL set |
 | Category/brand copy proposals | **Proposed, not applied** | Owner review/edit/apply via normal workflow |

@@ -88,10 +88,10 @@ function notFoundResponse(message) {
 /* Static shell fallback when Supabase or rendering fails: keep the shell so
    client JS can retry, but never let the generic shell be indexed/cached. */
 function fallbackFor(route) {
-  var name = SHELLS[route];
+  var name = SHELLS[route] || SHELLS.home;
   var html;
   try {
-    html = readShell(name || '404.html');
+    html = readShell(name);
   } catch (e) {
     html = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8">' +
       '<meta name="robots" content="noindex, follow"><title>' + esc(SITE_NAME) + '</title></head>' +
@@ -600,6 +600,7 @@ async function renderFromRequest(url) {
 module.exports = {
   renderRoute,
   renderFromRequest,
+  renderFallback: fallbackFor,
   // exported for tests / diagnostics
   breadcrumbJsonLd,
   websiteJsonLd,

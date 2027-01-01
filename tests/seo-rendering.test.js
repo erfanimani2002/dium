@@ -16,7 +16,8 @@ function eq(label, actual, expected) {
 function ok(label, value) { eq(label, !!value, true); }
 
 var rootDir = path.resolve(__dirname, '..');
-var { renderFromRequest } = require(path.join(rootDir, 'api', 'render.js'));
+var { renderFromRequest, renderFallback } = require(path.join(rootDir, 'api', '_lib', 'render.js'));
+var renderHandler = require(path.join(rootDir, 'api', 'render.js'));
 
 /* ------------------------------------------------------------ RPC mock */
 var calls = [];
@@ -171,22 +172,30 @@ function headOf(html) {
   var vercel = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
   ok('vercel functions include site/** for api/render.js',
     vercel.functions && vercel.functions['api/render.js'] && vercel.functions['api/render.js'].includeFiles === 'site/**');
-  var routesJson = JSON.stringify(vercel.routes || []);
-  ok('vercel routes send / and /shop to the renderer',
-    routesJson.indexOf('"/api/render?__route=home"') >= 0 &&
-    routesJson.indexOf('"/api/render?__route=shop"') >= 0 &&
-    routesJson.indexOf('"/api/render?__route=brands"') >= 0 &&
-    routesJson.indexOf('"/api/render?__route=faq"') >= 0);
-  ok('vercel routes cover dynamic + bare product/category/brand',
-    routesJson.indexOf('__route=product&__slug=$1') >= 0 &&
-    routesJson.indexOf('__route=category&__slug=$1') >= 0 &&
-    routesJson.indexOf('__route=brand&__slug=$1') >= 0 &&
-    routesJson.indexOf('"/api/render?__route=product"') >= 0 &&
-    routesJson.indexOf('"/api/render?__route=category"') >= 0 &&
-    routesJson.indexOf('"/api/render?__route=brand"') >= 0);
+  ok('vercel config does not combine legacy routes with rewrites/headers/cleanUrls/trailingSlash',
+    !Object.prototype.hasOwnProperty.call(vercel, 'routes') &&
+    Array.isArray(vercel.rewrites) && Array.isArray(vercel.headers) &&
+    vercel.cleanUrls === true && vercel.trailingSlash === false);
+  var rewrites = vercel.rewrites || [];
+  function hasRewrite(source, destPart) {
+    return rewrites.some(function (r) { return r.source === source && String(r.destination || '').indexOf(destPart) >= 0; });
+  }
+  ok('vercel rewrites send / and static routes to the renderer',
+    hasRewrite('/', '/api/render?__route=home') &&
+    hasRewrite('/shop', '/api/render?__route=shop') &&
+    hasRewrite('/brands', '/api/render?__route=brands') &&
+    hasRewrite('/faq', '/api/render?__route=faq'));
+  ok('vercel rewrites cover bare + parameterized product/category/brand',
+    hasRewrite('/product', '/api/render?__route=product') &&
+    hasRewrite('/product/:slug', '/api/render?__route=product&__slug=:slug') &&
+    hasRewrite('/category', '/api/render?__route=category') &&
+    hasRewrite('/category/:slug', '/api/render?__route=category&__slug=:slug') &&
+    hasRewrite('/brand', '/api/render?__route=brand') &&
+    hasRewrite('/brand/:slug', '/api/render?__route=brand&__slug=:slug'));
   ok('vercel keeps the sitemap rewrite and drops old wildcard shell rewrites',
-    JSON.stringify(vercel.rewrites || []).indexOf('storefront-sitemap') >= 0 &&
-    JSON.stringify(vercel.rewrites || []).indexOf('/product/(.*)') < 0);
+    rewrites.some(function (r) { return r.source === '/sitemap.xml' && String(r.destination || '').indexOf('storefront-sitemap') >= 0; }) &&
+    JSON.stringify(rewrites).indexOf('/product/(.*)') < 0);
+  ok('vercel has no duplicate rewrite sources', new Set(rewrites.map(function (r) { return r.source; })).size === rewrites.length);
   var uiSrc = fs.readFileSync(path.join(rootDir, 'site', 'shop', 'shop-ui.js'), 'utf8');
   ok('client setMeta/jsonLd are no-ops under SSR', /function setMeta\(opts\) \{\s*if \(isSsr\(\)\) return;/.test(uiSrc) &&
     /function jsonLd\(id, data\) \{\s*if \(isSsr\(\)\) return;/.test(uiSrc));
@@ -426,6 +435,66 @@ function headOf(html) {
   res = await render('home');
   eq('home RPC http failure fallback no-store', res.headers['Cache-Control'], 'no-store');
   ok('home fallback noindex', /<meta name="robots" content="noindex, follow">/.test(res.body));
+
+  /* api/render.js handler error path: static shell, status 200, no-store */
+  function makeRes() {
+    return {
+      statusCode: 0,
+      headers: {},
+      body: null,
+      setHeader: function (k, v) { this.headers[String(k).toLowerCase()] = String(v); },
+      end: function (body) { this.body = body == null ? '' : String(body); }
+    };
+  }
+  rpcImpl = defaultRpc({
+    storefront_home: { __throw: true },
+    storefront_search: { __throw: true },
+    storefront_product: { __throw: true },
+    storefront_category: { __throw: true },
+    storefront_brand: { __throw: true },
+    storefront_brands: { __throw: true },
+    storefront_settings: { __throw: true }
+  });
+  var handlerCases = [
+    ['/api/render?__route=home', 'home'],
+    ['/api/render?__route=shop', 'catalog'],
+    ['/api/render?__route=product&__slug=product-test', 'product'],
+    ['/api/render?__route=category&__slug=cat-cream', 'category'],
+    ['/api/render?__route=brand&__slug=dior-brand', 'brand'],
+    ['/api/render?__route=brands', 'brands']
+  ];
+  for (var hc = 0; hc < handlerCases.length; hc++) {
+    var hUrl = handlerCases[hc][0];
+    var hPage = handlerCases[hc][1];
+    var hRes = makeRes();
+    await renderHandler({ method: 'GET', url: hUrl }, hRes);
+    eq('handler RPC failure ' + hPage + ': status 200', hRes.statusCode, 200);
+    eq('handler RPC failure ' + hPage + ': Cache-Control no-store', hRes.headers['cache-control'], 'no-store');
+    eq('handler RPC failure ' + hPage + ': X-Robots-Tag noindex', hRes.headers['x-robots-tag'], 'noindex, follow');
+    ok('handler RPC failure ' + hPage + ': returns existing static shell with body markup',
+      hRes.body.length > 1000 &&
+      hRes.body.indexOf('<body class="shop-body" data-shop-page="' + hPage + '">') >= 0 &&
+      /<meta name="robots" content="noindex, follow">/.test(hRes.body) &&
+      !/<html[^>]*data-ssr/.test(hRes.body) &&
+      hRes.body.indexOf('dium-ssr-data') < 0);
+    eq('handler RPC failure ' + hPage + ': Content-Type html', hRes.headers['content-type'], 'text/html; charset=utf-8');
+    eq('handler RPC failure ' + hPage + ': Content-Length matches body', hRes.headers['content-length'], String(Buffer.byteLength(hRes.body, 'utf8')));
+  }
+  ok('handler product fallback keeps the existing client script', (function () {
+    var r = renderFallback('product');
+    return r.status === 200 && r.headers['Cache-Control'] === 'no-store' && r.body.indexOf('/shop/shop-product.js') >= 0;
+  })());
+  (function () {
+    var routes = [['home', 'home'], ['shop', 'catalog'], ['product', 'product'], ['category', 'category'], ['brand', 'brand'], ['brands', 'brands'], ['faq', 'faq']];
+    routes.forEach(function (pair) {
+      var r = renderFallback(pair[0]);
+      eq('renderFallback ' + pair[0] + ' serves static shell 200 no-store', [r.status, r.headers['Cache-Control'], r.body.indexOf('data-shop-page="' + pair[1] + '"') >= 0], [200, 'no-store', true]);
+    });
+  })();
+  var badRes = makeRes();
+  await renderHandler({ method: 'GET', url: 'http://[' }, badRes);
+  eq('handler unexpected exception falls back to static shell (not empty 500)', [badRes.statusCode, badRes.headers['cache-control']], [200, 'no-store']);
+  ok('handler unexpected exception body is a real static shell', badRes.body.length > 1000 && badRes.body.indexOf('data-shop-page="home"') >= 0 && /<meta name="robots" content="noindex, follow">/.test(badRes.body));
 
   /* ------------------------------------------------------------ category */
   rpcImpl = defaultRpc();

@@ -1,9 +1,9 @@
 /* Vercel serverless entry point for server-rendered storefront HTML.
-   Rewritten from the public routes in vercel.json via `routes`
+   Rewritten from the public routes in vercel.json via `rewrites`
    (`/api/render?__route=...&__slug=...`). Only GET/HEAD are supported. */
 'use strict';
 
-const { renderFromRequest } = require('./_lib/render');
+const { renderFromRequest, renderFallback } = require('./_lib/render');
 
 async function handler(req, res) {
   var method = String((req && req.method) || 'GET').toUpperCase();
@@ -16,22 +16,28 @@ async function handler(req, res) {
   }
 
   var result;
+  var route = '';
   try {
     var url = new URL((req && req.url) || '/', 'http://localhost');
+    route = url.searchParams.get('__route') || url.searchParams.get('route') || '';
     result = await renderFromRequest(url);
   } catch (err) {
     console.error('[seo-render] request failed: ' + (err && err.message ? err.message : String(err)));
-    var body = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8">' +
-      '<meta name="robots" content="noindex, follow"><title>دیوم</title></head><body></body></html>';
-    result = {
-      status: 500,
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-        'X-Robots-Tag': 'noindex, follow'
-      },
-      body: body
-    };
+    try {
+      result = renderFallback(route);
+    } catch (fallbackErr) {
+      console.error('[seo-render] fallback failed: ' + (fallbackErr && fallbackErr.message ? fallbackErr.message : String(fallbackErr)));
+      result = {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, follow'
+        },
+        body: '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8">' +
+          '<meta name="robots" content="noindex, follow"><title>دیوم</title></head><body></body></html>'
+      };
+    }
   }
 
   res.statusCode = result.status;
