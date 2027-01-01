@@ -463,7 +463,7 @@ async function renderProduct(ctx, slug) {
 }
 
 /* Related products: category first, then brand, then newest as a fallback so
-   a PDP with no category (e.g. product-mxq9tr9r) still exposes real internal
+   a PDP with no category (e.g. rhode-barrier-restore-cream) still exposes real internal
    product links from server-rendered HTML. */
 async function loadRelated(ctx, p, catSlug, brandSlug) {
   var items = [];

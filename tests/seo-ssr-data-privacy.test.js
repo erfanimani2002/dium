@@ -79,7 +79,7 @@ function product() {
 }
 function brand() {
   return withSentinels({
-    id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp',
+    id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp',
     banner: 'bucket/banner.webp', description: '', seo_title: '', seo_description: '',
     products: [card()]
   });
@@ -113,7 +113,7 @@ global.fetch = async function (url, opts) {
   else if (name === 'storefront_search') out = { total: 1, items: [card()], secret_token: SENSITIVE_SETTINGS.secret_token };
   else if (name === 'storefront_product') out = params.p_slug === 'product-test' ? product() : null;
   else if (name === 'storefront_category') out = params.p_slug === 'cat-cream' ? category() : (params.p_slug === 'cat-empty' ? withSentinels({ id: 'c2', name: 'کانتور', slug: 'cat-empty', image: '', image_kind: '', seo_title: '', seo_description: '', products: [] }) : null);
-  else if (name === 'storefront_brand') out = params.p_slug === 'dior-brand' ? brand() : null;
+  else if (name === 'storefront_brand') out = params.p_slug === 'dior' ? brand() : null;
   else if (name === 'storefront_brands') out = [brand()];
   else if (name === 'storefront_settings') out = SENSITIVE_SETTINGS;
   return { ok: true, status: 200, text: async function () { return JSON.stringify(out === undefined ? null : out); } };
@@ -158,7 +158,7 @@ function ssrPayload(html) {
     !('card_number' in ssrData.sanitizeHome(home()).products[0]) &&
     !('secret_token' in ssrData.sanitizeHome(home()).hero_slides[0]));
   ok('product SSR data builder allows only max_qty_per_line in settings',
-    JSON.stringify(ssrData.sanitizeProductSsrData(product(), SENSITIVE_SETTINGS, [card()], 'dior-brand').settings) === '{"max_qty_per_line":5}');
+    JSON.stringify(ssrData.sanitizeProductSsrData(product(), SENSITIVE_SETTINGS, [card()], 'dior').settings) === '{"max_qty_per_line":5}');
 
   /* ------------------------------------------------ renderer source wiring */
   var renderSrc = fs.readFileSync(path.join(rootDir, 'api', '_lib', 'render.js'), 'utf8');
@@ -192,7 +192,7 @@ function ssrPayload(html) {
     ['product', 'product-test', null],
     ['category', 'cat-cream', null],
     ['category', 'cat-empty', null],
-    ['brand', 'dior-brand', null],
+    ['brand', 'dior', null],
     ['brands', null, null],
     ['faq', null, null]
   ];

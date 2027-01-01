@@ -18,7 +18,7 @@ These are **not** done by Stage 2 code (external/owner approval required):
    ```powershell
    npx supabase functions deploy storefront-sitemap --project-ref vrcgudrfndkikcczuwec
    ```
-   Then verify `https://diumgirl.ir/sitemap.xml` has `content-type: application/xml; charset=utf-8` (or `text/xml; charset=utf-8`), 40 `<url>` entries with the current catalog, no empty categories (`cat-mxxuq8vr`, `cat-mxqhyu8q`), and includes `/product/product-mxq9tr9r`. The repo `vercel.json` also sets the XML content-type header as a fallback; verify on the Preview deployment before/after the function deploy.
+   Then verify `https://diumgirl.ir/sitemap.xml` has `content-type: application/xml; charset=utf-8` (or `text/xml; charset=utf-8`), 40 `<url>` entries with the current catalog, no empty categories (`setting-powder`, `contour`), and includes `/product/rhode-barrier-restore-cream`. The repo `vercel.json` also sets the XML content-type header as a fallback; verify on the Preview deployment before/after the function deploy.
 4. **Submit sitemap only after (1) and (3) are live**, so GSC/BWT do not crawl the old function output or the legacy domain.
 
 ## 2. Google Search Console (owner-managed)
@@ -29,9 +29,9 @@ These are **not** done by Stage 2 code (external/owner approval required):
    - `https://diumgirl.ir/` — indexable, canonical `/`, H1 present, WebSite + LocalBusiness JSON-LD.
    - `https://diumgirl.ir/shop` — indexable, canonical `/shop`, initial product/category/brand links in raw HTML.
    - `https://diumgirl.ir/shop?q=test&sort=price_asc` — `noindex, follow`, canonical `/shop` (inspect raw HTML/HTTP response; not in sitemap).
-   - `https://diumgirl.ir/product/<real-slug>` (e.g. `product-mxxuj3u5`, and orphan `product-mxq9tr9r`) — indexable, unique title/canonical, one H1, Product + Breadcrumb JSON-LD, brand link `/brand/:slug`.
-   - `https://diumgirl.ir/category/cat-mxxupu7e` — indexable after copy approval; `https://diumgirl.ir/category/cat-mxxuq8vr` — `noindex, follow` while empty.
-   - `https://diumgirl.ir/brand/dior-brand`, `https://diumgirl.ir/brands`, `https://diumgirl.ir/faq`.
+   - `https://diumgirl.ir/product/<real-slug>` (e.g. `kiko-matte-fusion-pressed-powder`, and orphan `rhode-barrier-restore-cream`) — indexable, unique title/canonical, one H1, Product + Breadcrumb JSON-LD, brand link `/brand/:slug`.
+   - `https://diumgirl.ir/category/bronzer` — indexable after copy approval; `https://diumgirl.ir/category/setting-powder` — `noindex, follow` while empty.
+   - `https://diumgirl.ir/brand/dior`, `https://diumgirl.ir/brands`, `https://diumgirl.ir/faq`.
    - `https://diumgirl.ir/product/definitely-not-a-real-slug` and `/product` (no slug) — real HTTP 404 + `noindex`, no canonical.
    - Use "View crawled page" / "Test live URL" to compare raw HTML vs rendered DOM; rendered DOM must not duplicate or change JSON-LD/canonical.
 4. **Page indexing** report: watch for soft-404 / duplicate-canonical / crawled-currently-not-indexed drift; expect query variants and empty categories excluded via `noindex` (not robots-blocked, so Google can see the noindex tag). Transactional/admin pages are noindex + robots-disallowed as designed.
@@ -49,12 +49,12 @@ These are **not** done by Stage 2 code (external/owner approval required):
 
 ```powershell
 # Raw HTML status + head checks
-curl.exe -sSI https://diumgirl.ir/product/product-mxxuj3u5
-curl.exe -sS https://diumgirl.ir/product/product-mxxuj3u5 | Select-String -Pattern '<title>|canonical|ld\+json|<h1'
+curl.exe -sSI https://diumgirl.ir/product/kiko-matte-fusion-pressed-powder
+curl.exe -sS https://diumgirl.ir/product/kiko-matte-fusion-pressed-powder | Select-String -Pattern '<title>|canonical|ld\+json|<h1'
 curl.exe -sS https://diumgirl.ir/shop?q=test | Select-String -Pattern 'robots|canonical|shop-pagination'
 curl.exe -sSI https://diumgirl.ir/product/definitely-not-a-real-slug   # expect HTTP/1.1 404
 curl.exe -sSI https://diumgirl.ir/product                              # expect HTTP/1.1 404
-curl.exe -sSI https://diumgirl.ir/category/cat-mxxuq8vr                # 200 + noindex meta in HTML
+curl.exe -sSI https://diumgirl.ir/category/setting-powder                # 200 + noindex meta in HTML
 curl.exe -sSI https://diumgirl.ir/manager                              # X-Robots-Tag: noindex, nofollow
 curl.exe -sS https://diumgirl.ir/robots.txt
 curl.exe -sSI https://diumgirl.ir/sitemap.xml                          # content-type + cache
@@ -97,6 +97,6 @@ Check rendered DOM in Chrome DevTools: `document.documentElement.dataset.ssr`, o
 | Old-domain 301 `dium.ir` / `www.dium.ir` → `https://diumgirl.ir` | **Not changed** | Owner adds 301 rules in Vercel dashboard before GSC/BWT submission |
 | Sitemap Edge Function (`storefront-sitemap`) | **Prepared, not deployed** (unit tests pass) | Approve + run deploy command in `docs/seo-sitemap-deploy.md`; verify content-type/URL set |
 | Category/brand copy proposals | **Proposed, not applied** | Owner review/edit/apply via normal workflow |
-| Product missing gallery/category data (`product-mxq9vf4v`, `product-mxq9tr9r`) | Documented, not fabricated | Owner supplies images/category if desired |
+| Product missing gallery/category data (`ct-matte-revolution-lipstick`, `rhode-barrier-restore-cream`) | Documented, not fabricated | Owner supplies images/category if desired |
 | GSC / BWT properties + sitemap submission | **Not done** (owner-managed) | Owner connects after production + 301 + sitemap deploy |
 | Trackers/analytics | None added | Keep it that way |

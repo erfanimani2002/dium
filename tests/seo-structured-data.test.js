@@ -35,7 +35,7 @@ global.fetch = async function (url, opts) {
   var out;
   if (name === 'storefront_home') {
     out = {
-      brands: [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp' }],
+      brands: [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp' }],
       categories: [{ id: 'c1', name: 'کرم پودر', slug: 'cat-cream', image: '', image_kind: '' }],
       products: [card()], newest: [card()], discounted: [], hero_slides: [], hero_interval: 3
     };
@@ -46,9 +46,9 @@ global.fetch = async function (url, opts) {
   } else if (name === 'storefront_category') {
     out = params.p_slug === 'cat-cream' ? { id: 'c1', name: 'کرم پودر', slug: 'cat-cream', seo_title: '', seo_description: '', products: [card()] } : null;
   } else if (name === 'storefront_brand') {
-    out = params.p_slug === 'dior-brand' ? { id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()] } : null;
+    out = params.p_slug === 'dior' ? { id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()] } : null;
   } else if (name === 'storefront_brands') {
-    out = [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()] }];
+    out = [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()] }];
   } else if (name === 'storefront_settings') {
     out = { max_qty_per_line: 5 };
   }
@@ -169,7 +169,7 @@ function assertCleanLd(label, html) {
   eq('product schema type/name', [p['@type'], p.name], ['Product', 'کرم تست']);
   eq('product offer currency/price', [p.offers.priceCurrency, p.offers.price], ['IRR', 22000000]);
   eq('product offer availability boolean-only InStock', p.offers.availability, 'https://schema.org/InStock');
-  eq('product brand includes resolved brand page URL', p.brand, { '@type': 'Brand', name: 'Dior', url: 'https://diumgirl.ir/brand/dior-brand' });
+  eq('product brand includes resolved brand page URL', p.brand, { '@type': 'Brand', name: 'Dior', url: 'https://diumgirl.ir/brand/dior' });
   eq('product images include all real gallery images, skip video', p.image.length, 2);
   ok('product image URLs are storage URLs for g1/g2', /g1\.webp$/.test(p.image[0]) && /g2\.webp$/.test(p.image[1]));
   eq('product description prefers description over seo_description', p.description, 'شرح کامل');
@@ -182,7 +182,7 @@ function assertCleanLd(label, html) {
   ok('product visible breadcrumb has matching aria-current page', html.indexOf('aria-current="page">کرم تست') >= 0);
   ok('product SSR JSON-LD is not duplicated in visible head', (html.match(/id="ld-product"/g) || []).length === 1 &&
     (html.match(/id="ld-breadcrumb"/g) || []).length === 1);
-  ok('product SSR JSON-LD brandSlug available for hydration', /"brandSlug":"dior-brand"/.test(html));
+  ok('product SSR JSON-LD brandSlug available for hydration', /"brandSlug":"dior"/.test(html));
 
   /* product description fallback + availability from in_stock */
   productOverrides = { description: '', seo_description: 'توضیح سئو', in_stock: false };
@@ -217,7 +217,7 @@ function assertCleanLd(label, html) {
   ok('faq page has one FAQPage script only', (html.match(/"@type":"FAQPage"/g) || []).length === 1);
 
   /* ------------------------------------------------------------ no JSON-LD on templates without schema */
-  for (const [route, slug] of [['shop', null], ['category', 'cat-cream'], ['brand', 'dior-brand'], ['brands', null]]) {
+  for (const [route, slug] of [['shop', null], ['category', 'cat-cream'], ['brand', 'dior'], ['brands', null]]) {
     res = await render(route, slug);
     assertCleanLd(route, res.body);
   }

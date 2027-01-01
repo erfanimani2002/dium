@@ -33,7 +33,7 @@ function baseProduct(over) {
   }, over || {});
 }
 function baseBrand() {
-  return { id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card('p2', 'product-similar', 'محصول مشابه')] };
+  return { id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card('p2', 'product-similar', 'محصول مشابه')] };
 }
 function baseHome() {
   return {
@@ -54,7 +54,7 @@ global.fetch = async function (url, opts) {
   else if (name === 'storefront_product') out = productImpl ? productImpl(params) : null;
   else if (name === 'storefront_category') out = params.p_slug === 'cat-cream'
     ? { id: 'c1', name: 'کرم پودر', slug: 'cat-cream', seo_title: '', seo_description: '', products: [card('p2', 'product-similar', 'محصول مشابه')] } : null;
-  else if (name === 'storefront_brand') out = params.p_slug === 'dior-brand' ? baseBrand() : null;
+  else if (name === 'storefront_brand') out = params.p_slug === 'dior' ? baseBrand() : null;
   else if (name === 'storefront_brands') out = [baseBrand()];
   else if (name === 'storefront_settings') out = { max_qty_per_line: 5 };
   return { ok: true, status: 200, text: async function () { return JSON.stringify(out === undefined ? null : out); } };
@@ -86,13 +86,13 @@ function section(html, startMarker, endMarker) {
   productImpl = function (params) { return params.p_slug === 'product-test' ? baseProduct() : null; };
   searchImpl = function (params) {
     if (params.p_category === 'cat-cream') return { total: 1, items: [card('p3', 'product-cat', 'محصول دسته')] };
-    if (params.p_brand === 'dior-brand') return { total: 1, items: [card('p4', 'product-brand', 'محصول برند')] };
+    if (params.p_brand === 'dior') return { total: 1, items: [card('p4', 'product-brand', 'محصول برند')] };
     return { total: 0, items: [] };
   };
   var res = await render('product', 'product-test');
   var html = res.body;
   ok('product PDP brand chip links to /brand/:slug (not /brands)',
-    html.indexOf('<a class="shop-pdp__brand" href="/brand/dior-brand">Dior</a>') >= 0 &&
+    html.indexOf('<a class="shop-pdp__brand" href="/brand/dior">Dior</a>') >= 0 &&
     html.indexOf('<a class="shop-pdp__brand" href="/brands"') < 0);
   ok('product PDP category crumb links to category page', /class="shop-breadcrumb"[\s\S]*?href="\/category\/cat-cream"/.test(html));
   ok('product PDP breadcrumb links home + shop', /class="shop-breadcrumb"[\s\S]*?href="\/"[\s\S]*?href="\/shop"/.test(html));
@@ -106,19 +106,19 @@ function section(html, startMarker, endMarker) {
       ['کرم تست', 'https://diumgirl.ir/product/product-test']
     ]);
   var pSsr = JSON.parse((html.match(/<script type="application\/json" id="dium-ssr-data">([\s\S]*?)<\/script>/) || [])[1]);
-  eq('product SSR payload carries brandSlug for hydration', pSsr.data.brandSlug, 'dior-brand');
-  eq('product JSON-LD brand URL matches visible brand link', pLd['ld-product'].brand.url, 'https://diumgirl.ir/brand/dior-brand');
+  eq('product SSR payload carries brandSlug for hydration', pSsr.data.brandSlug, 'dior');
+  eq('product JSON-LD brand URL matches visible brand link', pLd['ld-product'].brand.url, 'https://diumgirl.ir/brand/dior');
   var similar = section(html, 'id="pdp-similar"', '</section>');
   ok('server-rendered related products include category + brand items',
     similar.indexOf('href="/product/product-cat"') >= 0 && similar.indexOf('href="/product/product-brand"') >= 0);
   ok('category + brand related searches requested in parallel inputs',
     calls.some(function (c) { return c.name === 'storefront_search' && c.params.p_category === 'cat-cream'; }) &&
-    calls.some(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior-brand'; }));
+    calls.some(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior'; }));
 
   /* 2. No-category product with matched brand: brand link + related fallback */
   productImpl = function (params) { return params.p_slug === 'product-test' ? baseProduct({ categories: [] }) : null; };
   searchImpl = function (params) {
-    if (params.p_brand === 'dior-brand') return { total: 1, items: [baseProduct()] };
+    if (params.p_brand === 'dior') return { total: 1, items: [baseProduct()] };
     if (!params.p_category && !params.p_brand && params.p_limit) return { total: 1, items: [card('p9', 'product-newest', 'جدیدترین محصول')] };
     return { total: 0, items: [] };
   };
@@ -128,10 +128,10 @@ function section(html, startMarker, endMarker) {
   eq('no-category product breadcrumb has home/shop/product only',
     pLd['ld-breadcrumb'].itemListElement.map(function (x) { return x.name; }),
     ['خانه', 'فروشگاه', 'کرم تست']);
-  ok('no-category product brand link still points to brand page', html.indexOf('class="shop-pdp__brand" href="/brand/dior-brand"') >= 0);
+  ok('no-category product brand link still points to brand page', html.indexOf('class="shop-pdp__brand" href="/brand/dior"') >= 0);
   ok('orphan-like product gets server-rendered related product fallback', html.indexOf('href="/product/product-newest"') >= 0);
   ok('fallback newest search used when brand has no other items',
-    calls.some(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior-brand'; }) &&
+    calls.some(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior'; }) &&
     calls.some(function (c) { return c.name === 'storefront_search' && c.params.p_limit === 8 && !c.params.p_category && !c.params.p_brand; }));
 
   /* 3. Unmatched brand: safe fallback link, no fabricated JSON-LD URL */
@@ -158,7 +158,7 @@ function section(html, startMarker, endMarker) {
     ]);
 
   /* 5. Brand breadcrumbs + JSON-LD + product links */
-  res = await render('brand', 'dior-brand');
+  res = await render('brand', 'dior');
   html = res.body;
   ok('brand raw HTML breadcrumb links home + brands + current',
     /class="shop-breadcrumb"[\s\S]*?href="\/"[\s\S]*?href="\/brands"[\s\S]*?aria-current="page">Dior</.test(html));
@@ -168,7 +168,7 @@ function section(html, startMarker, endMarker) {
     [
       ['خانه', 'https://diumgirl.ir/'],
       ['برندها', 'https://diumgirl.ir/brands'],
-      ['Dior', 'https://diumgirl.ir/brand/dior-brand']
+      ['Dior', 'https://diumgirl.ir/brand/dior']
     ]);
 
   /* 6. Brands listing breadcrumbs + brand anchors */
@@ -176,7 +176,7 @@ function section(html, startMarker, endMarker) {
   html = res.body;
   ok('brands raw HTML breadcrumb links home + current brands',
     /class="shop-breadcrumb"[\s\S]*?href="\/"[\s\S]*?aria-current="page">برندها</.test(html));
-  ok('brands raw HTML has brand page links', html.indexOf('href="/brand/dior-brand"') >= 0);
+  ok('brands raw HTML has brand page links', html.indexOf('href="/brand/dior"') >= 0);
   eq('brands breadcrumb JSON-LD', ldScripts(html)['ld-breadcrumb'].itemListElement.map(function (x) { return [x.name, x.item]; }),
     [['خانه', 'https://diumgirl.ir/'], ['برندها', 'https://diumgirl.ir/brands']]);
 
@@ -191,7 +191,7 @@ function section(html, startMarker, endMarker) {
   ok('shop initial HTML has product/category/brand anchors',
     html.indexOf('href="/product/product-similar"') >= 0 &&
     html.indexOf('href="/category/cat-cream"') >= 0 &&
-    html.indexOf('href="/brand/dior-brand"') >= 0);
+    html.indexOf('href="/brand/dior"') >= 0);
 
   /* 8. Home anchors */
   res = await render('home');
@@ -199,7 +199,7 @@ function section(html, startMarker, endMarker) {
   ok('home initial HTML has product/category/brand anchors',
     html.indexOf('href="/product/product-similar"') >= 0 &&
     html.indexOf('href="/category/cat-cream"') >= 0 &&
-    html.indexOf('href="/brand/dior-brand"') >= 0);
+    html.indexOf('href="/brand/dior"') >= 0);
 
   /* 9. Visible breadcrumb + JSON-LD helper consistency in shared UI */
   var uiJs = fs.readFileSync(path.join(rootDir, 'site', 'shop', 'shop-ui.js'), 'utf8');

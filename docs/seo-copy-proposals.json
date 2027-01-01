@@ -4,7 +4,7 @@
   "note": "Owner review only. Do NOT apply these values to Supabase without explicit owner approval. Text uses only real catalog facts (category/brand names and the products currently listed under them) and no product claims. Category seo_title values get ' | دیوم' appended by api/_lib/meta.js. Empty categories remain noindex and excluded from the sitemap until they contain visible products.",
   "categories": [
     {
-      "slug": "cat-mxxupu7e",
+      "slug": "bronzer",
       "name": "برنزر",
       "empty": false,
       "basis": ["پودر برنز (YSL)"],
@@ -14,7 +14,7 @@
       }
     },
     {
-      "slug": "cat-mxxuq0n1",
+      "slug": "pressed-powder",
       "name": "پنکک",
       "empty": false,
       "basis": ["پنکک (Kiko)"],
@@ -24,7 +24,7 @@
       }
     },
     {
-      "slug": "cat-mxxuq8vr",
+      "slug": "setting-powder",
       "name": "پودر فیکس",
       "empty": true,
       "basis": [],
@@ -34,7 +34,7 @@
       }
     },
     {
-      "slug": "cat-mxqhxc05",
+      "slug": "lipstick",
       "name": "رژ لب",
       "empty": false,
       "basis": ["رژلب (Charlotte Tilbury)"],
@@ -44,7 +44,7 @@
       }
     },
     {
-      "slug": "cat-mxqhy2ye",
+      "slug": "blush",
       "name": "رژگونه",
       "empty": false,
       "basis": ["رژگونه (Kiko)", "رژگونه قلبی (Charlotte Tilbury)", "پالت رژگونه و هایلایتر (Charlotte Tilbury)"],
@@ -54,7 +54,7 @@
       }
     },
     {
-      "slug": "cat-mxqhyaq5",
+      "slug": "eyeshadow",
       "name": "سایه",
       "empty": false,
       "basis": ["پالت سایه (YSL)"],
@@ -64,7 +64,7 @@
       }
     },
     {
-      "slug": "cat-mxqhyu8q",
+      "slug": "contour",
       "name": "کانتور",
       "empty": true,
       "basis": [],
@@ -74,7 +74,7 @@
       }
     },
     {
-      "slug": "cat-mxqhx4nx",
+      "slug": "concealer",
       "name": "کانسیلر",
       "empty": false,
       "basis": ["کانسیلر (Charlotte Tilbury)"],
@@ -84,7 +84,7 @@
       }
     },
     {
-      "slug": "cat-mxqhwv36",
+      "slug": "foundation",
       "name": "کرم پودر",
       "empty": false,
       "basis": ["کوشن (Dior)", "کرم پودر (Charlotte Tilbury)"],
@@ -94,7 +94,7 @@
       }
     },
     {
-      "slug": "cat-mxxupafy",
+      "slug": "lip-gloss",
       "name": "لیپ گلاس",
       "empty": false,
       "basis": ["لیپ گلاس (Gisou)", "لیپ گلاس (Kiko)"],
@@ -104,7 +104,7 @@
       }
     },
     {
-      "slug": "cat-mxqhwkg7",
+      "slug": "highlighter",
       "name": "هایلایتر",
       "empty": false,
       "basis": ["هایلایتر (Rare beauty)", "هایلایتر مایع (Rare beauty)", "هایلایتر چرمی (Dior)", "پالت رژگونه و هایلایتر (Charlotte Tilbury)"],
@@ -116,7 +116,7 @@
   ],
   "brands": [
     {
-      "slug": "charlottetilbury-brand",
+      "slug": "charlotte-tilbury",
       "name": "Charlotte Tilbury",
       "basis": ["رژلب", "کرم پودر", "کانسیلر", "رژگونه قلبی", "پالت رژگونه و هایلایتر"],
       "fields": {
@@ -124,7 +124,7 @@
       }
     },
     {
-      "slug": "dior-brand",
+      "slug": "dior",
       "name": "Dior",
       "basis": ["کوشن", "هایلایتر چرمی"],
       "fields": {
@@ -132,7 +132,7 @@
       }
     },
     {
-      "slug": "gisou-brand",
+      "slug": "gisou",
       "name": "Gisou",
       "basis": ["لیپ گلاس"],
       "fields": {
@@ -140,7 +140,7 @@
       }
     },
     {
-      "slug": "kiko-brand",
+      "slug": "kiko",
       "name": "Kiko",
       "basis": ["پنکک", "رژگونه", "لیپ گلاس"],
       "fields": {
@@ -148,7 +148,7 @@
       }
     },
     {
-      "slug": "rarebeauty-brand",
+      "slug": "rare-beauty",
       "name": "Rare beauty",
       "basis": ["هایلایتر", "هایلایتر مایع"],
       "fields": {
@@ -156,7 +156,7 @@
       }
     },
     {
-      "slug": "rhode-brand",
+      "slug": "rhode",
       "name": "Rhode",
       "basis": ["آبرسان"],
       "fields": {
@@ -164,7 +164,7 @@
       }
     },
     {
-      "slug": "ysl-brand",
+      "slug": "ysl",
       "name": "YSL",
       "basis": ["پالت سایه", "پودر برنز"],
       "fields": {

@@ -32,7 +32,7 @@ const HOME = {
     { slug: 'cat-other', name: 'کانتور' }
   ],
   brands: [
-    { slug: 'dior-brand', name: 'Dior' }
+    { slug: 'dior', name: 'Dior' }
   ]
 };
 const PRODUCTS = [
@@ -59,7 +59,7 @@ Deno.test('buildSitemapEntries includes static pages, active categories, brands 
   ok(locs.includes(`${BASE}/category/cat-active`), 'lists category with visible product');
   ok(!locs.includes(`${BASE}/category/cat-empty`), 'excludes zero-product category cat-empty');
   ok(!locs.includes(`${BASE}/category/cat-other`), 'excludes other zero-product category');
-  ok(locs.includes(`${BASE}/brand/dior-brand`), 'lists brand page');
+  ok(locs.includes(`${BASE}/brand/dior`), 'lists brand page');
   ok(locs.includes(`${BASE}/product/product-1`), 'lists visible product');
   ok(locs.includes(`${BASE}/product/product-orphan`), 'lists orphan product without category');
   assertEquals(locs.filter((l) => l === `${BASE}/product/product-1`).length, 1, 'dedupes repeated product slug');
@@ -71,7 +71,7 @@ Deno.test('buildSitemapEntries is conservative when the catalog request fails', 
   const entries = buildSitemapEntries(BASE, HOME, null);
   const locs = entries.map((e) => e.loc);
   ok(!locs.some((l) => l.indexOf('/category/') >= 0), 'no category URLs when products are unavailable');
-  ok(locs.includes(`${BASE}/brand/dior-brand`), 'brands still listed');
+  ok(locs.includes(`${BASE}/brand/dior`), 'brands still listed');
   ok(!locs.some((l) => l.indexOf('/product/') >= 0), 'no product URLs when catalog failed');
   const noHome = buildSitemapEntries(BASE, null, PRODUCTS).map((e) => e.loc);
   assertEquals(noHome.filter((l) => l.indexOf('/product/') >= 0).length, 2, 'products still listed without home payload');

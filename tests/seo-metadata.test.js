@@ -54,10 +54,10 @@ eq('category fallback title + noindex when empty + no generic description',
 var catCopy = M.categoryMeta({ name: 'پودر فیکس', seo_title: 'پودر فیکس', seo_description: 'توضیح دسته' }, 'https://diumgirl.ir/category/cat-x', { empty: false });
 eq('category owner copy used', [catCopy.title, catCopy.description, catCopy.robots],
   ['پودر فیکس | دیوم', 'توضیح دسته', '']);
-var brandNoCopy = M.brandMeta({ name: 'Dior', description: '' }, 'https://diumgirl.ir/brand/dior-brand', {});
+var brandNoCopy = M.brandMeta({ name: 'Dior', description: '' }, 'https://diumgirl.ir/brand/dior', {});
 eq('brand fallback title + omitted description', [brandNoCopy.title, brandNoCopy.description, brandNoCopy.ogType, brandNoCopy.robots],
   ['Dior | دیوم', '', 'website', '']);
-var brandCopy = M.brandMeta({ name: 'Dior', description: 'معرفی کوتاه برند' }, 'https://diumgirl.ir/brand/dior-brand', {});
+var brandCopy = M.brandMeta({ name: 'Dior', description: 'معرفی کوتاه برند' }, 'https://diumgirl.ir/brand/dior', {});
 eq('brand owner description used', [brandCopy.title, brandCopy.description], ['Dior | دیوم', 'معرفی کوتاه برند']);
 var br = M.brandsMeta();
 eq('brands meta', [br.title, br.description, br.canonical, br.image], ['برندها | دیوم', 'فهرست برندهای موجود در فروشگاه اینترنتی دیوم.', '/brands', OG]);
@@ -76,7 +76,7 @@ global.fetch = async function (url, opts) {
   var params = opts && opts.body ? JSON.parse(opts.body) : {};
   var out;
   if (name === 'storefront_home') out = {
-    brands: [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: brandState.description || '' }],
+    brands: [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: brandState.description || '' }],
     categories: [{ id: 'c1', name: 'کرم پودر', slug: 'cat-cream', image: 'bucket/cat.webp', image_kind: 'product' }],
     products: [card()], newest: [card()], discounted: [], hero_slides: [], hero_interval: 3
   };
@@ -91,10 +91,10 @@ global.fetch = async function (url, opts) {
     id: 'c1', name: 'کرم پودر', slug: 'cat-cream', image: 'bucket/cat.webp', image_kind: 'product',
     seo_title: '', seo_description: '', products: [card()]
   }, categoryState) : null;
-  else if (name === 'storefront_brand') out = params.p_slug === 'dior-brand' ? Object.assign({
-    id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()]
+  else if (name === 'storefront_brand') out = params.p_slug === 'dior' ? Object.assign({
+    id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()]
   }, brandState) : null;
-  else if (name === 'storefront_brands') out = [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()] }];
+  else if (name === 'storefront_brands') out = [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()] }];
   else if (name === 'storefront_settings') out = { max_qty_per_line: 5 };
   return { ok: true, status: 200, text: async function () { return JSON.stringify(out === undefined ? null : out); } };
 };
@@ -193,15 +193,15 @@ function assertOgConsistency(label, html, expected) {
 
   /* brand without copy: no generic description; with description: used */
   brandState = {};
-  res = await render('brand', 'dior-brand');
+  res = await render('brand', 'dior');
   eq('brand fallback title', titleOf(res.body), 'Dior | دیوم');
   eq('brand without copy omits description (not generic)', metaContent(res.body, 'name', 'description'), null);
   ok('brand og:image is brand logo', /bucket\/logo\.webp$/.test(metaContent(res.body, 'property', 'og:image')));
   brandState = { description: 'محصولات برند Dior در فروشگاه اینترنتی دیوم.' };
-  res = await render('brand', 'dior-brand');
+  res = await render('brand', 'dior');
   assertOgConsistency('brand copy', res.body, {
     title: 'Dior | دیوم',
-    canonical: 'https://diumgirl.ir/brand/dior-brand',
+    canonical: 'https://diumgirl.ir/brand/dior',
     image: metaContent(res.body, 'property', 'og:image'),
     description: 'محصولات برند Dior در فروشگاه اینترنتی دیوم.'
   });
@@ -242,7 +242,7 @@ function assertOgConsistency(label, html, expected) {
   eq('copy proposals mark status proposed-not-applied', propJson.status, 'proposed-not-applied');
   eq('copy proposals cover all 11 categories + 7 brands', [propJson.categories.length, propJson.brands.length], [11, 7]);
   eq('empty categories flagged in proposals', propJson.categories.filter(function (c) { return c.empty; }).map(function (c) { return c.slug; }).sort(),
-    ['cat-mxqhyu8q', 'cat-mxxuq8vr']);
+    ['contour', 'setting-powder']);
   ok('category proposed seo_title omits the | دیوم suffix (meta appends it)',
     propJson.categories.every(function (c) { return c.fields.seo_title && c.fields.seo_title.indexOf('| دیوم') < 0; }));
   ok('category proposed copy describes real products only when products exist',

@@ -119,7 +119,7 @@ ok('media boxes keep reserved aspect ratios', /\.shop-card__stage\s*\{[\s\S]*?as
 /* ------------------------------------------------------------ rendered SSR checks */
 var { renderFromRequest } = require(path.join(rootDir, 'api', 'render.js'));
 var homeFixture = {
-  brands: [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp' }],
+  brands: [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp' }],
   categories: [{ id: 'c1', name: 'کرم پودر', slug: 'cat-cream', image: 'bucket/cat.webp', image_kind: 'product' }],
   products: [card()], newest: [card()], discounted: [],
   hero_slides: [{ mobile: 'bucket/m.webp', desktop: 'bucket/d.webp', cta_href: '/shop', cta_label: 'شروع خرید' }],
@@ -144,7 +144,7 @@ global.fetch = async function (url, opts) {
   else if (name === 'storefront_search') out = { total: 1, items: [card()] };
   else if (name === 'storefront_product') out = params.p_slug === 'product-test' ? product() : null;
   else if (name === 'storefront_category') out = params.p_slug === 'cat-cream' ? { id: 'c1', name: 'کرم پودر', slug: 'cat-cream', image: 'bucket/cat.webp', image_kind: 'product', seo_title: '', seo_description: '', products: [card()] } : null;
-  else if (name === 'storefront_brand') out = params.p_slug === 'dior-brand' ? { id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()] } : null;
+  else if (name === 'storefront_brand') out = params.p_slug === 'dior' ? { id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()] } : null;
   else if (name === 'storefront_brands') out = [homeFixture.brands[0]];
   else if (name === 'storefront_settings') out = { max_qty_per_line: 5 };
   return { ok: true, status: 200, text: async function () { return JSON.stringify(out === undefined ? null : out); } };

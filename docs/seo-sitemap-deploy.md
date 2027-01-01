@@ -6,7 +6,7 @@
 
 - New pure builder `supabase/functions/_shared/sitemap.ts` with unit tests `supabase/functions/_shared/sitemap.test.ts` (`deno test supabase/functions/_shared/sitemap.test.ts`, 6 tests / 37 assertions).
 - `supabase/functions/storefront-sitemap/index.ts` now uses the shared builder and returns `sitemapResponse(xml)` (`Content-Type: application/xml; charset=utf-8`, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=3600`).
-- Final indexable URL set: 8 static pages (`/`, `/shop`, `/brands`, `/contact`, `/faq`, `/shipping-returns`, `/terms`, `/privacy`) + categories that currently have at least one visible product + all public brands + all visible products (including products without a category, e.g. `product-mxq9tr9r`). With the current catalog this is expected to be **40 URLs** (previous live sitemap had 42: it included the two empty categories `cat-mxxuq8vr` and `cat-mxqhyu8q`).
+- Final indexable URL set: 8 static pages (`/`, `/shop`, `/brands`, `/contact`, `/faq`, `/shipping-returns`, `/terms`, `/privacy`) + categories that currently have at least one visible product + all public brands + all visible products (including products without a category, e.g. `rhode-barrier-restore-cream`). With the current catalog this is expected to be **40 URLs** (previous live sitemap had 42: it included the two empty categories `setting-powder` and `contour`).
 - Zero-product categories are excluded whenever the catalog RPC succeeds; if the catalog request fails, category URLs are omitted conservatively rather than listing empty pages. `/shop` query/filter/sort variants are noindex and never listed.
 - `vercel.json` additionally sets `Content-Type: application/xml; charset=utf-8` + `X-Content-Type-Options: nosniff` for `/sitemap.xml` as a response-header guard.
 
@@ -45,7 +45,7 @@ curl.exe -sS https://diumgirl.ir/sitemap.xml
 Checklist:
 - HTTP 200, `content-type: application/xml; charset=utf-8` (or `text/xml; charset=utf-8`), `x-content-type-options: nosniff`.
 - XML parses; 40 `<url>` entries with current catalog (or B+active categories+products+8).
-- No `/category/cat-mxxuq8vr` or `/category/cat-mxqhyu8q` while they have zero products.
-- Contains `/faq`, `/contact`, `/privacy`, `/terms`, `/shipping-returns`, `/shop`, `/brands`, `/`, all active category URLs, all brand URLs, and all 16 product URLs including `/product/product-mxq9tr9r`.
+- No `/category/setting-powder` or `/category/contour` while they have zero products.
+- Contains `/faq`, `/contact`, `/privacy`, `/terms`, `/shipping-returns`, `/shop`, `/brands`, `/`, all active category URLs, all brand URLs, and all 16 product URLs including `/product/rhode-barrier-restore-cream`.
 - No `<lastmod>` (deferred), no `/shop?...` query variants.
 - Submit `https://diumgirl.ir/sitemap.xml` in Google Search Console + Bing Webmaster Tools after the old-domain 301 is in place (see monitoring doc).

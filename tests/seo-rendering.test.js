@@ -76,7 +76,7 @@ function baseEmptyCategory(over) {
 }
 function baseBrand(over) {
   return Object.assign({
-    id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp',
+    id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp',
     banner: '', description: '', products: [cardProduct()]
   }, over || {});
 }
@@ -106,7 +106,7 @@ function defaultRpc(overrides) {
         if (params.p_slug === 'cat-cream') return baseCategory();
         if (params.p_slug === 'cat-empty') return baseEmptyCategory();
         return null;
-      case 'storefront_brand': return params.p_slug === 'dior-brand' ? baseBrand() : null;
+      case 'storefront_brand': return params.p_slug === 'dior' ? baseBrand() : null;
       case 'storefront_brands': return [baseBrand()];
       case 'storefront_search': return { total: 1, items: [cardProduct()] };
       case 'storefront_settings': return { max_qty_per_line: 5 };
@@ -237,7 +237,7 @@ function headOf(html) {
   eq('home SearchAction target', homeLd['ld-site'].potentialAction.target, 'https://diumgirl.ir/shop?q={search_term_string}');
   eq('home ld-site url uses fixed origin', homeLd['ld-site'].url, 'https://diumgirl.ir/');
   ok('home hero slides server-rendered', html.indexOf('shop-hero__slide') >= 0 && !/id="shop-hero"[^>]*is-fallback/.test(html));
-  ok('home brand links server-rendered', html.indexOf('href="/brand/dior-brand"') >= 0);
+  ok('home brand links server-rendered', html.indexOf('href="/brand/dior"') >= 0);
   ok('home category links server-rendered', html.indexOf('href="/category/cat-cream"') >= 0);
   ok('home product links server-rendered', html.indexOf('href="/product/product-similar"') >= 0);
   ok('home skeleton cards replaced', html.indexOf('shop-card--skeleton') < 0);
@@ -259,9 +259,9 @@ function headOf(html) {
   eq('shop no noindex', meta(html, 'name', 'robots'), null);
   ok('shop html marked data-ssr=shop', /<html[^>]*data-ssr="shop"/.test(html));
   ok('shop grid has product links', html.indexOf('href="/product/product-similar"') >= 0);
-  ok('shop facets have category and brand links', html.indexOf('href="/category/cat-cream"') >= 0 && html.indexOf('href="/brand/dior-brand"') >= 0);
+  ok('shop facets have category and brand links', html.indexOf('href="/category/cat-cream"') >= 0 && html.indexOf('href="/brand/dior"') >= 0);
   ok('shop filter selects server-rendered', html.indexOf('<option value="cat-cream">کرم پودر</option>') >= 0 &&
-    html.indexOf('<option value="dior-brand">Dior</option>') >= 0 &&
+    html.indexOf('<option value="dior">Dior</option>') >= 0 &&
     html.indexOf('<option value="price_asc"') >= 0);
   ok('shop pagination hidden on single page', /id="shop-pagination"[^>]*hidden/.test(html));
   ok('shop disabled pager anchors have no href', !/href=/.test(openTag(html, 'shop-prev')) && /aria-disabled="true"/.test(openTag(html, 'shop-prev')));
@@ -334,7 +334,7 @@ function headOf(html) {
   var ld = pLd['ld-product'];
   eq('product JSON-LD type', ld['@type'], 'Product');
   eq('product JSON-LD name', ld.name, 'کرم تست');
-  eq('product JSON-LD brand with URL', ld.brand, { '@type': 'Brand', name: 'Dior', url: 'https://diumgirl.ir/brand/dior-brand' });
+  eq('product JSON-LD brand with URL', ld.brand, { '@type': 'Brand', name: 'Dior', url: 'https://diumgirl.ir/brand/dior' });
   eq('product JSON-LD currency IRR', ld.offers.priceCurrency, 'IRR');
   eq('product JSON-LD price = toman x 10', ld.offers.price, 22000000);
   eq('product JSON-LD availability InStock', ld.offers.availability, 'https://schema.org/InStock');
@@ -409,10 +409,10 @@ function headOf(html) {
   });
   res = await render('product', 'product-test');
   eq('no-category product breadcrumb has 3 items', ldScripts(res.body)['ld-breadcrumb'].itemListElement.length, 3);
-  var brandSearch = calls.filter(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior-brand'; });
+  var brandSearch = calls.filter(function (c) { return c.name === 'storefront_search' && c.params.p_brand === 'dior'; });
   ok('no-category product falls back to brand search for related products', brandSearch.length === 1);
   ok('no-category product still renders server-side related product links', res.body.indexOf('href="/product/product-similar"') >= 0);
-  ok('product PDP brand link points to brand page', res.body.indexOf('class="shop-pdp__brand" href="/brand/dior-brand"') >= 0);
+  ok('product PDP brand link points to brand page', res.body.indexOf('class="shop-pdp__brand" href="/brand/dior"') >= 0);
 
   /* product unknown + bare product */
   rpcImpl = defaultRpc();
@@ -475,7 +475,7 @@ function headOf(html) {
     ['/api/render?__route=shop', 'catalog'],
     ['/api/render?__route=product&__slug=product-test', 'product'],
     ['/api/render?__route=category&__slug=cat-cream', 'category'],
-    ['/api/render?__route=brand&__slug=dior-brand', 'brand'],
+    ['/api/render?__route=brand&__slug=dior', 'brand'],
     ['/api/render?__route=brands', 'brands']
   ];
   for (var hc = 0; hc < handlerCases.length; hc++) {
@@ -556,12 +556,12 @@ function headOf(html) {
 
   /* ------------------------------------------------------------ brand */
   rpcImpl = defaultRpc();
-  res = await render('brand', 'dior-brand');
+  res = await render('brand', 'dior');
   html = res.body;
   eq('brand status 200', res.status, 200);
   ok('brand html marked data-ssr=brand', /<html[^>]*data-ssr="brand"/.test(html));
   eq('brand title', title(html), 'Dior | دیوم');
-  eq('brand canonical', canonical(html), 'https://diumgirl.ir/brand/dior-brand');
+  eq('brand canonical', canonical(html), 'https://diumgirl.ir/brand/dior');
   eq('brand empty description omits meta description', meta(html, 'name', 'description'), null);
   eq('brand one h1', count(html, '<h1'), 1);
   ok('brand h1', /<h1>Dior<\/h1>/.test(html));
@@ -569,7 +569,7 @@ function headOf(html) {
   ok('brand logo rendered', /class="shop-page-head__logo"/.test(html));
   var bSsr = ssrData(html);
   eq('brand ssr route', bSsr && bSsr.route, 'brand');
-  eq('brand ssr payload slug', bSsr && bSsr.data.brand.slug, 'dior-brand');
+  eq('brand ssr payload slug', bSsr && bSsr.data.brand.slug, 'dior');
   res = await render('brand', 'missing-brand');
   eq('unknown brand status 404', res.status, 404);
   ok('unknown brand noindex meta', /<meta name="robots" content="noindex, follow">/.test(res.body));
@@ -577,10 +577,10 @@ function headOf(html) {
   /* brand with description */
   rpcImpl = defaultRpc({
     storefront_brand: function (params) {
-      return params.p_slug === 'dior-brand' ? baseBrand({ description: 'توضیح برند' }) : null;
+      return params.p_slug === 'dior' ? baseBrand({ description: 'توضیح برند' }) : null;
     }
   });
-  res = await render('brand', 'dior-brand');
+  res = await render('brand', 'dior');
   eq('brand description used when present', meta(res.body, 'name', 'description'), 'توضیح برند');
 
   /* brands listing */
@@ -592,7 +592,7 @@ function headOf(html) {
   eq('brands title', title(html), 'برندها | دیوم');
   eq('brands canonical', canonical(html), 'https://diumgirl.ir/brands');
   ok('brands h1', /<h1>برندها<\/h1>/.test(html));
-  ok('brands card links rendered', html.indexOf('href="/brand/dior-brand"') >= 0);
+  ok('brands card links rendered', html.indexOf('href="/brand/dior"') >= 0);
   var brandsSsr = ssrData(html);
   eq('brands ssr route', brandsSsr && brandsSsr.route, 'brands');
   ok('brands ssr payload list', brandsSsr && brandsSsr.data.brands.length === 1);

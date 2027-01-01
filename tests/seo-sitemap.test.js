@@ -60,8 +60,8 @@ ok('sitemap docs list exact deploy command and do-not-deploy status',
 ok('sitemap docs/function note Content-Type cause is UNVERIFIED and include fallback',
   deployDoc.indexOf('UNVERIFIED') >= 0 && deployDoc.indexOf('Vercel') >= 0);
 ok('empty categories and orphan product documented in verification checklist',
-  deployDoc.indexOf('cat-mxxuq8vr') >= 0 && deployDoc.indexOf('cat-mxqhyu8q') >= 0 &&
-  deployDoc.indexOf('product-mxq9tr9r') >= 0);
+  deployDoc.indexOf('setting-powder') >= 0 && deployDoc.indexOf('contour') >= 0 &&
+  deployDoc.indexOf('rhode-barrier-restore-cream') >= 0);
 ok('shared sitemap unit tests cover empty categories, orphan product, MIME and lastmod',
   testTs.indexOf('cat-empty') >= 0 && testTs.indexOf('product-orphan') >= 0 &&
   testTs.indexOf('application/xml') >= 0 && testTs.indexOf('<lastmod>') >= 0);

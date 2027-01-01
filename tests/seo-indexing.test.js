@@ -76,7 +76,7 @@ global.fetch = async function (url, opts) {
   var out;
   if (name === 'storefront_home') {
     out = {
-      brands: [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp' }],
+      brands: [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp' }],
       categories: [
         { id: 'c1', name: 'کرم پودر', slug: 'cat-cream', image: '', image_kind: '' },
         { id: 'c2', name: 'کانتور', slug: 'cat-empty', image: '', image_kind: '' }
@@ -92,9 +92,9 @@ global.fetch = async function (url, opts) {
       : params.p_slug === 'cat-empty' ? { id: 'c2', name: 'کانتور', slug: 'cat-empty', seo_title: '', seo_description: '', products: [] }
       : null;
   } else if (name === 'storefront_brand') {
-    out = params.p_slug === 'dior-brand' ? { id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()] } : null;
+    out = params.p_slug === 'dior' ? { id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()] } : null;
   } else if (name === 'storefront_brands') {
-    out = [{ id: 'b1', name: 'Dior', slug: 'dior-brand', logo: 'bucket/logo.webp', description: '', products: [card()] }];
+    out = [{ id: 'b1', name: 'Dior', slug: 'dior', logo: 'bucket/logo.webp', description: '', products: [card()] }];
   } else if (name === 'storefront_settings') {
     out = { max_qty_per_line: 5 };
   }
@@ -133,12 +133,12 @@ function hasAttr(html, id, name) {
   eq('clean /shop canonical is /shop', canonical(res.body), 'https://diumgirl.ir/shop');
   eq('clean /shop cache is indexable', res.headers['Cache-Control'], 'public, s-maxage=300, stale-while-revalidate=600');
   ok('clean /shop renders product anchors in initial HTML', res.body.indexOf('href="/product/product-similar"') >= 0);
-  ok('clean /shop renders category/brand anchors', res.body.indexOf('href="/category/cat-cream"') >= 0 && res.body.indexOf('href="/brand/dior-brand"') >= 0);
+  ok('clean /shop renders category/brand anchors', res.body.indexOf('href="/category/cat-cream"') >= 0 && res.body.indexOf('href="/brand/dior"') >= 0);
   ok('clean /shop shows pagination nav when total exceeds page size', hasAttr(res.body, 'shop-pagination', 'hidden') === false);
   eq('clean /shop page 1 next link is crawlable', attr(res.body, 'shop-next', 'href'), '/shop?page=2');
 
   var variants = [
-    { q: 'کرم' }, { brand: 'dior-brand' }, { category: 'cat-cream' },
+    { q: 'کرم' }, { brand: 'dior' }, { category: 'cat-cream' },
     { min: '1000' }, { max: '9000' }, { available: '1' }, { discounted: '1' },
     { sort: 'price_asc' }, { page: '1' }, { q: 'کرم', page: '2' }
   ];
@@ -184,7 +184,7 @@ function hasAttr(html, id, name) {
   res = await render('product', 'product-test');
   eq('known product indexable canonical fixed origin', canonical(res.body), 'https://diumgirl.ir/product/product-test');
   eq('known product no noindex', metaRobots(res.body), null);
-  res = await render('brand', 'dior-brand');
+  res = await render('brand', 'dior');
   eq('known brand indexable', metaRobots(res.body), null);
   res = await render('brands');
   eq('brands indexable', metaRobots(res.body), null);
