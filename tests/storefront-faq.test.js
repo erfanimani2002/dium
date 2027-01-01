@@ -34,7 +34,7 @@ var cfgJs = read('site/shop/shop-config.js');
 var chromeJs = read('site/shop/shop-chrome.js');
 var shopCss = read('site/shop/shop.css');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
-var sitemap = read('supabase/functions/storefront-sitemap/index.ts');
+var sitemap = read('supabase/functions/storefront-sitemap/index.ts') + '\n' + read('supabase/functions/_shared/sitemap.ts');
 var serveSite = read('tools/serve-site.mjs');
 var robots = read('site/robots.txt');
 

@@ -354,7 +354,7 @@ var check = cp.spawnSync(process.execPath, [path.join(rootDir, 'tools', 'sync-sh
 eq('static footer fallback in sync with shop-config.js', check.status, 0);
 ok('sync check reports 16 shells', /16 shells/.test(check.stdout || ''));
 
-var sitemap = read('supabase/functions/storefront-sitemap/index.ts');
+var sitemap = read('supabase/functions/storefront-sitemap/index.ts') + '\n' + read('supabase/functions/_shared/sitemap.ts');
 ['/contact', '/faq', '/terms', '/privacy', '/shipping-returns'].forEach(function (p) {
   ok('sitemap source lists ' + p, sitemap.indexOf('${base}' + p + '`') >= 0);
 });
