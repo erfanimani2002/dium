@@ -196,6 +196,21 @@ function headOf(html) {
     rewrites.some(function (r) { return r.source === '/sitemap.xml' && String(r.destination || '').indexOf('storefront-sitemap') >= 0; }) &&
     JSON.stringify(rewrites).indexOf('/product/(.*)') < 0);
   ok('vercel has no duplicate rewrite sources', new Set(rewrites.map(function (r) { return r.source; })).size === rewrites.length);
+  /* Shells must not sit at public static paths, otherwise Vercel serves the
+     static file before applying the rewrite and SSR never runs. */
+  var shellFiles = ['index.html', 'shop.html', 'product.html', 'category.html', 'brand.html', 'brands.html', 'faq.html'];
+  ok('Vercel output root has no static shell files that would preempt SSR rewrites',
+    shellFiles.every(function (f) { return !fs.existsSync(path.join(rootDir, 'site', f)); }));
+  ok('SSR shells live under site/_shells/ and are bundled via includeFiles',
+    shellFiles.every(function (f) { return fs.existsSync(path.join(rootDir, 'site', '_shells', f)); }) &&
+    vercel.functions['api/render.js'].includeFiles === 'site/**');
+  var renderLibSrc = fs.readFileSync(path.join(rootDir, 'api', '_lib', 'render.js'), 'utf8');
+  ok('renderer maps every route to its _shells shell',
+    shellFiles.every(function (f) { return renderLibSrc.indexOf("'_shells/" + f + "'") >= 0; }));
+  var robotsTxt = fs.readFileSync(path.join(rootDir, 'site', 'robots.txt'), 'utf8');
+  ok('robots + Vercel headers keep /_shells templates out of search',
+    /^Disallow: \/_shells\s*$/m.test(robotsTxt) &&
+    (vercel.headers || []).some(function (h) { return h.source === '/_shells/(.*)' && (h.headers || []).some(function (x) { return x.key === 'X-Robots-Tag' && /noindex/.test(x.value); }); }));
   var uiSrc = fs.readFileSync(path.join(rootDir, 'site', 'shop', 'shop-ui.js'), 'utf8');
   ok('client setMeta/jsonLd are no-ops under SSR', /function setMeta\(opts\) \{\s*if \(isSsr\(\)\) return;/.test(uiSrc) &&
     /function jsonLd\(id, data\) \{\s*if \(isSsr\(\)\) return;/.test(uiSrc));

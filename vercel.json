@@ -41,6 +41,18 @@
       ]
     },
     {
+      "source": "/_shells",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/_shells/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
       "source": "/manager",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }

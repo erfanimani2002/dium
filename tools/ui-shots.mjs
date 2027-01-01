@@ -39,9 +39,9 @@ function serve() {
          /site/… paths. */
       if (!file) {
         const CLEAN = {
-          '/': 'site/index.html',
-          '/shop': 'site/shop.html',
-          '/brands': 'site/brands.html',
+          '/': 'site/_shells/index.html',
+          '/shop': 'site/_shells/shop.html',
+          '/brands': 'site/_shells/brands.html',
           '/cart': 'site/cart.html',
           '/wishlist': 'site/wishlist.html',
           '/checkout': 'site/checkout.html',
@@ -51,9 +51,9 @@ function serve() {
           '/track': 'site/track.html'
         };
         let rel = CLEAN[p];
-        if (!rel && /^\/product\/[^/]+$/.test(p)) rel = 'site/product.html';
-        if (!rel && /^\/brand\/[^/]+$/.test(p)) rel = 'site/brand.html';
-        if (!rel && /^\/category\/[^/]+$/.test(p)) rel = 'site/category.html';
+        if (!rel && /^\/product\/[^/]+$/.test(p)) rel = 'site/_shells/product.html';
+        if (!rel && /^\/brand\/[^/]+$/.test(p)) rel = 'site/_shells/brand.html';
+        if (!rel && /^\/category\/[^/]+$/.test(p)) rel = 'site/_shells/category.html';
         if (!rel) {
           const clean = path.join(ROOT, 'site', p.replace(/^\//, '') + '.html');
           if (fs.existsSync(clean) && fs.statSync(clean).isFile()) rel = path.relative(ROOT, clean).replace(/\\/g, '/');

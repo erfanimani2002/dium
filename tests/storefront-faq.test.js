@@ -28,8 +28,8 @@ function walk(dir, out) {
 }
 
 var faqJs = read('site/shop/shop-faq.js');
-var faqHtml = read('site/faq.html');
-var indexHtml = read('site/index.html');
+var faqHtml = read('site/_shells/faq.html');
+var indexHtml = read('site/_shells/index.html');
 var cfgJs = read('site/shop/shop-config.js');
 var chromeJs = read('site/shop/shop-chrome.js');
 var shopCss = read('site/shop/shop.css');

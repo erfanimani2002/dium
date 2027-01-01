@@ -18,7 +18,7 @@ function ok(label, value) { eq(label, !!value, true); }
 var root = path.resolve(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(root, rel), 'utf8'); }
 
-var shopHtml = read('site/shop.html');
+var shopHtml = read('site/_shells/shop.html');
 var shopCss = read('site/shop/shop.css');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');
 var shopJs = read('site/shop/shop.js');

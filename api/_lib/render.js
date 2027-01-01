@@ -19,6 +19,7 @@ const { buildHead, absoluteUrl } = require('./head');
 const { getConfig, client } = require('./data');
 const { loadLegacy } = require('./legacy');
 const metaRules = require('./meta');
+const ssrData = require('./ssr-data');
 const {
   SITE_ORIGIN,
   SITE_NAME,
@@ -30,14 +31,18 @@ const {
 } = require('./constants');
 
 const SITE_DIR = path.resolve(__dirname, '../../site');
+/* Shells live under site/_shells/ so the public paths (/ , /shop, /brands,
+   /faq, /product, /category, /brand ...) have no static files that would
+   take precedence over the Vercel rewrites (Vercel checks the filesystem
+   before rewrites). They are bundled into the function via includeFiles. */
 const SHELLS = {
-  home: 'index.html',
-  shop: 'shop.html',
-  product: 'product.html',
-  category: 'category.html',
-  brand: 'brand.html',
-  brands: 'brands.html',
-  faq: 'faq.html'
+  home: '_shells/index.html',
+  shop: '_shells/shop.html',
+  product: '_shells/product.html',
+  category: '_shells/category.html',
+  brand: '_shells/brand.html',
+  brands: '_shells/brands.html',
+  faq: '_shells/faq.html'
 };
 
 const DEFAULT_NOT_FOUND = 'صفحه‌ای که دنبالش بودید پیدا نشد یا دیگر در فروشگاه نیست.';
@@ -216,7 +221,7 @@ async function renderHome(ctx) {
   var home = await ctx.api.home();
   if (!home || typeof home !== 'object') home = {};
   var ui = ctx.legacy;
-  var html = readShell('index.html');
+  var html = readShell(SHELLS.home);
   var sections = ui.ShopHome.buildSections(home);
 
   var slides = ui.ShopHome.normalizeSlides(home.hero_slides);
@@ -287,7 +292,10 @@ async function renderHome(ctx) {
       { id: 'ld-org', data: businessJsonLd(ui.ShopConfig) }
     ]
   });
-  html = finishPage(html, 'home', head, { route: 'home', data: { home: home } });
+  html = finishPage(html, 'home', head, {
+    route: 'home',
+    data: { home: ssrData.sanitizeHome(home) }
+  });
   return indexable(html);
 }
 
@@ -364,7 +372,7 @@ async function renderShop(ctx, searchParams) {
   };
 
   var ui = ctx.legacy;
-  var html = readShell('shop.html');
+  var html = readShell(SHELLS.shop);
   html = replaceInnerById(html, 'shop-categories', facets.categories.length
     ? facets.categories.map(function (c) { return ui.ShopUI.categoryCard(c); }).join('')
     : '<div class="shop-empty">دسته‌بندی‌ای ثبت نشده است.</div>');
@@ -405,7 +413,11 @@ async function renderShop(ctx, searchParams) {
   });
   html = finishPage(html, 'shop', head, {
     route: 'shop',
-    data: { facets: facets, page: page, result: result }
+    data: {
+      facets: ssrData.sanitizeShopFacets(facets),
+      page: page,
+      result: ssrData.sanitizeSearchResult(result)
+    }
   });
   return isVariant ? noindexCacheable(html) : indexable(html);
 }
@@ -434,7 +446,7 @@ async function renderProduct(ctx, slug) {
   if (cat0) crumbs.push({ name: cat0.name, path: '/category/' + encodeURIComponent(cat0.slug) });
   crumbs.push({ name: p.name, path: '/product/' + encodeURIComponent(p.slug || slug) });
 
-  var html = readShell('product.html');
+  var html = readShell(SHELLS.product);
   html = replaceInnerById(html, 'product-root', ui.ShopProduct.markup(p, { similar: similar, brandSlug: brandSlug }));
   var head = Object.assign(metaRules.productMeta(p, canonical, { image: images[0] || '' }), {
     preloads: images[0] ? [{ href: images[0], priority: 'high' }] : [],
@@ -445,7 +457,7 @@ async function renderProduct(ctx, slug) {
   });
   html = finishPage(html, 'product', head, {
     route: 'product',
-    data: { product: p, settings: settings, similar: similar, brandSlug: brandSlug }
+    data: ssrData.sanitizeProductSsrData(p, settings, similar, brandSlug)
   });
   return indexable(html);
 }
@@ -484,7 +496,7 @@ async function renderCategory(ctx, slug) {
   var products = Array.isArray(c.products) ? c.products : [];
   var canonical = SITE_ORIGIN + '/category/' + encodeURIComponent(c.slug || slug);
   var image = ui.ShopUI.categoryImage(c);
-  var html = readShell('category.html');
+  var html = readShell(SHELLS.category);
   html = replaceInnerById(html, 'brand-root', ui.ShopBrand.categoryMarkup(c));
   var emptyCategory = products.length === 0;
   var head = Object.assign(metaRules.categoryMeta(c, canonical, {
@@ -500,7 +512,10 @@ async function renderCategory(ctx, slug) {
       ])
     }]
   });
-  html = finishPage(html, 'category', head, { route: 'category', data: { category: c } });
+  html = finishPage(html, 'category', head, {
+    route: 'category',
+    data: { category: ssrData.sanitizeCategoryFull(c) }
+  });
   return emptyCategory ? noindexCacheable(html) : indexable(html);
 }
 
@@ -511,7 +526,7 @@ async function renderBrand(ctx, slug) {
   var ui = ctx.legacy;
   var canonical = SITE_ORIGIN + '/brand/' + encodeURIComponent(b.slug || slug);
   var image = b.logo ? ui.ShopDB.mediaUrl(b.logo) : '';
-  var html = readShell('brand.html');
+  var html = readShell(SHELLS.brand);
   html = replaceInnerById(html, 'brand-root', ui.ShopBrand.brandMarkup(b));
   var head = Object.assign(metaRules.brandMeta(b, canonical, { image: image || '' }), {
     jsonLd: [{
@@ -523,7 +538,10 @@ async function renderBrand(ctx, slug) {
       ])
     }]
   });
-  html = finishPage(html, 'brand', head, { route: 'brand', data: { brand: b } });
+  html = finishPage(html, 'brand', head, {
+    route: 'brand',
+    data: { brand: ssrData.sanitizeBrandFull(b) }
+  });
   return indexable(html);
 }
 
@@ -531,7 +549,7 @@ async function renderBrands(ctx) {
   var list = await ctx.api.brands();
   if (!Array.isArray(list)) list = [];
   var ui = ctx.legacy;
-  var html = readShell('brands.html');
+  var html = readShell(SHELLS.brands);
   html = replaceInnerById(html, 'brand-root', ui.ShopBrand.brandsMarkup(list));
   var head = Object.assign(metaRules.brandsMeta(), {
     jsonLd: [{
@@ -539,14 +557,17 @@ async function renderBrands(ctx) {
       data: breadcrumbJsonLd([{ name: 'خانه', path: '/' }, { name: 'برندها', path: '/brands' }])
     }]
   });
-  html = finishPage(html, 'brands', head, { route: 'brands', data: { brands: list } });
+  html = finishPage(html, 'brands', head, {
+    route: 'brands',
+    data: { brands: ssrData.sanitizeBrandCards(list) }
+  });
   return indexable(html);
 }
 
 async function renderFaq(ctx) {
   var ui = ctx.legacy;
   var items = ui.ShopFaq.items();
-  var html = readShell('faq.html');
+  var html = readShell(SHELLS.faq);
   html = replaceInnerById(html, 'faq-list', ui.ShopFaq.accordionHtml(items));
   var head = Object.assign(metaRules.faqMeta(), {
     jsonLd: [

@@ -21,11 +21,11 @@ function norm(s) { return String(s).replace(/\r\n/g, '\n'); }
 
 /* ------------------------------------------------------------ static files */
 var shells = [
-  'site/index.html', 'site/shop.html', 'site/product.html', 'site/brand.html', 'site/brands.html',
-  'site/category.html', 'site/cart.html', 'site/wishlist.html', 'site/checkout.html',
+  'site/_shells/index.html', 'site/_shells/shop.html', 'site/_shells/product.html', 'site/_shells/brand.html', 'site/_shells/brands.html',
+  'site/_shells/category.html', 'site/cart.html', 'site/wishlist.html', 'site/checkout.html',
   'site/order.html', 'site/order/success.html',
   'site/contact.html', 'site/terms.html', 'site/privacy.html', 'site/shipping-returns.html',
-  'site/faq.html'
+  'site/_shells/faq.html'
 ];
 var shellSrc = shells.map(function (f) { return { file: f, html: read(f) }; });
 ok('all 16 shells load shop-search.js before shop.js', shellSrc.every(function (s) {

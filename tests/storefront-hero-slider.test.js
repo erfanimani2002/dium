@@ -20,7 +20,7 @@ var siteDir = path.join(rootDir, 'site');
 function read(rel) { return fs.readFileSync(path.join(rootDir, rel), 'utf8'); }
 
 /* ------------------------------------------------------------ static files */
-var indexHtml = read('site/index.html');
+var indexHtml = read('site/_shells/index.html');
 var shopCss = read('site/shop/shop.css');
 var screensJs = read('site/screens.js');
 var dbJs = read('site/db.js');

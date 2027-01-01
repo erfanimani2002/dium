@@ -13,5 +13,6 @@ Disallow: /order
 # clean storefront URLs; noindex pages like /shop?q=… stay crawlable so the
 # noindex meta is seen)
 Disallow: /api/
+Disallow: /_shells
 
 Sitemap: https://diumgirl.ir/sitemap.xml

@@ -9,7 +9,7 @@
  *   cleanUrls       = true
  *   trailingSlash   = false
  * so the same URLs the owner will see on the preview resolve here:
- *   /            200  site/index.html
+ *   /            200  site/_shells/index.html
  *   /manager     200  site/manager.html
  *   /track       200  site/track.html
  *   /manager.html, /track.html, /index.html, /foo/  -> 308 to the clean URL

@@ -28,7 +28,7 @@ function lastDef(src, name) {
   return norm(src.slice(at, end + 3)).replace(/\s+/g, ' ').trim();
 }
 
-var indexHtml = read('site/index.html');
+var indexHtml = read('site/_shells/index.html');
 var homeJs = read('site/shop/shop-home.js');
 var shopCss = read('site/shop/shop.css');
 var cssFlat = shopCss.replace(/\r?\n/g, ' ');

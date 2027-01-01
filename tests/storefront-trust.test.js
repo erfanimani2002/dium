@@ -161,7 +161,7 @@ var NEW_PAGES = [
     description: 'شرایط ارسال با پست، زمان تحویل، هزینهٔ ارسال و شرایط انصراف و بازگشت کالا در فروشگاه اینترنتی دیوم.'
   },
   {
-    path: '/faq', file: 'site/faq.html',
+    path: '/faq', file: 'site/_shells/faq.html',
     title: 'سوالات متداول | فروشگاه اینترنتی دیوم',
     description: 'پاسخ پرسش‌های رایج دربارهٔ ارسال، پرداخت کارت‌به‌کارت، مهلت پرداخت، لغو سفارش، بازگشت کالا، بازپرداخت و پیگیری سفارش در فروشگاه اینترنتی دیوم.'
   }
@@ -300,13 +300,13 @@ shells.forEach(function (file) {
 });
 var footerTargets = {
   '/contact': 'site/contact.html',
-  '/faq': 'site/faq.html',
+  '/faq': 'site/_shells/faq.html',
   '/terms': 'site/terms.html',
   '/privacy': 'site/privacy.html',
   '/shipping-returns': 'site/shipping-returns.html',
   '/order': 'site/order.html',
-  '/brands': 'site/brands.html',
-  '/shop#shop-categories': 'site/shop.html'
+  '/brands': 'site/_shells/brands.html',
+  '/shop#shop-categories': 'site/_shells/shop.html'
 };
 Object.keys(footerTargets).forEach(function (href) {
   var file = footerTargets[href];
